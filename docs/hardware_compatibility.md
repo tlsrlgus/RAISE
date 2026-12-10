@@ -42,4 +42,4 @@ CASE01~04는 재사용 가능한 가상 장착 조건의 내부 키다. `model=u
 
 PC035는 `case_id=unknown`이다. 제품 정보가 없는 실제 입력을 임의의 CASE 프로필에 끼워 맞추지 않는 사례다. 케이스가 없으면 길이·높이·두께·PSU 장착 판정은 UNKNOWN이다. 새로 확인한 실제 제품을 카탈로그에 등록할 때에만 새 키를 발급한다.
 
-데이터 QA의 `scripts/validate_dataset.py`는 이 사례를 검사하는 독립 도구다. 앱용 호환성 도구·전수 최적화·RAG 근거 세션 검증은 별도 단계에서 구현해야 한다.
+데이터 QA는 `scripts/validate_dataset.py`에서 실행한다. 앱은 `rescue_market.py`에서 호환성과 비용을 검사하며, `rescue_agent.py`에서 현재 목표에 적용되는 검색 근거를 확인한다.

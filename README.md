@@ -207,71 +207,45 @@ $$
 <a id="getting-started"></a>
 ## 07. Getting Started
 
-### 채팅 프론트엔드 데모
+### Gemini 채팅 실행
 
-`demo/index.html`을 브라우저로 열면 로컬에서 시연할 수 있습니다. Streamlit으로 같은 화면을 실행하려면 프로젝트 루트에서 다음 명령을 사용합니다.
+프로젝트 루트에서 의존성을 설치하고 `.streamlit/secrets.toml.example`을 `.streamlit/secrets.toml`로 복사합니다. [Google AI Studio에서 발급한 키](https://aistudio.google.com/apikey)를 복사한 파일의 `GEMINI_API_KEY`에 입력합니다.
 
 ```bash
 python -m pip install -r requirements.txt
+```
+
+```powershell
+Copy-Item .streamlit/secrets.toml.example .streamlit/secrets.toml
+```
+
+```toml
+GEMINI_API_KEY = "발급받은 키"
+# GEMINI_MODEL = "gemini-3.5-flash-lite"
+```
+
+```bash
 python -m streamlit run app.py
 ```
 
-“40만원으로 포트나이트 권장 사양을 맞춰줘”라고 입력한 뒤 “그럼 파워는 그대로 써”라고 이어서 질문해 보세요. 답변 안에서 매물을 눌러 비용, 교체 부품, 검사 근거를 확인할 수 있습니다. 이 단계는 저장된 예시 구성과 로컬 문장 해석으로 동작합니다. 사용자 입력은 브라우저 메모리에서 처리되며 새로고침하면 대화가 초기화됩니다.
+“40만원으로 포트나이트 권장 사양을 맞춰줘”라고 입력한 뒤 “그럼 파워는 그대로 써”라고 이어서 질문해 보세요. 모델은 대화에서 목표를 읽고 필요한 도구를 선택합니다. 비용, 호환성, 근거, 차트는 저장된 도구 결과로 표시됩니다. 기본 모델은 Gemini 3.5 Flash-Lite이며 계정별 접근 및 할당량은 AI Studio에서 확인할 수 있습니다. [Gemini Developer API 요금표](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
 
-데이터 변경 후 시연용 스냅샷은 `requirements-data.txt`를 설치하고 `python -m scripts.build_demo`로 다시 생성합니다.
+공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 
-### 전체 에이전트 실행 계획
+### 오프라인 프론트엔드 데모
 
-아래는 모델 연동 이후에 적용할 설정입니다. 채팅 데모는 API 키 없이 실행됩니다.
+`demo/index.html`을 브라우저에서 열면 저장된 예시 구성으로 시연할 수 있습니다. 스냅샷은 `python -m scripts.build_demo`로 다시 생성합니다.
 
-**Prerequisites:** Python, Git, [Google AI Studio API key](https://aistudio.google.com/apikey)
-
-저장소를 내려받아 프로젝트 루트에서 가상환경을 생성합니다.
-
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-macOS / Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-`.streamlit/secrets.toml`에 로컬 비밀 설정을 작성합니다. 다음 키 이름은 구현 예정 명세이며 실제 코드와 일치하도록 유지합니다.
-
-```toml
-GEMINI_API_KEY = "YOUR_API_KEY"
-```
-
-```bash
-streamlit run app.py
-```
-
-API 키와 `.streamlit/secrets.toml`, `.env` 등은 GitHub에 커밋하지 않습니다. 배포 시에는 Streamlit Secrets를 사용합니다.
-
-### Repository layout · planned
+### Repository layout
 
 ```text
 pc-rescue/
 ├── app.py                  # Streamlit UI
-├── agent.py                # LLM orchestration and agent loop
-├── harness.py              # Permissions, validation and execution logs
-├── tools.py                # Registered data and analysis tools
-├── rag.py                  # Document indexing and retrieval
-├── optimizer.py            # Cost optimization
-├── validator.py            # Constraint and evidence checks
-├── charts.py               # Cost comparison charts
+├── rescue_agent.py         # 에이전트, 목표, 5개 도구 및 실행 검증
+├── rescue_gemini.py        # Gemini Developer API 연동
+├── rescue_market.py        # 자료 검색, 호환성 검사, 비용 최적화
+├── demo/                   # 정적 오프라인 데모
+├── docs/                   # 출처를 기록한 기술 문서
 ├── data/                   # CSV datasets and source registry
 ├── knowledge/              # RAG documents and evidence rules
 ├── tests/                  # Unit and scenario tests
@@ -299,13 +273,13 @@ pc-rescue/
 | 동적 도구 선택 | 목표에 따라 호출 경로가 달라짐 |
 | 오류 처리 | API 오류 및 단계 초과 시 안전하게 종료 |
 
-테스트 실행 명령(구현 후):
+로컬 데이터와 에이전트 테스트
 
 ```bash
-python -m pytest -q
+python -m unittest discover -s tests -v
 ```
 
-현재는 테스트 계획 단계이며 목표 달성률과 실제 실행 결과는 아직 측정하지 않았습니다. 구현 후 테스트 수, 성공·실패 기록, 평가 데이터 버전과 수정 내역을 공개 가능한 범위에서 기록합니다.
+실행 결과와 모의 모델 검증 범위는 [에이전트 검증 기록](records/agent_validation.md)에 정리했습니다.
 
 ## 09. Roadmap
 

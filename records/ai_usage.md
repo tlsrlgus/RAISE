@@ -30,3 +30,9 @@ AI 오류 수정 사례: 테스트 코드가 생성된 규칙 ID의 VALORANT 접
 이미지 생성 프롬프트
 
 > Wide cinematic monochrome studio photograph of a single unbranded black dual-fan desktop graphics card floating above matte black, viewed from slightly above in three-quarter perspective, long axis running diagonally from lower left to upper right. Large sculptural machined cooling fins, silver beveled metal housing and black fan blades with subtle cool lavender edge lighting, extremely crisp technical product photography. GPU occupies central 70% with generous pure near-black negative space all around, seamless near-black background #08090a. No type, text, logos, people or other objects. Landscape 3:2.
+
+## 2026-12-11 Gemini 연동
+
+- 사용자의 요청은 “이제 API만 넣으면 될 수 있도록 완성해봐”였다. Codex가 SPEC.md의 중고 본체·업그레이드 범위에서 도구 루프, 문서 검색, 후보 계산, 검증, Streamlit 채팅 및 Gemini SDK 연결을 구현했다.
+- 팀의 범위 변경이나 실제 계정 권한은 확인되지 않았다. Google 문서의 무료 표준 텍스트 모델인 `gemini-3.5-flash-lite`를 기본값으로 택하고 키 없이도 실행할 수 있도록 SDK와 모델을 모의해 테스트했다.
+- 구성 단위 금액을 CSV 원본에서 독립적으로 합산했고, 모의 모델이 제공한 임의 가격 문장은 결과에 사용하지 않았다. 세부 기대값, 원문 확인, 22개 자동 테스트 결과와 미실행 항목은 `agent_validation.md`에 기록했다.
