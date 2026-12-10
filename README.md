@@ -207,7 +207,22 @@ $$
 <a id="getting-started"></a>
 ## 07. Getting Started
 
-> 아래는 구현 완료 후 사용할 예정인 실행 방법입니다. 현재 저장소 구성 및 실행 가능 여부는 개발 진행에 따라 업데이트해야 합니다.
+### 채팅 프론트엔드 데모
+
+`demo/index.html`을 브라우저로 열면 로컬에서 시연할 수 있습니다. Streamlit으로 같은 화면을 실행하려면 프로젝트 루트에서 다음 명령을 사용합니다.
+
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+“40만원으로 포트나이트 권장 사양을 맞춰줘”라고 입력한 뒤 “그럼 파워는 그대로 써”라고 이어서 질문해 보세요. 답변 안에서 매물을 눌러 비용, 교체 부품, 검사 근거를 확인할 수 있습니다. 이 단계는 저장된 예시 구성과 로컬 문장 해석으로 동작합니다. 사용자 입력은 브라우저 메모리에서 처리되며 새로고침하면 대화가 초기화됩니다.
+
+데이터 변경 후 시연용 스냅샷은 `requirements-data.txt`를 설치하고 `python -m scripts.build_demo`로 다시 생성합니다.
+
+### 전체 에이전트 실행 계획
+
+아래는 모델 연동 이후에 적용할 설정입니다. 채팅 데모는 API 키 없이 실행됩니다.
 
 **Prerequisites:** Python, Git, [Google AI Studio API key](https://aistudio.google.com/apikey)
 

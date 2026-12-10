@@ -18,3 +18,15 @@ AI 오류 수정 사례: 테스트 코드가 생성된 규칙 ID의 VALORANT 접
 독립 검증: 고정 구성의 원화 기대값을 먼저 합산해 JSON에 기록하고 Pandas/NumPy 기반 데이터 QA 결과와 비교했다. 생성기와 별도로 작성한 QA에서 초기 조합을 검사했고, 별도 디렉터리 재생성 결과를 바이트 및 SHA-256으로 비교했다. 사실 대조와 실제 명령·결과는 dataset_validation.md에 기록했다.
 
 팀의 역할 분담·검토·보고서 본문·설계 승인·실제 RAG 또는 앱 실행 결과는 생성하지 않았다. 이 파일은 수행한 AI 작업의 사실 기록이다.
+
+## 2026-12-11 채팅 프론트엔드 데모
+
+- 사용자의 요청은 “이제 DESIGN.MD를 참고하여 프론트엔드만을 만들어. 데모용.”이었다. 초기 화면을 게임·예산 선택 폼으로 설계한 뒤 사용자가 “채팅을 하면서 인터렉티브UI를 띄워주면 몰라도”라고 지적했다.
+- Codex가 `demo/index.html`, `style.css`, `app.js`를 대화 중심으로 수정했다. 입력 조건이 부족하면 필요한 정보를 묻고 후속 발화에서 예산과 교체 제한을 이어받는다. 비용 비교, 현재·교체 부품, 근거, GPU 장착 검사 카드는 대화 안에 표시한다.
+- `scripts/build_demo.py`는 데이터셋 검사 함수로 게임별 고정 예시와 판매 가능 가상 매물의 GPU 단독 교체 결과를 생성한다. 브라우저는 `demo/snapshot.js`에서 이를 조회한다. 라이브 AI, RAG, 전역 최적화와 공개 배포는 이번 시연 범위 밖이다.
+- 브라우저 검사의 첫 실행은 설치된 Playwright와 브라우저 바이너리 버전 불일치로 중단됐다. 설치된 Chrome을 지정해 `tests/frontend_demo_smoke.py`를 실행한 결과 1440px와 390px에서 예시 질문, 후속 예산·교체 조건, 후보 전환, 검사 근거, 호환성, 새 대화가 통과했다. `python -m unittest discover -s tests -v`의 데이터 테스트 11개도 통과했다. 로컬 Streamlit 화면에서 첫 질문에 PC002와 285,000원이 표시되는 것을 확인했다.
+- 헤더의 `demo/gpu-hero.webp`는 내장 ImageGen으로 생성한 장식 이미지다. 특정 매물의 실제 제품 사진으로 사용하지 않는다.
+
+이미지 생성 프롬프트
+
+> Wide cinematic monochrome studio photograph of a single unbranded black dual-fan desktop graphics card floating above matte black, viewed from slightly above in three-quarter perspective, long axis running diagonally from lower left to upper right. Large sculptural machined cooling fins, silver beveled metal housing and black fan blades with subtle cool lavender edge lighting, extremely crisp technical product photography. GPU occupies central 70% with generous pure near-black negative space all around, seamless near-black background #08090a. No type, text, logos, people or other objects. Landscape 3:2.

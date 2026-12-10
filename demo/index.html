@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>PC RESCUE · 업그레이드 채팅</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="#main"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>PC RESCUE</a>
+    <span class="divider"></span><span class="location">업그레이드 채팅</span>
+    <button id="new" hidden><span aria-hidden="true">＋</span> 새 대화</button>
+    <button class="guide" data-open="guide">데모 안내 <span aria-hidden="true">↗</span></button>
+  </div></header>
+  <main id="main" class="wrap">
+    <div id="welcome">
+      <section class="hero"><div class="art" aria-hidden="true"></div>
+        <div class="hero-copy"><span class="mode"><i></i>업그레이드 어시스턴트</span>
+          <h1>중고 PC, 어디부터<br>바꿔볼까요?</h1>
+          <p>게임과 예산을 알려주세요. 대화하면서<br class="mobile-br"> 매물과 교체 비용을 함께 비교해요.</p>
+        </div>
+      </section>
+    </div>
+    <section id="thread" aria-label="대화 기록" role="log" aria-live="polite" aria-relevant="additions"></section>
+    <div id="composer-wrap">
+      <form id="composer">
+        <label class="sr" for="message">PC 구성에 대해 질문하기</label>
+        <textarea id="message" rows="2" maxlength="600" placeholder="예산, 게임, 궁금한 부품을 자유롭게 물어보세요."></textarea>
+        <div class="compose-foot"><span class="agent"><span class="spark" aria-hidden="true">✧</span> PC RESCUE <i></i> 데모</span>
+          <button id="send" type="submit" aria-label="메시지 보내기" disabled>↑</button></div>
+      </form>
+      <p id="announce" class="sr" role="status"></p>
+    </div>
+    <section id="starters" aria-labelledby="starter-title"><h2 id="starter-title">이렇게 물어보세요</h2>
+      <div class="prompts" id="prompts"></div>
+    </section>
+  </main>
+  <footer class="wrap"><span id="version"></span><span>가상 매물과 모의 가격을 사용합니다. AI 답변에는 오류가 있을 수 있습니다.</span></footer>
+  <dialog aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title">데모 안내</h2><button id="close" aria-label="닫기">×</button></div>
+    <p>자연어로 질문하면 저장된 예시 구성과 호환성 검사 결과를 대화 안에서 확인할 수 있습니다. 예산, 게임, 교체 제한을 이어서 변경해 보세요.</p>
+    <p>게임 비교는 사전에 준비한 구성을 대상으로 합니다. 본체 가격 비교와 GPU 단독 교체 조회에는 판매 가능한 가상 매물을 사용합니다. 이 데모는 실시간 AI 호출이나 전체 조합 최적화를 수행하지 않습니다.</p>
+  </dialog>
+  <script src="snapshot.js"></script><script src="app.js"></script>
+</body>
+</html>
