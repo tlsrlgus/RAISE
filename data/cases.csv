@@ -1,0 +1,5 @@
+﻿case_id,model,gpu_clearance_mm,gpu_slot_limit,psu_form_factor,source_id
+CASE01,Mini Slim Office Case,220,2.0,TFX,SRC_PSU_CASE
+CASE02,Standard M-ATX Mesh Case,270,2.5,ATX,SRC_PSU_CASE
+CASE03,Mid-Tower Airflow Case,320,3.0,ATX,SRC_PSU_CASE
+CASE04,Compact Cube Case,245,2.0,ATX,SRC_PSU_CASE

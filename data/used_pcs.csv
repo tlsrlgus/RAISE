@@ -1,0 +1,36 @@
+﻿pc_id,price_krw,cpu_id,gpu_id,board_id,ram_id,storage_id,psu_id,case_id,os,tpm_enabled,secure_boot,availability,scenario_note
+PC001,180000,CPU03,GPU01,MB01,RAM01,SSD02,PSU01,CASE03,Windows 11,yes,yes,available,저가 본체+GPU/RAM/PSU 대폭 업그레이드 필요 케이스
+PC002,240000,CPU03,GPU02,MB01,RAM03,SSD03,PSU02,CASE03,Windows 11,yes,yes,available,가성비 최적 후보: GPU04(6만)만 교체 시 30만원 권장사양 충족
+PC003,320000,CPU03,GPU04,MB01,RAM03,SSD03,PSU02,CASE03,Windows 11,yes,yes,available,업그레이드 불필요 완제품 후보 (총 32만원)
+PC004,210000,CPU03,GPU01,MB01,RAM03,SSD03,PSU07,CASE01,Windows 11,yes,yes,available,"슬림 케이스(220mm, TFX 파워)로 대형 GPU 및 ATX 파워 장착 불가"
+PC005,220000,CPU06,GPU02,MB04,RAM03,SSD04,PSU01,CASE02,Windows 11,yes,yes,available,350W 파워(8핀 0개)라 고성능 GPU 교체 시 PSU 동시 교체 필수
+PC006,200000,CPU07,GPU01,MB03,RAM08,SSD06,PSU01,CASE04,Windows 11,yes,yes,available,H610M 2슬롯 보드+120GB SSD+245mm 케이스 길이 제한
+PC007,230000,CPU03,GPU04,MB01,RAM03,SSD03,PSU02,CASE02,unknown,unknown,unknown,available,OS 및 TPM/Secure Boot 정보 누락(NEEDS_INFO 테스트용)
+PC008,250000,CPU04,GPU03,MB02,RAM03,SSD04,PSU03,CASE03,Windows 11,yes,yes,available,"고사양 업그레이드 유리(600W 파워, Ryzen 5 5600)"
+PC009,260000,CPU06,GPU03,MB04,RAM02,SSD03,PSU02,CASE02,Windows 11,yes,yes,available,500W 파워라 RTX 3060(550W 요구) 장착 시 파워 교체 필요
+PC010,245000,CPU05,GPU03,MB01,RAM02,SSD02,PSU02,CASE03,Windows 10,yes,yes,available,Windows 10 환경(VALORANT TPM/보안부팅 충족)
+PC011,230000,CPU06,GPU03,MB03,RAM03,SSD04,PSU04,CASE04,Windows 10,yes,yes,available,시드 고정 가상 매물 #11
+PC012,340000,CPU08,GPU04,MB03,RAM02,SSD03,PSU02,CASE04,Windows 11,yes,yes,available,시드 고정 가상 매물 #12
+PC013,300000,CPU04,GPU03,MB01,RAM03,SSD03,PSU01,CASE03,Windows 11,yes,yes,available,시드 고정 가상 매물 #13
+PC014,280000,CPU08,GPU07,MB03,RAM02,SSD02,PSU02,CASE04,unknown,unknown,unknown,available,시드 고정 가상 매물 #14
+PC015,290000,CPU08,GPU04,MB04,RAM04,SSD04,PSU04,CASE02,Windows 11,yes,yes,available,시드 고정 가상 매물 #15
+PC016,210000,CPU07,GPU07,MB03,RAM02,SSD04,PSU03,CASE03,Windows 11,yes,yes,available,시드 고정 가상 매물 #16
+PC017,320000,CPU06,GPU02,MB03,RAM04,SSD03,PSU03,CASE03,Windows 10,yes,yes,available,시드 고정 가상 매물 #17
+PC018,270000,CPU06,GPU05,MB04,RAM01,SSD02,PSU01,CASE04,Windows 11,yes,yes,sold_out,시드 고정 가상 매물 #18
+PC019,390000,CPU07,GPU07,MB03,RAM03,SSD02,PSU01,CASE04,Windows 11,yes,yes,available,시드 고정 가상 매물 #19
+PC020,190000,CPU04,GPU07,MB02,RAM04,SSD02,PSU03,CASE02,Windows 10,yes,yes,available,시드 고정 가상 매물 #20
+PC021,320000,CPU06,GPU03,MB03,RAM04,SSD03,PSU03,CASE04,Windows 11,yes,yes,available,시드 고정 가상 매물 #21
+PC022,310000,CPU08,GPU01,MB04,RAM01,SSD04,PSU03,CASE04,Windows 11,yes,yes,available,시드 고정 가상 매물 #22
+PC023,250000,CPU03,GPU04,MB02,RAM01,SSD02,PSU01,CASE02,Windows 11,yes,yes,available,시드 고정 가상 매물 #23
+PC024,340000,CPU02,GPU03,MB02,RAM01,SSD01,PSU02,CASE02,unknown,unknown,unknown,available,시드 고정 가상 매물 #24
+PC025,230000,CPU02,GPU03,MB01,RAM02,SSD03,PSU01,CASE04,unknown,unknown,unknown,available,시드 고정 가상 매물 #25
+PC026,260000,CPU07,GPU01,MB03,RAM02,SSD03,PSU04,CASE04,Windows 11,yes,yes,available,시드 고정 가상 매물 #26
+PC027,220000,CPU06,GPU02,MB04,RAM02,SSD04,PSU04,CASE03,Windows 11,yes,yes,available,시드 고정 가상 매물 #27
+PC028,200000,CPU04,GPU01,MB01,RAM03,SSD01,PSU02,CASE04,unknown,unknown,unknown,available,시드 고정 가상 매물 #28
+PC029,340000,CPU07,GPU03,MB03,RAM03,SSD02,PSU02,CASE02,Windows 11,yes,yes,sold_out,시드 고정 가상 매물 #29
+PC030,380000,CPU04,GPU03,MB02,RAM04,SSD01,PSU02,CASE02,Windows 10,yes,yes,available,시드 고정 가상 매물 #30
+PC031,240000,CPU07,GPU05,MB04,RAM01,SSD01,PSU01,CASE04,unknown,unknown,unknown,available,시드 고정 가상 매물 #31
+PC032,270000,CPU03,GPU01,MB01,RAM02,SSD04,PSU04,CASE02,unknown,unknown,unknown,available,시드 고정 가상 매물 #32
+PC033,220000,CPU03,GPU01,MB01,RAM02,SSD04,PSU03,CASE02,Windows 10,yes,yes,available,시드 고정 가상 매물 #33
+PC034,320000,CPU02,GPU02,MB02,RAM03,SSD04,PSU04,CASE02,Windows 11,yes,yes,available,시드 고정 가상 매물 #34
+PC035,260000,CPU03,GPU03,MB02,RAM02,SSD02,PSU01,CASE03,Windows 10,yes,yes,available,시드 고정 가상 매물 #35

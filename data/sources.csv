@@ -1,0 +1,9 @@
+﻿source_id,title,url,location,checked_date,usage_status,note
+SRC_VAL,Riot Games VALORANT PC 요구 사양,https://support.riotgames.com/en-us/valorant/support-tools/minimum-recommended-pc-specs,Minimum/Recommended/High Specs 표,2026-12-11,사실 요약 사용,최소·권장·고사양 및 TPM 2.0/Secure Boot 조건
+SRC_FN,Epic Games Fortnite PC 요구 사양,https://www.epicgames.com/help/c-34254770/c-5719357839387/a16548002,System Requirements 본문,2026-12-11,사실 요약 사용,"최소·권장·에픽 사양 및 DX11/12, SSD 권장"
+SRC_MB_MSI,MSI B450M PRO-VDH MAX 공식 사양,https://www.msi.com/Motherboard/B450M-PRO-VDH-MAX/Specification,Memory / Slots / Storage 탭,2026-12-11,사실 요약 사용,"AM4, DDR4 4슬롯 최대 128GB, M.2 1개, PCIe 3.0 x16"
+SRC_MB_ASUS,ASUS PRIME B550M-A 공식 사양,https://www.asus.com/motherboards-components/motherboards/prime/prime-b550m-a/techspec/,Tech Specs 표,2026-12-11,사실 요약 사용,"AM4, DDR4 4슬롯 최대 128GB, M.2 2개, PCIe 4.0 x16"
+SRC_MB_GB,GIGABYTE H610M H DDR4 공식 사양,https://www.gigabyte.com/Motherboard/H610M-H-DDR4-rev-10/sp,Specification 표,2026-12-11,사실 요약 사용,"LGA1700, DDR4 2슬롯 최대 64GB, M.2 1개"
+SRC_MB_ASR,ASRock B660M Pro RS 공식 사양,https://www.asrock.com/mb/Intel/B660M%20Pro%20RS/index.asp#Specification,Specification 표,2026-12-11,사실 요약 사용,"LGA1700, DDR4 4슬롯 최대 128GB, M.2 2개"
+SRC_GPU_SPEC,NVIDIA / AMD 공식 그래픽카드 기술 사양,https://www.nvidia.com/ko-kr/geforce/graphics-cards/,제품별 Specs(권장 파워/길이/보조전원),2026-12-11,사실 요약 사용,가상 가격은 시나리오용 모의 데이터
+SRC_PSU_CASE,ATX 파워 및 케이스 표준 규격 가이드,https://www.intel.com/content/www/us/en/products/docs/design-guides/atx-power-supply.html,ATX 규격 및 GPU 클리어런스 기준,2026-12-11,사실 요약 사용,정격 출력 및 PCIe 8핀 커넥터 기준
