@@ -1,0 +1,204 @@
+{
+  "dataset_version": "2.0.0",
+  "generated_date": "2026-12-11",
+  "seed": 20261211,
+  "synthetic_prices": true,
+  "scope": "teaching_simulation_not_real_purchase_advice",
+  "tables": {
+    "cpus": {
+      "rows": 7,
+      "primary_key": "cpu_id",
+      "columns": [
+        "cpu_id",
+        "model",
+        "socket",
+        "instruction_support",
+        "source_id",
+        "socket_source_id"
+      ]
+    },
+    "gpus": {
+      "rows": 12,
+      "primary_key": "gpu_id",
+      "columns": [
+        "gpu_id",
+        "exact_model",
+        "manufacturer",
+        "sku",
+        "gpu_chip",
+        "vram_gb",
+        "length_mm",
+        "height_mm",
+        "thickness_mm",
+        "pcie_generation",
+        "required_system_w",
+        "connector_6pin_count",
+        "connector_8pin_count",
+        "directx_major",
+        "price_krw",
+        "spec_kind",
+        "source_id",
+        "connector_source_id"
+      ]
+    },
+    "ram": {
+      "rows": 8,
+      "primary_key": "ram_id",
+      "columns": [
+        "ram_id",
+        "model",
+        "module_model",
+        "ddr_type",
+        "total_gb",
+        "module_count",
+        "module_gb",
+        "speed_mts",
+        "price_krw",
+        "kit_kind",
+        "source_id"
+      ]
+    },
+    "storage": {
+      "rows": 6,
+      "primary_key": "storage_id",
+      "columns": [
+        "storage_id",
+        "model",
+        "interface",
+        "form_factor",
+        "capacity_gb",
+        "price_krw",
+        "source_id"
+      ]
+    },
+    "psus": {
+      "rows": 7,
+      "primary_key": "psu_id",
+      "columns": [
+        "psu_id",
+        "exact_model",
+        "display_name",
+        "rated_w",
+        "form_factor",
+        "depth_mm",
+        "pcie_6pin_count",
+        "pcie_8pin_count",
+        "pcie_6plus2pin_count",
+        "eps_8pin_count",
+        "sata_power_count",
+        "price_krw",
+        "spec_kind",
+        "upgrade_available",
+        "source_id"
+      ]
+    },
+    "motherboards": {
+      "rows": 4,
+      "primary_key": "board_id",
+      "columns": [
+        "board_id",
+        "exact_model",
+        "socket",
+        "supported_ddr",
+        "ram_slots",
+        "max_ram_gb",
+        "m2_slots",
+        "m2_interfaces",
+        "m2_form_factors",
+        "sata_ports",
+        "form_factor",
+        "revision",
+        "source_id"
+      ]
+    },
+    "cases": {
+      "rows": 4,
+      "primary_key": "case_id",
+      "columns": [
+        "case_id",
+        "model",
+        "display_name",
+        "spec_kind",
+        "gpu_clearance_mm",
+        "gpu_height_limit_mm",
+        "gpu_thickness_limit_mm",
+        "gpu_bracket_support",
+        "psu_form_factor",
+        "psu_depth_limit_mm",
+        "supported_board_form",
+        "sata_25_bays",
+        "source_id"
+      ]
+    },
+    "used_pcs": {
+      "rows": 35,
+      "primary_key": "pc_id",
+      "columns": [
+        "pc_id",
+        "price_krw",
+        "cpu_id",
+        "gpu_id",
+        "board_id",
+        "ram_id",
+        "storage_id",
+        "psu_id",
+        "case_id",
+        "os",
+        "os_build",
+        "os_arch",
+        "tpm_enabled",
+        "tpm_version",
+        "secure_boot",
+        "free_storage_gb",
+        "availability",
+        "scenario_note",
+        "scenario_source_id",
+        "initial_boot_status",
+        "installed_bios",
+        "case_identity_status"
+      ]
+    },
+    "game_hardware_support": {
+      "rows": 114,
+      "primary_key": "support_id",
+      "columns": [
+        "support_id",
+        "game_id",
+        "target_level",
+        "part_type",
+        "part_id",
+        "status",
+        "basis",
+        "source_id",
+        "policy_source_id"
+      ]
+    },
+    "sources": {
+      "rows": 37,
+      "primary_key": "source_id",
+      "columns": [
+        "source_id",
+        "title",
+        "url",
+        "location",
+        "checked_date",
+        "source_kind",
+        "usage_status",
+        "note"
+      ]
+    }
+  },
+  "sha256": {
+    "data/cases.csv": "9d3a4ccff387417968e0bf814cc86de8becf5bc8c7ac7d0be063dc7cfbba629f",
+    "data/cpus.csv": "72c8d239481eac255a27782345035046ba3c62d8a3fae8d8f0eae8c80fc8f651",
+    "data/game_hardware_support.csv": "e637a8f4e32231e35b6c71c286b3848e44b1b64e88fb71c069800da6a63cb766",
+    "data/gpus.csv": "942f8a49f4bcdf39c54c135d816c0a4cec8723441712a1a373777d205221e915",
+    "data/motherboards.csv": "2841aae21d5271cfc20fcd8c290f3b857df2b5187263fedfaf0aa0724f14e049",
+    "data/psus.csv": "fb876c7d92ece5736fde1065ae4f8eb91193fba7a5c222776a57979bbf22ea75",
+    "data/ram.csv": "49ac441cff1d8508e17675a28be69f739ab609aa424849acf80a27a23d6e94ac",
+    "data/sources.csv": "d8d21b5da8dba8fa7cb116c7d42370453e49aa94e2e1b4f0432632c40f88ddcd",
+    "data/storage.csv": "8427f5911a93e94dcfb73030675d0c91f616e819ba25e996c5ea67d636c08ca3",
+    "data/used_pcs.csv": "4792974ee4ad6cc2ec23e2a6b4ea66d0887e3584416ad2619ecd029b6e4988da",
+    "knowledge/rules.json": "fadee3ad08e64553d8bc08c61596b044801bb1be1a49c3a20399664e7ee39431"
+  }
+}

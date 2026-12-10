@@ -1,0 +1,14 @@
+[
+  {"id":"normal", "pc_id":"PC002", "upgrades":{"gpu":"GPU11"}, "game":"fortnite", "level":"recommended", "budget":285000, "expected_status":"PASS", "expected_total":285000},
+  {"id":"multi_upgrade", "pc_id":"PC001", "upgrades":{"gpu":"GPU11","ram":"RAM02","storage":"SSD05","psu":"PSU02"}, "game":"fortnite", "level":"recommended", "budget":315000, "expected_status":"PASS", "expected_total":315000},
+  {"id":"psu_forbidden", "pc_id":"PC001", "upgrades":{"gpu":"GPU11","ram":"RAM02","storage":"SSD05","psu":"PSU02"}, "excluded":["psu"], "game":"fortnite", "expected_status":"FAIL", "expected_total":315000, "expected_check":"excluded_psu"},
+  {"id":"budget_too_low", "pc_id":"PC002", "upgrades":{"gpu":"GPU11"}, "game":"fortnite", "budget":284999, "expected_status":"FAIL", "expected_total":285000, "expected_check":"budget"},
+  {"id":"unknown_os", "pc_id":"PC007", "game":"fortnite", "expected_status":"UNKNOWN", "expected_total":230000, "expected_check":"os"},
+  {"id":"gpu_length", "pc_id":"PC004", "upgrades":{"gpu":"GPU11"}, "expected_status":"FAIL", "expected_total":255000, "expected_check":"gpu_length"},
+  {"id":"ram_slots", "pc_id":"PC006", "upgrades":{"ram":"RAM05"}, "expected_status":"FAIL", "expected_total":250000, "expected_check":"ram_slots"},
+  {"id":"ddr_generation", "pc_id":"PC002", "upgrades":{"ram":"RAM06"}, "expected_status":"FAIL", "expected_total":285000, "expected_check":"ddr"},
+  {"id":"sata_not_nvme", "pc_id":"PC009", "game":"fortnite", "expected_status":"FAIL", "expected_total":260000, "expected_check":"game_storage"},
+  {"id":"unreviewed_gpu", "pc_id":"PC002", "upgrades":{"gpu":"GPU07","psu":"PSU03"}, "game":"fortnite", "expected_status":"UNKNOWN", "expected_total":425000, "expected_check":"gpu_game"},
+  {"id":"valorant_official_reference", "pc_id":"PC008", "game":"valorant", "level":"high", "expected_status":"PASS", "expected_total":250000},
+  {"id":"unknown_case", "pc_id":"PC035", "expected_status":"UNKNOWN", "expected_check":"gpu_size"}
+]

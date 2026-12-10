@@ -1,24 +1,43 @@
-# 공식 게임 시스템 요구 사양 요약 문서 (RAG 지식 베이스)
+# 게임 요구 사양 — 독립 작성 사실 요약
 
-- **doc_id:** DOC_GAME_01
-- **작성 기준:** Riot Games 및 Epic Games 공식 지원 페이지 사실 요약 (원문 재배포 금지 준수)
-- **확인일:** 2026-12-11
+- doc_id: DOC_GAME_01
+- 데이터 버전: 2.0.0 / 확인일: 2026-12-11 / 확인자: Codex
+- 원문 PDF·표·이미지는 포함하지 않는다. 아래 내용은 공식 자료를 대조한 요약이다.
+- 수치·규칙 원본: `knowledge/rules.json`. CPU/GPU 적용 판정: `data/game_hardware_support.csv`.
+- `high`는 VALORANT의 High-end, Fortnite의 Epic Quality Presets에 대응한다.
 
-## 1. Riot Games — VALORANT PC 요구 사양
-- **원출처:** https://support.riotgames.com/en-us/valorant/support-tools/minimum-recommended-pc-specs (Minimum / Recommended / High-End Specs 표)
-- **공통 필수 운영체제 및 보안 조건 (`RULE_VAL_OS`):**
-  - Windows 10 (Build 19041 이상) 또는 Windows 11 64-bit 필수
-  - Windows 11 환경에서는 TPM 2.0 및 UEFI Secure Boot 활성화(`tpm_enabled=yes`, `secure_boot=yes`)가 반드시 확인되어야 함. 확인 불가(`unknown`) 시 통과 처리 금지.
-- **목표 수준별 요구 조건:**
-  - **최소 사양 (`RULE_VAL_MIN`):** CPU `perf_tier >= 1`, GPU `perf_tier >= 1` (VRAM 1GB 이상), RAM `total_gb >= 4`, 저장공간 `capacity_gb >= 40`
-  - **권장 사양 (`RULE_VAL_REC`):** CPU `perf_tier >= 2` (Intel i3-4150 / Ryzen 3 1200 이상급), GPU `perf_tier >= 2` (GTX 1050 Ti / GTX 1650 이상급, VRAM 4GB 이상), RAM `total_gb >= 8`, 저장공간 `capacity_gb >= 40`
-  - **고사양 (`RULE_VAL_HIGH`):** CPU `perf_tier >= 3` (Intel i5-9400F / Ryzen 5 2600X 이상급), GPU `perf_tier >= 3` (GTX 1050 Ti 초과 상위급, RTX 3060 권장), RAM `total_gb >= 16`, 저장공간 `capacity_gb >= 40`
+## VALORANT
 
-## 2. Epic Games — Fortnite PC 요구 사양
-- **원출처:** https://www.epicgames.com/help/c-34254770/c-5719357839387/a16548002 (Fortnite PC System Requirements 본문)
-- **공통 필수 조건 (`RULE_FN_API`):**
-  - Windows 10/11 64-bit, DirectX 11 이상 지원 GPU(`api_support`에 DX12 포함), 저장공간 최소 70GB 이상 여유 필요(`capacity_gb >= 120` 권장).
-- **목표 수준별 요구 조건:**
-  - **최소 사양 (`RULE_FN_MIN`):** CPU `perf_tier >= 1` (Core i3-3225 이상급), GPU `perf_tier >= 1` (VRAM 2GB 이상), RAM `total_gb >= 8`, 저장공간 `capacity_gb >= 120`
-  - **권장 사양 (`RULE_FN_REC`):** CPU `perf_tier >= 2` (Core i5-7300U / Ryzen 3 3300U 이상급), GPU `perf_tier >= 2` (GTX 960 / GTX 1660 SUPER / RX 6600 이상급, VRAM 4GB 이상), RAM `total_gb >= 16`, 저장공간 `capacity_gb >= 240`, NVMe/SATA SSD 권장
-  - **고사양 / 에픽 (`RULE_FN_HIGH`):** CPU `perf_tier >= 3` (Core i7-8700 / Ryzen 7 3700X 이상급), GPU `perf_tier >= 3` (RTX 3060 / RX 6700 XT 이상급, VRAM 8GB 이상), RAM `total_gb >= 16`, 저장공간 `capacity_gb >= 250`, NVMe SSD 필수(`interface == NVMe`)
+출처: SRC_VAL, [Riot 공식 PC 사양](https://support.riotgames.com/en-us/valorant/support-tools/minimum-recommended-pc-specs), Specs 표 및 Windows Requirements.
+
+| 수준 | CPU 공식 예시 | GPU 공식 예시 |
+|---|---|---|
+| minimum | Intel i3-540 / AMD Athlon 200GE | Intel HD 4000 / Radeon R5 220 |
+| recommended | Intel i3-4150 / Ryzen 3 1200 | GeForce GT 730 / Radeon R7 240 |
+| high | Intel i5-9400F / Ryzen 5 2600X | GTX 1050 Ti / Radeon R7 370 / Intel Arc A310 |
+
+RAM은 공통 4GB, 외장 GPU 사용 시 VRAM은 최소 1GB이다. SSE4.2 또는 AVX와 DirectX 11 지원을 확인한다. Windows 10은 64비트 Build 19041 이상, Windows 11은 64비트가 요구된다. Windows 11에서는 TPM 2.0과 UEFI Secure Boot 활성화가 필요하다. OS·버전·보안 정보가 없으면 UNKNOWN이다.
+
+관련 규칙: `RULE_VALORANT_{MINIMUM,RECOMMENDED,HIGH}_{CPU,GPU,RAM,VRAM}`, `RULE_VAL_OS`, `RULE_VAL_ISA`, `RULE_VAL_DX`.
+
+## Fortnite
+
+출처: SRC_FN, [Epic 공식 PC 요구 사양](https://www.epicgames.com/help/c-34254770/c-5719357839387/a16548002), Minimum / Recommended / Epic Quality Presets 절.
+
+| 수준 | CPU 공식 예시 | GPU 공식 예시 | RAM | VRAM | 저장장치 |
+|---|---|---|---:|---|---|
+| minimum | Core i3-3225 | Intel HD 4000 / Radeon Vega 8 | 8GB | 별도 수치 미기재 | 별도 유형 미기재 |
+| recommended | Core i5-7300U / Ryzen 3 3300U | GTX 960 / Radeon R9 280 / 동등 DX11 GPU | 16GB 이상 | 2GB | NVMe SSD |
+| high | Core i7-8700 / Ryzen 7 3700X | RTX 3070 / RX 6700 XT / 동등 GPU | 16GB 이상 | 8GB 이상 | NVMe SSD |
+
+minimum 절은 Windows 10 22H2 64비트 또는 Windows 10 Enterprise 21H2 64비트를 명시한다. recommended/high 절은 Windows 10/11 64비트를 명시한다. 프로젝트는 일반 Windows 10에서 22H2(Build 19045) 이상으로 통일하고 Windows 11을 지원 범위에 포함한다. 이 OS 합성 정책은 공식 표의 각 절과 구분한다. Windows 10 Enterprise는 21H2(Build 19044) 이상을 허용한다.
+
+관련 규칙: `RULE_FORTNITE_{MINIMUM,RECOMMENDED,HIGH}_{CPU,GPU,RAM}`, recommended/high의 `_VRAM`, `_SSD`, `RULE_FN_OS`, recommended의 `RULE_FN_DX`.
+
+## 적용과 한계
+
+CPU/GPU 모델이 같거나 같은 게임의 더 높은 공식 프로필에 직접 명시된 경우에만 데이터의 PASS 매핑을 제공한다. 높은 프로필의 부품을 낮은 프로필에 사용하는 것은 프로젝트의 명시적 해석 정책(SRC_POLICY)이다. 서로 다른 게임으로 전이하지 않는다. 다른 모델은 빠를 것 같더라도 비교 근거가 없으면 UNKNOWN이며, 하위 사양이라는 뜻이 아니다. 제품명 숫자·세대·단일 점수로 PASS를 만들지 않는다. 제조사별 GPU SKU는 실제 칩·VRAM 및 별도의 물리·전원 조건을 함께 확인한다.
+
+최초 데이터의 RAM 8/16GB(VALORANT), SATA 허용(Fortnite 권장), RTX 3060(Fortnite 에픽), 설치 용량 40/70/120/240/250GB 규칙은 제거했다. 이 출처들에 없는 저장 용량 기준을 공식 요구 조건으로 생성하지 않는다. 드라이브 정격 용량은 설치 여유 공간과 다르며 `free_storage_gb=unknown`을 정격 용량으로 치환하지 않는다. 설치 공간 문의에는 별도 최신 근거와 매물 여유 공간이 필요하다. FPS·설정별 성능 보증은 지원하지 않는다.
+
+앱의 청크 검색·규칙 전달·세션 근거 무결성은 아직 구현되지 않았다. 이 문서 및 규칙 파일의 존재가 RAG 동작 검증 완료를 뜻하지 않는다.

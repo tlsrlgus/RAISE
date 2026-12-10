@@ -1,8 +1,8 @@
-﻿psu_id,exact_model,rated_w,form_factor,connector_8pin,price_krw,source_id
-PSU01,Standard Office 350W ATX,350,ATX,none:0,20000,SRC_PSU_CASE
-PSU02,Micronics Classic II 500W 80PLUS,500,ATX,8pin:1,35000,SRC_PSU_CASE
-PSU03,FSP HYPER K 600W 80PLUS,600,ATX,8pin:2,45000,SRC_PSU_CASE
-PSU04,Micronics Classic II 600W 80PLUS Bronze,600,ATX,8pin:2,50000,SRC_PSU_CASE
-PSU05,Seasonic A12 700W 80PLUS,700,ATX,8pin:2,60000,SRC_PSU_CASE
-PSU06,Zalman MegaMax 600W 80PLUS,600,ATX,8pin:2,42000,SRC_PSU_CASE
-PSU07,TFX Slim 300W PSU,300,TFX,none:0,25000,SRC_PSU_CASE
+﻿psu_id,exact_model,display_name,rated_w,form_factor,depth_mm,pcie_6pin_count,pcie_8pin_count,pcie_6plus2pin_count,eps_8pin_count,sata_power_count,price_krw,spec_kind,upgrade_available,source_id
+PSU01,unknown,가상 ATX 350W·GPU 보조전원 없음,350,ATX,140,0,0,0,1,5,20000,synthetic_profile,no,SRC_SCENARIO
+PSU02,MSI MAG A500DN,MSI MAG A500DN,500,ATX,150,0,0,2,1,5,35000,manufacturer_spec,yes,SRC_PSU02
+PSU03,MSI MAG A550BN,MSI MAG A550BN,550,ATX,140,0,0,2,1,5,45000,manufacturer_spec,yes,SRC_PSU03
+PSU04,MSI MAG A650BN,MSI MAG A650BN,650,ATX,140,0,0,2,1,5,50000,manufacturer_spec,yes,SRC_PSU04
+PSU05,MSI MAG A750BN PCIE5,MSI MAG A750BN PCIE5,750,ATX,140,0,0,2,2,5,60000,manufacturer_spec,yes,SRC_PSU05
+PSU06,Corsair CV450 CP-9020209-NA,Corsair CV450 CP-9020209-NA,450,ATX,125,0,0,2,1,6,42000,manufacturer_spec,yes,SRC_PSU06
+PSU07,unknown,가상 TFX 300W·GPU 보조전원 없음,300,TFX,175,0,0,0,1,5,25000,synthetic_profile,no,SRC_SCENARIO

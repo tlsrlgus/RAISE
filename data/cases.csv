@@ -1,5 +1,5 @@
-﻿case_id,model,gpu_clearance_mm,gpu_slot_limit,psu_form_factor,source_id
-CASE01,Mini Slim Office Case,220,2.0,TFX,SRC_PSU_CASE
-CASE02,Standard M-ATX Mesh Case,270,2.5,ATX,SRC_PSU_CASE
-CASE03,Mid-Tower Airflow Case,320,3.0,ATX,SRC_PSU_CASE
-CASE04,Compact Cube Case,245,2.0,ATX,SRC_PSU_CASE
+﻿case_id,model,display_name,spec_kind,gpu_clearance_mm,gpu_height_limit_mm,gpu_thickness_limit_mm,gpu_bracket_support,psu_form_factor,psu_depth_limit_mm,supported_board_form,sata_25_bays,source_id
+CASE01,unknown,가상 슬림 장착 조건,synthetic_profile,220,145,40,"full_height,low_profile",TFX,180,Micro-ATX,1,SRC_SCENARIO
+CASE02,unknown,가상 M-ATX 장착 조건,synthetic_profile,270,150,50,"full_height,low_profile",ATX,180,Micro-ATX,1,SRC_SCENARIO
+CASE03,unknown,가상 미들타워 장착 조건,synthetic_profile,320,160,65,"full_height,low_profile",ATX,180,Micro-ATX,1,SRC_SCENARIO
+CASE04,unknown,가상 소형 큐브 장착 조건,synthetic_profile,245,145,45,"full_height,low_profile",ATX,150,Micro-ATX,1,SRC_SCENARIO

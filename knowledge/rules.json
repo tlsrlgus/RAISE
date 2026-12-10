@@ -1,0 +1,683 @@
+{
+  "dataset_version": "2.0.0",
+  "rules": [
+    {
+      "rule_id": "RULE_VALORANT_MINIMUM_CPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "minimum"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_MINIMUM_GPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "minimum"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_MINIMUM_RAM",
+      "source_id": "SRC_VAL",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "minimum"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 4,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_MINIMUM_VRAM",
+      "source_id": "SRC_VAL",
+      "location": "Video Memory / discrete graphics note",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "minimum"
+      },
+      "field": "vram_gb",
+      "operator": ">=",
+      "value": 1,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_RECOMMENDED_CPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "recommended"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_RECOMMENDED_GPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "recommended"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_RECOMMENDED_RAM",
+      "source_id": "SRC_VAL",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "recommended"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 4,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_RECOMMENDED_VRAM",
+      "source_id": "SRC_VAL",
+      "location": "Video Memory / discrete graphics note",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "recommended"
+      },
+      "field": "vram_gb",
+      "operator": ">=",
+      "value": 1,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_HIGH_CPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "high"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_HIGH_GPU",
+      "source_id": "SRC_VAL",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "high"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_HIGH_RAM",
+      "source_id": "SRC_VAL",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "high"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 4,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VALORANT_HIGH_VRAM",
+      "source_id": "SRC_VAL",
+      "location": "Video Memory / discrete graphics note",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant",
+        "target_level": "high"
+      },
+      "field": "vram_gb",
+      "operator": ">=",
+      "value": 1,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_MINIMUM_CPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "minimum"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_MINIMUM_GPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "minimum"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_MINIMUM_RAM",
+      "source_id": "SRC_FN",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "minimum"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 8,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_RECOMMENDED_CPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_RECOMMENDED_GPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_RECOMMENDED_RAM",
+      "source_id": "SRC_FN",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 16,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_RECOMMENDED_VRAM",
+      "source_id": "SRC_FN",
+      "location": "Video Memory / discrete graphics note",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "vram_gb",
+      "operator": ">=",
+      "value": 2,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_RECOMMENDED_SSD",
+      "source_id": "SRC_FN",
+      "location": "Hard Drive",
+      "subject": "storage",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "interface",
+      "operator": "==",
+      "value": "NVMe",
+      "unit": "interface",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_HIGH_CPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "high"
+      },
+      "field": "cpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_HIGH_GPU",
+      "source_id": "SRC_FN",
+      "location": "Specs table / profile",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "high"
+      },
+      "field": "gpu_id",
+      "operator": "reviewed_support",
+      "value": "game_hardware_support.csv",
+      "unit": "id",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_HIGH_RAM",
+      "source_id": "SRC_FN",
+      "location": "RAM / Memory",
+      "subject": "ram",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "high"
+      },
+      "field": "total_gb",
+      "operator": ">=",
+      "value": 16,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_HIGH_VRAM",
+      "source_id": "SRC_FN",
+      "location": "Video Memory / discrete graphics note",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "high"
+      },
+      "field": "vram_gb",
+      "operator": ">=",
+      "value": 8,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FORTNITE_HIGH_SSD",
+      "source_id": "SRC_FN",
+      "location": "Hard Drive",
+      "subject": "storage",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "high"
+      },
+      "field": "interface",
+      "operator": "==",
+      "value": "NVMe",
+      "unit": "interface",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VAL_OS",
+      "source_id": "SRC_VAL",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "pc",
+      "applicability": {
+        "game_id": "valorant"
+      },
+      "field": "os,os_build,os_arch,tpm_enabled,tpm_version,secure_boot",
+      "operator": "valorant_os",
+      "value": {
+        "windows10_min_build": 19041,
+        "windows11_tpm": "2.0",
+        "windows11_secure_boot": true
+      },
+      "unit": "mixed",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VAL_ISA",
+      "source_id": "SRC_VAL",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "cpu",
+      "applicability": {
+        "game_id": "valorant"
+      },
+      "field": "instruction_support",
+      "operator": "contains_any",
+      "value": [
+        "SSE4.2",
+        "AVX",
+        "AVX2"
+      ],
+      "unit": "instruction",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_VAL_DX",
+      "source_id": "SRC_VAL",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "valorant"
+      },
+      "field": "directx_major",
+      "operator": ">=",
+      "value": 11,
+      "unit": "version",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FN_OS",
+      "source_id": "SRC_FN",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "pc",
+      "applicability": {
+        "game_id": "fortnite"
+      },
+      "field": "os,os_build,os_arch",
+      "operator": "fortnite_os",
+      "value": {
+        "minimum_windows10_build": 19045,
+        "enterprise_21h2_build": 19044
+      },
+      "unit": "mixed",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_FN_DX",
+      "source_id": "SRC_FN",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "gpu",
+      "applicability": {
+        "game_id": "fortnite",
+        "target_level": "recommended"
+      },
+      "field": "directx_major",
+      "operator": ">=",
+      "value": 11,
+      "unit": "version",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_CPU_SOCKET",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "cpu,motherboard",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "socket",
+      "operator": "equal_fields",
+      "value": null,
+      "unit": "socket",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_CPU_BOOT",
+      "source_id": "SRC_SCENARIO",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "pc",
+      "applicability": {
+        "scope": "fixed_cpu_board"
+      },
+      "field": "initial_boot_status",
+      "operator": "scenario_boot_evidence",
+      "value": "scenario_assumed",
+      "unit": "status",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_DDR",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "ram,motherboard",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "ddr_type,supported_ddr",
+      "operator": "equal_fields",
+      "value": null,
+      "unit": "DDR",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_RAM_SLOT",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "ram,motherboard",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "module_count,ram_slots",
+      "operator": "left_lte_right",
+      "value": null,
+      "unit": "count",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_RAM_CAPACITY",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "ram,motherboard",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "total_gb,max_ram_gb",
+      "operator": "left_lte_right",
+      "value": null,
+      "unit": "GB",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_SSD",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "storage,motherboard,case",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "interface,form_factor",
+      "operator": "storage_fit",
+      "value": null,
+      "unit": "interface",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_GPU_SIZE",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "gpu,case",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "length_mm,height_mm,thickness_mm",
+      "operator": "dimensions_fit",
+      "value": null,
+      "unit": "mm",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_PSU_WATT",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "gpu,psu",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "required_system_w,rated_w",
+      "operator": "left_lte_right",
+      "value": null,
+      "unit": "W",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_PSU_CONN",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "gpu,psu",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "connector_counts",
+      "operator": "allocate_connectors_once",
+      "value": null,
+      "unit": "count",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    },
+    {
+      "rule_id": "RULE_HW_PSU_FORM",
+      "source_id": "SRC_POLICY",
+      "location": "Source section and product-specific source_id; see data policy",
+      "subject": "psu,case",
+      "applicability": {
+        "scope": "all_builds"
+      },
+      "field": "form_factor,depth_mm",
+      "operator": "psu_fit",
+      "value": null,
+      "unit": "mixed",
+      "review_status": "source_checked",
+      "reviewer": "Codex",
+      "checked_date": "2026-12-11"
+    }
+  ],
+  "note": "데이터 원본. 앱의 세션별 검색 근거 등록·도구 입력 검증은 별도 개발 단계. 프로젝트 정책은 제조사 개별 수치와 함께 사용."
+}

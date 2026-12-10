@@ -1,0 +1,3 @@
+# Dataset validation only; application dependencies will be specified separately.
+numpy>=2.0,<3.0
+pandas>=2.2,<4.0

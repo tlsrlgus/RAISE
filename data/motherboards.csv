@@ -1,5 +1,5 @@
-﻿board_id,exact_model,socket,supported_ddr,ram_slots,max_ram_gb,m2_slots,source_id,revision,installed_bios
-MB01,MSI B450M PRO-VDH MAX,AM4,DDR4,4,128,1,SRC_MB_MSI,Rev 1.0,7A38vBL
-MB02,ASUS PRIME B550M-A,AM4,DDR4,4,128,2,SRC_MB_ASUS,Rev 1.0,2803
-MB03,GIGABYTE H610M H DDR4,LGA1700,DDR4,2,64,1,SRC_MB_GB,Rev 1.0,F21
-MB04,ASRock B660M Pro RS,LGA1700,DDR4,4,128,2,SRC_MB_ASR,Rev 1.0,11.02
+﻿board_id,exact_model,socket,supported_ddr,ram_slots,max_ram_gb,m2_slots,m2_interfaces,m2_form_factors,sata_ports,form_factor,revision,source_id
+MB01,MSI B450M PRO-VDH MAX,AM4,DDR4,4,128,1,"NVMe,SATA",M.2_2280,4,Micro-ATX,unknown,SRC_MB_MSI
+MB02,ASUS PRIME B550M-A,AM4,DDR4,4,128,2,"NVMe,SATA",M.2_2280,4,Micro-ATX,unknown,SRC_MB_ASUS
+MB03,GIGABYTE H610M H DDR4,LGA1700,DDR4,2,64,1,NVMe,M.2_2280,4,Micro-ATX,1.0,SRC_MB_GB
+MB04,ASRock B660M Pro RS,LGA1700,DDR4,4,128,2,"NVMe,SATA",M.2_2280,4,Micro-ATX,unknown,SRC_MB_ASR
