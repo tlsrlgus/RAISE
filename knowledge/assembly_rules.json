@@ -1,0 +1,54 @@
+{
+  "dataset_version": "3.0.0",
+  "rules": [
+    {
+      "rule_id": "RULE_ASM_BIOS",
+      "source_id": "ASM_SIM",
+      "location": "시연용 설치 BIOS 조건 / 묶음별 제조사 CPU 지원 목록",
+      "subject": "CPU·메인보드·BIOS",
+      "field": "installed_bios",
+      "operator": "equal_fields",
+      "value": "supported_bios",
+      "unit": "version",
+      "applicability": {
+        "scope": "assembly"
+      },
+      "review_status": "source_checked",
+      "checked_date": "2026-12-12"
+    },
+    {
+      "rule_id": "RULE_ASM_COOLER",
+      "source_id": "ASM_U9S",
+      "location": "Height, AM4 mount / 묶음별 CPU 호환 목록",
+      "subject": "쿨러 장착·냉각·케이스",
+      "field": "height_mm,cooler_height_limit_mm",
+      "operator": "left_lte_right",
+      "value": null,
+      "unit": "mm",
+      "applicability": {
+        "scope": "assembly"
+      },
+      "review_status": "source_checked",
+      "checked_date": "2026-12-12"
+    },
+    {
+      "rule_id": "RULE_ASM_OS_SCENARIO",
+      "source_id": "ASM_SIM",
+      "location": "가상 OS 조건",
+      "subject": "조립 시연 운영체제",
+      "field": "os,os_build,os_arch",
+      "operator": "scenario_fields",
+      "value": {
+        "os": "Windows 10",
+        "os_build": "19045",
+        "os_arch": "x64"
+      },
+      "unit": "mixed",
+      "applicability": {
+        "scope": "assembly"
+      },
+      "review_status": "source_checked",
+      "checked_date": "2026-12-12"
+    }
+  ]
+}

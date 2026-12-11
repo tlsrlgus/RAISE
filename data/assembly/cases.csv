@@ -1,0 +1,3 @@
+case_id,display_name,gpu_clearance_mm,gpu_height_limit_mm,gpu_thickness_limit_mm,psu_form_factor,psu_depth_limit_mm,supported_board_form,sata_25_bays,cooler_height_limit_mm,source_id,clearance_source_id
+AC01,DeepCool MATREXX 30,250,140,43,ATX,170,Micro-ATX,2,151,ASM_MATREXX,ASM_SIM
+AC02,DeepCool CH370,320,150,60,ATX,160,Micro-ATX,3,165,ASM_CH370,ASM_SIM

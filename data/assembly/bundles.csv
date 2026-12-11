@@ -1,0 +1,3 @@
+bundle_id,cpu_id,board_id,cooler_id,board_revision,supported_bios,installed_bios,bios_source_id,cooling_source_id,scenario_source_id
+BD01,CPU09,AB01,CL01,all,0310,0310,ASM_B450_CPU,ASM_U9S_2600X,ASM_SIM
+BD02,CPU10,MB02,CL01,all,0307,0307,ASM_B550_CPU,ASM_U9S_3700X,ASM_SIM

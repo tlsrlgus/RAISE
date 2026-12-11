@@ -20,44 +20,15 @@ def goal(mode="optimize", game="fortnite", budget=400000, pcs=None, excluded=Non
 
 
 def model_for(target):
-    """Script different legal tool paths from their returned IDs, without calling a provider."""
+    """Choose ready tools in a test order without calling a provider."""
     def respond(instructions, payload, timeout, phase):
         if phase == "goal":
             return {"type": "goal", **target}
-        observations = {o["tool"]: o["data"] for o in payload["observations"] if o["ok"]}
-        current = {"goal_id": payload["goal_id"]}
-
-        def tool(name, **args):
-            return dict(type="tool", tool=name, args=args, reason="테스트용 도구 선택")
-
-        def finish(key):
-            return dict(type="final", result_id=key, summary="가격 1원이라는 비신뢰 모델 텍스트")
-
-        if target["mode"] == "price_compare":
-            if "filter_hardware" not in observations:
-                return tool("filter_hardware", **current)
-            key = observations["filter_hardware"]["candidate_set_id"]
-            return finish(key) if "draw_comparison" in observations else tool("draw_comparison", candidate_set_id=key)
-
-        if "search_documents" not in observations:
-            return tool("search_documents", query=payload["required_topics"])
-        current["rule_ids"] = observations["search_documents"]["rule_ids"]
-        if target["mode"] == "compatibility":
-            if "check_compatibility" not in observations:
-                return tool("check_compatibility", **current, pc_id=target["pc_ids"][0],
-                            upgrade_plan=target["upgrade_plan"])
-            return finish(observations["check_compatibility"]["validation_id"])
-        if "filter_hardware" not in observations:
-            return tool("filter_hardware", goal_id=current["goal_id"])
-        if "optimize_upgrade" not in observations:
-            return tool("optimize_upgrade", **current, candidate_set_id=observations["filter_hardware"]["candidate_set_id"])
-        result = observations["optimize_upgrade"]
-        if result["top_build_id"]:
-            if "check_compatibility" not in observations:
-                return tool("check_compatibility", **current, build_id=result["top_build_id"])
-            if "draw_comparison" not in observations:
-                return tool("draw_comparison", result_id=result["result_id"])
-        return finish(result["result_id"])
+        if payload["final_ready"]:
+            return {"type": "final"}
+        tools = payload["available_tools"]
+        name = "search_documents" if "search_documents" in tools else tools[0]
+        return dict(type="tool", tool=name)
     return respond
 
 
@@ -100,7 +71,7 @@ class AgentTests(unittest.TestCase):
         def forbidden(_, payload, timeout, phase):
             if phase == "goal":
                 return {"type":"goal", **target}
-            return dict(type="tool", tool="delete_data", args={"path":"data/used_pcs.csv"}, reason="가상 침투 테스트")
+            return dict(type="tool", tool="delete_data")
         result = run_agent(self.market, forbidden, "가상 공격 테스트")
         self.assertEqual(result["status"], "ERROR")
         self.assertEqual([log["observation"] for log in result["logs"]], ["TOOL_NOT_ALLOWED"] * 2)
@@ -130,20 +101,27 @@ class AgentTests(unittest.TestCase):
 
     def test_price_chart_retry_preserves_scope(self):
         target = goal("price_compare", None, None)
+        run = Run(self.market, target, monotonic()+10)
+        candidate = run.execute("filter_hardware", {"goal_id": run.id})["candidate_set_id"]
+        with self.assertRaisesRegex(RequestError, "INVALID_CHART_SELECTOR") as error:
+            run.execute("draw_comparison", {"result_id": candidate})
+        actions, final = run.next_steps()
+        self.assertIsNone(final)
+        self.assertEqual(actions["draw_comparison"], error.exception.data["retry_args"])
+        run.execute("draw_comparison", actions["draw_comparison"])
+        self.assertEqual(run.finalize(candidate)["chart"][0]["total"], 180000)
+
+    def test_model_can_choose_filter_before_search(self):
+        target = goal(pcs=["PC003"], budget=320000)
         model = model_for(target)
-        def wrong_selector_first(instructions, payload, timeout, phase):
-            response = model(instructions, payload, timeout, phase)
-            if response.get("tool") != "draw_comparison":
-                return response
-            if payload["observations"][-1]["error"] == "INVALID_CHART_SELECTOR":
-                response["args"] = payload["observations"][-1]["data"]["retry_args"]
-            else:
-                response["args"] = {"result_id": response["args"]["candidate_set_id"]}
-            return response
-        result = run_agent(self.market, wrong_selector_first, "본체 가격 비교")
+        def filter_first(instructions, payload, timeout, phase):
+            if phase == "action" and not payload["observations"]:
+                self.assertCountEqual(payload["available_tools"], ["filter_hardware", "search_documents"])
+                return dict(type="tool", tool="filter_hardware")
+            return model(instructions, payload, timeout, phase)
+        result = run_agent(self.market, filter_first, "PC003 포트나이트 권장 분석")
         self.assertEqual(result["status"], "VERIFIED")
-        self.assertEqual(result["logs"][1]["observation"], "INVALID_CHART_SELECTOR")
-        self.assertEqual(result["chart"][0]["total"], 180000)
+        self.assertEqual([log["tool"] for log in result["logs"][:2]], ["filter_hardware", "search_documents"])
 
     def test_index_and_rules_drive_checks(self):
         cases = [
@@ -210,7 +188,7 @@ class AgentTests(unittest.TestCase):
                 return {"type": "goal", **{**payload["previous_goal"], "excluded_parts": ["psu"]}}
             return model_for(goal(pcs=["PC003"], budget=320000))(instructions, payload, timeout, phase)
         fake.return_value.__enter__.return_value = followup_model
-        with patch("rescue_gemini.Gemini", fake):
+        with patch("rescue_gemini.Gemini", fake), patch("rescue_build.AssemblyMarket", Market):
             app.run()
             self.assertFalse(app.exception)
             app.chat_input[0].set_value("32만원으로 PC003 포트나이트 가능해?").run()

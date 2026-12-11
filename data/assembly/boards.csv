@@ -1,0 +1,2 @@
+board_id,exact_model,socket,supported_ddr,ram_slots,max_ram_gb,m2_slots,m2_interfaces,m2_form_factors,sata_ports,form_factor,source_id
+AB01,ASUS PRIME B450M-A II,AM4,DDR4,4,128,1,"NVMe,SATA",M.2_2280,6,Micro-ATX,ASM_B450

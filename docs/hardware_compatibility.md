@@ -43,3 +43,7 @@ CASE01~04는 재사용 가능한 가상 장착 조건의 내부 키다. `model=u
 PC035는 `case_id=unknown`이다. 제품 정보가 없는 실제 입력을 임의의 CASE 프로필에 끼워 맞추지 않는 사례다. 케이스가 없으면 길이·높이·두께·PSU 장착 판정은 UNKNOWN이다. 새로 확인한 실제 제품을 카탈로그에 등록할 때에만 새 키를 발급한다.
 
 데이터 QA는 `scripts/validate_dataset.py`에서 실행한다. 앱은 `rescue_market.py`에서 호환성과 비용을 검사하며, `rescue_agent.py`에서 현재 목표에 적용되는 검색 근거를 확인한다.
+
+## 조립 묶음과 쿨러
+
+ASUS CPU 지원표에서 PRIME B450M-A II의 Ryzen 5 2600X는 BIOS 0310부터, PRIME B550M-A의 Ryzen 7 3700X는 0307부터 명시한다. 시연 묶음에 설정한 설치 BIOS를 각 제품의 근거와 대조한다. AM4 부속을 포함한 NH-U9S 높이는 125mm이며 두 CPU는 제조사의 호환 목록에 포함된다. DeepCool 케이스의 쿨러 높이 한계는 MATREXX 30 151mm, CH370 165mm다. Windows 10 22H2 x64는 게임 조건을 평가하기 위한 시연용 설치 상태다. 출처와 가상 조건은 [조립 매물 자료](../data/assembly/README.md)에 기록했다.

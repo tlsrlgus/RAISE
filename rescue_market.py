@@ -173,15 +173,13 @@ class Market:
                     evidence=self.evidence(rules),
                     sources=[self.sources[src] for src in sorted(source_ids)])
 
-    def checks(self, pc, ids, goal, rules):
+    def checks(self, pc, ids, goal, rules, *, assembly=False):
         cpu, gpu, board, ram, ssd, psu, case = (self.catalog[k].get(ids[k], {}) for k in PARTS)
         eq = lambda a, b: a == b
         le = lambda a, b: a <= b
         checks = {
             "가상 판매 상태": judge(eq, pc["availability"], "available"),
             "CPU 소켓": judge(eq, cpu.get("socket"), board.get("socket")),
-            "기본 구성 부팅 가정": ("PASS" if pc["initial_boot_status"] ==
-                                   rules["RULE_HW_CPU_BOOT"]["value"] else "UNKNOWN"),
             "RAM 규격": judge(eq, ram.get("ddr_type"), board.get("supported_ddr")),
             "RAM 슬롯": judge(le, ram.get("module_count"), board.get("ram_slots")),
             "RAM 용량 한도": judge(le, ram.get("total_gb"), board.get("max_ram_gb")),
@@ -194,6 +192,9 @@ class Market:
             "파워 정격 출력": judge(le, gpu.get("required_system_w"), psu.get("rated_w")),
             "CPU 보조 전원": judge(le, 1, psu.get("eps_8pin_count")),
         }
+        if not assembly:
+            checks["기본 구성 부팅 가정"] = ("PASS" if pc["initial_boot_status"] ==
+                                       rules["RULE_HW_CPU_BOOT"]["value"] else "UNKNOWN")
         connector_fields = [(gpu, "connector_6pin_count"), (gpu, "connector_8pin_count"),
                             (psu, "pcie_6pin_count"), (psu, "pcie_8pin_count"), (psu, "pcie_6plus2pin_count")]
         checks["GPU 전원 커넥터"] = ("UNKNOWN" if any(missing(p.get(k)) for p,k in connector_fields)

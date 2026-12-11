@@ -1,0 +1,10 @@
+source_id,title,url,location
+ASM_B450,ASUS PRIME B450M-A II 사양,https://www.asus.com/us/motherboards-components/motherboards/prime/prime-b450m-a-ii/techspec/,CPU 및 Memory와 Storage
+ASM_B450_CPU,ASUS PRIME B450M-A II CPU 지원 목록,https://www.asus.com/us/supportonly/prime%20b450m-a%20ii/helpdesk_cpu/,Ryzen 5 2600X 행
+ASM_B550_CPU,ASUS PRIME B550M-A CPU 지원 목록,https://www.asus.com/us/supportonly/prime%20b550m-a/helpdesk_cpu/,Ryzen 7 3700X 행
+ASM_U9S,Noctua NH-U9S 사양,https://www.noctua.at/en/products/nh-u9s/features,Height 및 SecuFirm2
+ASM_U9S_2600X,Noctua Ryzen 5 2600X 호환 목록,https://www.noctua.at/en/compatibility/by-components/cpus/amd-ryzen-5-2600x,NH-U9S 행
+ASM_U9S_3700X,Noctua Ryzen 7 3700X 호환 목록,https://www.noctua.at/en/compatibility/by-components/cpus/amd-ryzen-7-3700x,NH-U9S 행
+ASM_MATREXX,DeepCool MATREXX 30 사양,https://global.deepcool.com/products/Cases/2021/11958.shtml,Technical Spec
+ASM_CH370,DeepCool CH370 사양,https://global.deepcool.com/products/Cases/fulltowercases/CH370-Micro-ATX-Case/2022/15949.shtml,Technical Spec
+ASM_SIM,PC RESCUE 조립 시나리오,data/assembly/README.md,가상 매물의 판매 조건과 조립 속성

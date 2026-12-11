@@ -2,9 +2,9 @@
 
 # PC RESCUE
 
-### Buy smarter. Upgrade only what matters.
+### 예산과 게임에 맞는 PC 조립
 
-**사용 목적과 부품 호환성을 고려하는 중고 PC 구매·업그레이드 비용 최적화 AI 에이전트**
+**보유 부품과 가상 매물을 조합해 호환되는 최저 비용 PC를 찾는 AI 에이전트**
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
@@ -29,56 +29,18 @@
 <a id="overview"></a>
 ## 01. Overview
 
-> **가장 저렴한 컴퓨터가, 가장 저렴한 선택은 아닙니다.**
-
-중고 PC의 판매 가격만으로는 원하는 게임을 실행하기 위해 얼마나 더 지출해야 하는지 알기 어렵습니다. 그래픽카드를 교체하려다가 파워까지 바꿔야 할 수도 있고, 메인보드나 케이스의 규격 때문에 계획했던 업그레이드가 불가능할 수도 있습니다.
-
-PC RESCUE는 이 문제를 **구매와 업그레이드를 포함한 총비용 최소화 문제**로 정의합니다. 사용자의 자연어 목표를 이해하고, 정형 데이터를 분석하고, 관련 기술 문서를 검색하여 예산과 요구 사양, 호환성 조건을 만족하는 구매 대안을 찾는 것을 목표로 합니다.
-
-| 기존의 구매 판단 | PC RESCUE의 접근 |
-| :--- | :--- |
-| 본체 가격 중심 비교 | 구매가 + 필요한 교체 비용 비교 |
-| 부품 모델명 중심 판단 | 문서 기반 요구 사양·호환성 검증 |
-| 사용자가 직접 조합을 계산 | Python 기반 후보 탐색 및 비용 최적화 |
-| 추천 이유를 확인하기 어려움 | 출처, 제약 검사, 도구 실행 기록 제공 |
-
-**개발 상태:** 가상 시장 데이터셋 2.0.0 및 데이터 QA를 구축했습니다. [데이터 설명](data/README.md)과 [실제 검증 기록](records/dataset_validation.md)을 참고하세요. 아래 앱·에이전트 기능은 설계이며, 구현·RAG 동작·배포 완료를 주장하지 않습니다.
+게임과 예산을 입력하면 에이전트가 CPU·메인보드·쿨러 묶음, GPU, RAM, SSD, 파워, 케이스를 조합합니다. 보유 부품의 추가 구매비를 0원으로 적용하고, 호환성·게임 요구 사양·구매 조건을 통과한 구성의 비용을 비교합니다. 결과에서 부품을 고정하면 다른 부품까지 포함해 다시 최적화합니다.
 
 <a id="example"></a>
-## 02. What It Looks Like
+## 02. 사용 예시
 
-사용자가 원하는 조건을 자연어로 입력합니다.
+| 요청 | 예시 |
+| --- | --- |
+| 처음 조립 | 30만원으로 발로란트 권장 사양 PC를 조립해 줘. |
+| 보유 부품 재사용 | GTX 1050 Ti를 이미 가지고 있어. 20만원으로 발로란트용 구성을 찾아 줘. |
+| 장착 검사 | MATREXX 30 케이스에 GTX 960이 들어가? |
 
-```text
-40만 원 이하로 포트나이트 권장 사양을 충족하는 중고 PC를 찾아 줘.
-부품을 교체해도 괜찮지만, 전체 비용이 가장 저렴했으면 좋겠어.
-```
-
-에이전트는 게임 요구 조건을 검색하고 매물과 교체 부품을 조사합니다. 이후 호환성이 확인된 구성의 총비용을 비교합니다.
-
-| 후보 | 본체 가격 | GPU 교체 | RAM 교체 | 파워 교체 | 총비용 |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| PC A | 180,000원 | 140,000원 | 30,000원 | 50,000원 | 400,000원 |
-| **PC B** | **240,000원** | **60,000원** | **0원** | **0원** | **300,000원** |
-| PC C | 320,000원 | 0원 | 0원 | 0원 | 320,000원 |
-
-**추천 예시 — PC B**
-
-- 최종 구매·업그레이드 비용: **300,000원**
-- 예산 잔액: **100,000원**
-- PC A 대비 총비용 절감: **100,000원**
-
-> 위 결과는 세 후보가 모든 요구 조건을 충족한다고 가정한 가상 비용 예시입니다. 실제 매물, 실시간 시세 또는 앱 실행 결과가 아닙니다.
-
-### Try these prompts
-
-| 목적 | 입력 예시 |
-| :--- | :--- |
-| 최저 비용 탐색 | 40만 원 이하로 포트나이트 권장 사양을 충족하는 PC를 찾아 줘. |
-| 복합 조건 최적화 | 파워를 교체하지 않고 발로란트 권장 사양을 충족하는 가장 저렴한 구성을 찾아 줘. |
-| 데이터 분석 | 가상 매물 중 가장 저렴한 PC 3개를 비교해 줘. |
-
-<!-- 실제 데이터셋 확정 후 위 예시를 배포 앱에서 직접 실행해 검증한다. -->
+포트나이트 권장 사양과 55만원 예산으로 실행한 뒤 **부품 변경 또는 고정**에서 GPU 매물 `L-G03`을 고정하면 필요한 파워까지 다시 평가합니다. 더 저렴할 수 있는 미확인 후보가 남으면 확인 완료 후보 중 최저가와 확인 사유를 표시합니다.
 
 <a id="architecture"></a>
 ## 03. System Architecture
@@ -117,9 +79,8 @@ flowchart TD
 | :--- | :--- |
 | `search_documents` | 관련 문서 청크와 판단 근거 검색 |
 | `filter_hardware` | 매물 및 부품 조회·필터링 |
-| `analyze_requirements` | 현재 구성의 부족한 사양 분석 |
-| `optimize_upgrade` | 교체 조합 탐색 및 최소 비용 계산 |
-| `validate_build` | 최종 구성의 요구 사양·호환성·예산 검증 |
+| `optimize_upgrade` | 신규 조립·보유 재사용 조합의 최소 비용 탐색 |
+| `check_compatibility` | 최종 구성 또는 단일 장착 범위의 조건 검증 |
 | `draw_comparison` | 후보별 구매 비용과 업그레이드 비용 시각화 |
 
 예를 들어 가격만 비교하는 요청에는 기술 문서 검색이 필요하지 않을 수 있습니다. 반면 특정 게임을 위한 구매 최적화에서는 검색된 요구 사양과 부품 호환성 근거가 필요하며, 근거가 부족하면 에이전트가 추가 검색하거나 판단을 보류합니다.
@@ -139,15 +100,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 
 ### Constrained cost optimization
 
-최적화 목적은 단순한 PC 가격이 아닌 **전체 구매 비용**입니다.
-
-$$
-\min_{x \in \mathcal{F}} \left(C_{\mathrm{PC}} + C_{\mathrm{GPU}} + C_{\mathrm{RAM}} + C_{\mathrm{SSD}} + C_{\mathrm{PSU}}\right)
-$$
-
-`F`는 예산, 요구 사양, 물리적·전기적 호환성, 부품 교체 제한을 충족하는 지원 후보 조합의 집합입니다. 교체하지 않는 부품의 비용은 0으로 계산합니다. Pandas로 데이터를 결합·필터링하고 NumPy의 배열 연산과 논리 인덱싱으로 후보 비용을 계산합니다.
-
-지원 범위 내에서만 최적성을 주장하며, 더 저렴할 수 있는 미확인 후보가 존재하면 전체 최저가로 단정하지 않습니다.
+추가 구매 총비용은 **구매 묶음과 개별 구매 매물 가격 합계**입니다. Pandas로 카탈로그·매물·보유 옵션을 결합하고, NumPy로 조합별 비용을 계산합니다. 모든 필수 조건을 확인한 후보를 비교하고, 더 저렴하거나 동률일 수 있는 미확인 후보가 남으면 최저가 확정을 보류합니다.
 
 ### Agent harness & reliability
 
@@ -166,27 +119,11 @@ $$
 | `ERROR` | API 오류, 실행 한도 등으로 분석을 완료하지 못함 |
 
 <a id="data"></a>
-## 05. Data & Scope
+## 05. 데이터와 범위
 
-| 데이터 | 구성 |
-| :--- | :--- |
-| 중고 PC 매물 및 가격 | 직접 설계한 가상 CSV |
-| 교체 부품 가격 | 가상 가격 CSV |
-| 하드웨어 사양 | 실제 제품 자료를 확인한 사양 |
-| RAG 지식 | 공식 게임 요구 사양 및 제조사 기술 자료를 바탕으로 구축 |
+조립 데이터에는 두 가지 CPU·보드·쿨러 묶음과 GPU·RAM·SSD·파워·케이스 가상 매물이 있습니다. 판매 상태와 가격은 시연용입니다. 기술 사양과 원문 위치는 제품별로 기록했습니다. [조립 데이터](data/assembly/README.md) · [조립 기술 출처](data/assembly/sources.csv)
 
-현재 데이터는 가상 중고 데스크톱 35개, GPU·RAM·SSD·PSU 교체 후보 31개, 메인보드 4종입니다. CPU·메인보드·케이스 교체는 초기 버전에서 제외합니다. 케이스 ID는 재사용 가능한 가상 장착 프로필의 키이며 실제 제품명과 구분합니다. 근거가 없는 게임별 CPU/GPU 성능 비교는 `UNKNOWN`으로 남깁니다.
-
-**자료 출처 후보** (구현 전 이용 조건과 기술 조건 검증 필요)
-
-- [Riot Games · VALORANT 공식 지원](https://support-valorant.riotgames.com/)
-- [Epic Games · Fortnite 공식 지원](https://www.epicgames.com/help/)
-- [MSI · B450M PRO-VDH MAX 제품 사양](https://www.msi.com/Motherboard/B450M-PRO-VDH-MAX/Specification)
-- 지원할 GPU·PSU·케이스의 제조사 공식 기술 문서
-
-실제 참조 자료의 제목·URL·문서 위치·확인일·출처 유형은 [sources.csv](data/sources.csv)에 기록했습니다. 원문 PDF·표·이미지는 복제하지 않고 독립 작성한 사실 요약만 포함합니다. 위 링크 목록은 기획 단계의 출처 후보이며 실제 제품별 출처는 CSV를 기준으로 합니다. **가상 매물과 가격은 실제 시세 또는 현재 구매 가능성을 의미하지 않습니다.**
-
-데이터만 검증하려면 `python -m pip install -r requirements-data.txt`, `python -m scripts.validate_dataset`, `python -m unittest discover -s tests -v`를 실행합니다. 버전·시드·스키마·파일 해시는 [manifest.json](data/manifest.json)에 기록합니다.
+기존 완본체 데이터 2.0.0은 회귀 테스트와 오프라인 데모의 기준선입니다. 새 조립 기능의 실행과 테스트 결과는 [검증 기록](records/agent_validation.md)에 정리합니다. 배송비, 공임, OS 구매·설치비는 조립 비용 범위에서 제외합니다.
 
 ## 06. Tech Stack
 
@@ -195,11 +132,11 @@ $$
 | Language | Python |
 | LLM | Gemini API / `google-genai` (공식 SDK) |
 | Agent | Custom Python agent loop & harness |
-| Retrieval | 자체 문서 청크·색인·검색 (TF-IDF 기반 예정) |
+| Retrieval | 문서 청크·키워드 색인·검토된 규칙 검색 |
 | Data | Pandas, NumPy, CSV |
 | Visualization | Plotly |
 | Interface | Streamlit |
-| Testing | pytest, 독립 계산 및 원문 비교 |
+| Testing | unittest, Playwright, 독립 전수 비교 및 원문 대조 |
 | Deployment | GitHub, Streamlit Community Cloud |
 
 모델은 무료 API 접근 가능 여부와 구조화 응답 안정성을 확인한 뒤 확정하며 환경 설정으로 교체할 수 있게 설계합니다. LangChain 등의 에이전트 프레임워크 없이 도구 선택과 실행·권한 제어를 직접 구현하는 것이 기술적 목표입니다.
@@ -228,13 +165,13 @@ GEMINI_API_KEY = "발급받은 키"
 python -m streamlit run app.py
 ```
 
-“40만원으로 포트나이트 권장 사양을 맞춰줘”라고 입력한 뒤 “그럼 파워는 그대로 써”라고 이어서 질문해 보세요. 모델은 대화에서 목표를 읽고 필요한 도구를 선택합니다. 비용, 호환성, 근거, 차트는 저장된 도구 결과로 표시됩니다. 기본 모델은 Gemini 3.5 Flash-Lite이며 계정별 접근 및 할당량은 AI Studio에서 확인할 수 있습니다. [Gemini Developer API 요금표](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+“30만원으로 발로란트 권장 사양 PC를 조립해줘”라고 입력해 보세요. 결과에서 비용 차트, 부품 목록, 검증 근거를 확인할 수 있습니다. 기본 모델은 Gemini 3.5 Flash-Lite이며 계정별 접근과 할당량은 AI Studio에서 확인할 수 있습니다. [Gemini Developer API 요금표](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
 
 공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 
 ### 오프라인 프론트엔드 데모
 
-`demo/index.html`을 브라우저에서 열면 저장된 예시 구성으로 시연할 수 있습니다. 스냅샷은 `python -m scripts.build_demo`로 다시 생성합니다.
+`demo/index.html`을 브라우저에서 열면 이전 완본체 예시를 확인할 수 있습니다. 스냅샷은 `python -m scripts.build_demo`로 다시 생성합니다.
 
 ### Repository layout
 
@@ -243,7 +180,8 @@ pc-rescue/
 ├── app.py                  # Streamlit UI
 ├── rescue_agent.py         # 에이전트, 목표, 5개 도구 및 실행 검증
 ├── rescue_gemini.py        # Gemini Developer API 연동
-├── rescue_market.py        # 자료 검색, 호환성 검사, 비용 최적화
+├── rescue_market.py        # 공통 검사, RAG, 완본체 기준선
+├── rescue_build.py         # 조립 매물과 보유 부품 조합 최적화
 ├── demo/                   # 정적 오프라인 데모
 ├── docs/                   # 출처를 기록한 기술 문서
 ├── data/                   # CSV datasets and source registry
@@ -285,13 +223,12 @@ python -m unittest discover -s tests -v
 
 - [x] 프로젝트 주제 및 해결 문제 선정
 - [x] 가상 매물·가격 데이터 사용 결정
-- [ ] `SPEC.md`, `AGENTS.md` 작성 및 팀 검토
-- [ ] CSV 구축 및 실제 사양·공식 근거 확인
-- [ ] Pandas·NumPy 분석과 RAG 검색 구현
-- [ ] 호환성 검사 및 최소 비용 조합 탐색
-- [ ] LLM 도구 선택 루프 및 하네스 구현
-- [ ] Streamlit UI와 시각화 통합
-- [ ] 독립 계산·RAG 원문 비교·안전성 테스트
+- [x] 조립·재사용 방향을 반영한 `SPEC.md`, `AGENTS.md`
+- [x] 가상 조립 매물과 제조사 사양 참조
+- [x] Pandas·NumPy 조합 분석, RAG와 근거 검증
+- [x] 비용 최적화 및 부품 고정 후 재탐색
+- [x] LLM 도구 선택 루프, 하네스, Streamlit 채팅과 차트
+- [x] 로컬 독립 계산·RAG 대조·안전성 테스트
 - [ ] 공개 배포 및 시연 자료 준비
 
 ## 10. Project Context & Contributions

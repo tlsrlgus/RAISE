@@ -5,11 +5,10 @@ import httpx
 from google import genai
 from google.genai import errors, types
 
-from rescue_agent import ProviderError, RequestError
+from rescue_agent import ProviderError
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
-RESPONSE_TYPES = {"goal": ["goal", "clarify", "unsupported"], "action": ["tool", "final", "clarify"]}
 STRING = {"type": "string"}
 STRINGS = {"type": "array", "items": STRING}
 GOAL_PROPERTIES = {
@@ -22,15 +21,19 @@ GOAL_PROPERTIES = {
     "upgrade_plan": {"type": "object", "additionalProperties": STRING},
     "top_n": {"type": "integer"},
 }
-TOOL_ARGS = {
-    "query": STRING, "top_k": {"type": "integer"}, "goal_id": STRING,
-    "max_budget": {"type": "integer"}, "excluded_parts": STRINGS, "pc_id": STRING,
-    "upgrade_plan": GOAL_PROPERTIES["upgrade_plan"], "build_id": STRING, "rule_ids": STRINGS,
-    "candidate_set_id": STRING, "result_id": STRING, "top_n": {"type": "integer"},
+NULLABLE_TEXT = {"type": ["string", "null"]}
+ASSEMBLY_PROPERTIES = {
+    **{k: v for k, v in GOAL_PROPERTIES.items() if k not in ("pc_ids", "excluded_parts", "upgrade_plan")},
+    "owned_inventory": {"type": "object", "additionalProperties": NULLABLE_TEXT},
+    "locked_options": {"type": "object", "additionalProperties": NULLABLE_TEXT},
+    "purchase_conditions": {"type": "object", "additionalProperties": {"type": ["array", "null"], "items": STRING}},
+    "compatibility_plan": {"type": "object", "additionalProperties": STRING},
+    "runtime_profile": {"type": ["object", "null"], "additionalProperties": STRING},
+    "owned_bios": NULLABLE_TEXT,
+    "game_id": {"type": "string", "enum": ["valorant", "fortnite"]},
+    "target_level": {"type": "string", "enum": ["minimum", "recommended", "high"]},
+    "price_kind": {"type": "string", "enum": ["bundle", "gpu", "ram", "storage", "psu", "case"]},
 }
-ACTION_PROPERTIES = {"tool": STRING, "args": {"type": "object", "additionalProperties": False,
-                                              "properties": TOOL_ARGS},
-                     "reason": STRING, "result_id": STRING, "summary": STRING}
 
 
 class Gemini:
@@ -45,10 +48,19 @@ class Gemini:
         self.client.close()
 
     def __call__(self, instructions, payload, timeout, phase):
-        properties = GOAL_PROPERTIES if phase == "goal" else ACTION_PROPERTIES
+        if phase == "goal":
+            types_allowed = ["goal", "clarify", "unsupported"]
+            properties = {"question": STRING, **(ASSEMBLY_PROPERTIES if payload.get("task") == "assembly"
+                                                else GOAL_PROPERTIES)}
+        elif payload["final_ready"]:
+            types_allowed = ["final"]
+            properties = {}
+        else:
+            tools_allowed = payload["available_tools"]
+            types_allowed = ["tool", "clarify"]
+            properties = {"question": STRING, "tool": {"type": "string", "enum": tools_allowed}}
         schema = {"type": "object", "required": ["type"], "additionalProperties": False,
-                  "properties": {"type": {"type": "string", "enum": RESPONSE_TYPES[phase]},
-                                 "question": STRING, **properties}}
+                  "properties": {"type": {"type": "string", "enum": types_allowed}, **properties}}
         config = types.GenerateContentConfig(
             system_instruction=instructions,
             response_mime_type="application/json",
@@ -72,6 +84,9 @@ class Gemini:
                 raise ProviderError("Gemini API 키 또는 프로젝트 권한을 확인해 주세요.") from None
             if code == 404:
                 raise ProviderError("현재 프로젝트에서 이 모델에 접근할 수 없습니다. GEMINI_MODEL 설정을 확인해 주세요.") from None
+            if code == 503:
+                raise ProviderError("Gemini 서비스가 일시적으로 응답하지 않습니다 (HTTP 503).",
+                                    retryable=True) from None
             if code == 400:
                 raise ProviderError("Gemini가 요청을 거절했습니다. API 키와 모델 설정을 확인해 주세요.") from None
             raise ProviderError("Gemini API 응답 오류가 발생했습니다.", retryable=code in (408, 500, 502, 503, 504)) from None
@@ -80,4 +95,4 @@ class Gemini:
         try:
             return json.loads(response.text or "")
         except (ValueError, TypeError):
-            raise RequestError("INVALID_MODEL_JSON") from None
+            raise ProviderError("Gemini가 완전한 응답을 반환하지 않았습니다.", retryable=True) from None
