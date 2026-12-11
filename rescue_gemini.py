@@ -22,7 +22,14 @@ GOAL_PROPERTIES = {
     "upgrade_plan": {"type": "object", "additionalProperties": STRING},
     "top_n": {"type": "integer"},
 }
-ACTION_PROPERTIES = {"tool": STRING, "args": {"type": "object", "additionalProperties": True},
+TOOL_ARGS = {
+    "query": STRING, "top_k": {"type": "integer"}, "goal_id": STRING,
+    "max_budget": {"type": "integer"}, "excluded_parts": STRINGS, "pc_id": STRING,
+    "upgrade_plan": GOAL_PROPERTIES["upgrade_plan"], "build_id": STRING, "rule_ids": STRINGS,
+    "candidate_set_id": STRING, "result_id": STRING, "top_n": {"type": "integer"},
+}
+ACTION_PROPERTIES = {"tool": STRING, "args": {"type": "object", "additionalProperties": False,
+                                              "properties": TOOL_ARGS},
                      "reason": STRING, "result_id": STRING, "summary": STRING}
 
 

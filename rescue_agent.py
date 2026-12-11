@@ -44,7 +44,10 @@ ACTION_PROMPT = """
 - check_compatibility(goal_id,rule_ids,build_id) 또는 (goal_id,rule_ids,pc_id,upgrade_plan):
   optimize 모드에서는 저장된 build_id를 사용한다. compatibility 모드의 final에는 validation_id를 사용한다.
 - draw_comparison(result_id 또는 candidate_set_id, top_n=목표의 top_n): 비용 차트. final에는 차트 ID가 아니라 원래 결과 ID를 쓴다.
-  후보가 있으면 price_compare 및 optimize에서 호출한다.
+  price_compare이면 args={"candidate_set_id":"filter_hardware의 candidate_set_id"}만 보낸다.
+  optimize이면 args={"result_id":"optimize_upgrade의 result_id"}만 보낸다.
+  후보가 있으면 위 모드에서 호출한다. 두 ID 필드를 동시에 넣지 마라. 사용하지 않는 선택 필드는 null로 채우지 말고 생략한다.
+  오류 관찰에 retry_args가 있으면 같은 도구의 args를 해당 객체로 교체해서 다시 호출한다.
 MISSING_EVIDENCE이면 검색하고 다시 시도하라. 최종 요약에 모델이 생성한 가격, 근거, 상태를 넣지 마라.
 """
 
@@ -231,15 +234,18 @@ class Run:
 
     def draw_comparison(self, args):
         mode = self.goal["mode"]
-        if mode == "optimize" and "result_id" in args and "candidate_set_id" not in args:
-            key = args["result_id"]
-            result = self.get(key, self.results)
-        elif mode == "price_compare" and "candidate_set_id" in args and "result_id" not in args:
-            key = args["candidate_set_id"]
-            result = self.get(key, self.candidates)
-        else:
-            raise RequestError("INVALID_CHART_SELECTOR")
+        if mode not in ("optimize", "price_compare"):
+            raise RequestError("TOOL_SCOPE")
+        selector, collection = (("result_id", self.results) if mode == "optimize"
+                                else ("candidate_set_id", self.candidates))
         n = number(args.get("top_n", self.goal["top_n"]), 1, 35)
+        if (args.keys() & {"candidate_set_id", "result_id"}) != {selector}:
+            details = {"required_selector": selector, "valid_ids": list(collection)}
+            if len(collection) == 1:
+                details["retry_args"] = {selector: next(iter(collection))}
+            raise RequestError("INVALID_CHART_SELECTOR", details)
+        key = args[selector]
+        result = self.get(key, collection)
         chart = [dict(pc_id=row["pc_id"], base=row["base"], total=row["total"],
                       costs=row.get("costs", {})) for row in result["rows"][:n]]
         self.charts[key] = chart

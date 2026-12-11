@@ -128,6 +128,23 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(price["chart"][0]["total"], 180000)
         self.assertEqual([log["tool"] for log in price["logs"]], ["filter_hardware", "draw_comparison"])
 
+    def test_price_chart_retry_preserves_scope(self):
+        target = goal("price_compare", None, None)
+        model = model_for(target)
+        def wrong_selector_first(instructions, payload, timeout, phase):
+            response = model(instructions, payload, timeout, phase)
+            if response.get("tool") != "draw_comparison":
+                return response
+            if payload["observations"][-1]["error"] == "INVALID_CHART_SELECTOR":
+                response["args"] = payload["observations"][-1]["data"]["retry_args"]
+            else:
+                response["args"] = {"result_id": response["args"]["candidate_set_id"]}
+            return response
+        result = run_agent(self.market, wrong_selector_first, "본체 가격 비교")
+        self.assertEqual(result["status"], "VERIFIED")
+        self.assertEqual(result["logs"][1]["observation"], "INVALID_CHART_SELECTOR")
+        self.assertEqual(result["chart"][0]["total"], 180000)
+
     def test_index_and_rules_drive_checks(self):
         cases = [
             ("VALORANT high RAM 4GB", "valorant", "high", "RULE_VALORANT_HIGH_RAM", 4, "PC008", {}, "게임 RAM", "PASS"),
