@@ -12,7 +12,7 @@ from rescue_activity import Activity, timeline
 from rescue_agent import Limits, ProviderError, run_agent, safe_text
 from rescue_build import AssemblyMarket, SLOTS, SLOT_LABELS
 from rescue_context import private_text, recent_history
-from rescue_decisions import session_view
+from rescue_decisions import session_view, short_polarity
 from rescue_dialogue import GENERAL_RESPONSES
 from rescue_gemini import DEFAULT_MODEL, Gemini
 
@@ -330,6 +330,8 @@ def profile_change(goal, choice):
 
 
 def recovery_options(reply):
+    if reply.get("condition_options") is not None:
+        return reply["condition_options"]
     goal = reply.get("goal") or {}
     if (goal.get("mode") != "optimize" or reply.get("rows") or not reply.get("complete")
             or reply.get("price_limit_checked") or reply.get("status") not in ("NEEDS_INFO", "INFEASIBLE")):
@@ -352,8 +354,9 @@ def recovery_options(reply):
 
 def render_choices(need, goal, index, reply=None):
     if need == "confirm_parts":
-        st.button("네, 제 부품이에요",key=f"confirm_parts_{index}",on_click=follow_up,
-                  args=("내 부품으로 확인",{"ui_event":"confirm_parts"}))
+        st.caption("보유 부품 확인 · 확인된 부품만 구매비에서 제외합니다.")
+        st.button("표시된 부품을 실제 보유품으로 확인", key=f"confirm_parts_{index}", on_click=follow_up,
+                  args=("표시된 부품을 실제 보유품으로 확인", {"ui_event":"confirm_parts", "turn":index}))
         st.button("확인하지 않은 부품은 빼기",key=f"exclude_parts_{index}",on_click=follow_up,
                   args=("미확인 부품 제외",{"owned_inventory":{k:None for k,v in goal["owned_inventory"].items()
                         if goal.get("confirmed_parts",{}).get(k)!=v}}))
@@ -366,14 +369,15 @@ def render_choices(need, goal, index, reply=None):
                       type="primary" if first else "secondary", width="stretch",
                       args=(f"{choice['label']}로 비교해줘", profile_change(goal, choice)))
     elif need == "recover_conditions":
+        st.caption("상담 조건 변경 · 선택한 제안만 적용해 다시 계산합니다.")
         for position, (question, _) in enumerate(recovery_options(reply)):
             with st.container(border=True):
-                st.caption(question)
+                st.write(f"{position + 1}. {question}")
                 buttons = st.container(horizontal=True)
-                buttons.button("예", key=f"condition_yes_{index}_{position}", on_click=follow_up,
-                               args=("예", {"ui_event": "accept_conditions", "turn": index, "position": position}))
-                buttons.button("아니요", key=f"condition_no_{index}_{position}", on_click=follow_up,
-                               args=("아니요", {"ui_event": "decline_conditions", "turn": index, "position": position}))
+                buttons.button("이 조건으로 다시 계산", key=f"condition_yes_{index}_{position}", on_click=follow_up,
+                               args=("조건 변경 적용", {"ui_event": "accept_conditions", "turn": index, "position": position}))
+                buttons.button("현재 조건 유지", key=f"condition_no_{index}_{position}", on_click=follow_up,
+                               args=("조건 변경하지 않기", {"ui_event": "decline_conditions", "turn": index, "position": position}))
     elif need == "benchmark_budget":
         st.button("같은 설정으로 필요한 예산 보기", key=f"benchmark_budget_{index}", on_click=follow_up,
                   args=("같은 설정으로 예산 상한 없이 필요한 비용을 확인해줘",
@@ -382,10 +386,10 @@ def render_choices(need, goal, index, reply=None):
         render_choices("profile", goal, index, reply)
     elif need == "remaining_inventory":
         st.button("나머지 부품은 구매 견적에 넣기", key=f"buy_missing_{index}", on_click=follow_up,
-                  args=("말하지 않은 부품은 구매 견적에 포함해줘", {"ui_event":"remaining_inventory"}))
+                  args=("말하지 않은 부품은 구매 견적에 포함해줘", {"ui_event":"remaining_inventory", "turn":index}))
     elif need == "search":
         st.button("매물 찾아줘", key=f"search_{index}", type="primary", on_click=follow_up,
-                  args=("매물 찾아줘", {"ui_event":"search"}))
+                  args=("매물 찾아줘", {"ui_event":"search", "turn":index}))
     elif need == "game":
         library = load_market().games
         suggestions = [(gid, library.name(gid)) for gid in GAME_NAMES if gid in library.games]
@@ -422,7 +426,7 @@ def render_choices(need, goal, index, reply=None):
             st.write("**성능**에서 CPU와 GPU를 차례로 누르면 제품 이름을 볼 수 있어요. 메모리는 용량만 알려주셔도 돼요.")
             st.caption("화면 전체를 보내지 않아도 돼요. 보이는 부품 이름만 채팅에 적어 주세요.")
         st.button("가진 부품 없이 찾아보기", key=f"all_new_{index}", on_click=follow_up,
-                  args=("가진 부품 없이 모두 구입해서 맞추고 싶어요.", {"ui_event":"inventory"}))
+                  args=("가진 부품 없이 모두 구입해서 맞추고 싶어요.", {"ui_event":"inventory", "turn":index}))
     elif need == "part_model" and goal.get("awaiting_part_model") in PART_NAMES:
         kind = goal["awaiting_part_model"]
         reported = goal.get("reported_inventory", {})
@@ -486,14 +490,17 @@ def show_benchmark_details(details):
 def render_work_history(result):
     status = result["status"]
     if steps := result.get("activity"):
-        completed = sum(bool(item["tool"]) for item in steps)
-        label = f"작업 기록 · 도구 {completed}회" if completed else "작업 기록"
+        completed = sum(bool(item["tool"]) and item["state"] == "done" for item in steps)
+        blocked = sum(item["state"] == "blocked" and not item.get("terminal") for item in steps)
+        failed = sum(item["state"] == "failed" and not item.get("terminal") for item in steps)
+        label = f"하네스 실행 기록 · 도구 완료 {completed}회"
+        if blocked or failed:
+            label += f" · 차단 {blocked} / 실패 {failed}"
         if "model_seconds" in result:
             seconds = result["model_seconds"] + result.get("tool_seconds", 0)
             label += f" · {seconds:.1f}초"
-        if any(item["state"] == "issue" for item in steps):
-            label += " · 확인 필요" if status == "ERROR" else " · 재검토 포함"
-        with st.expander(label):
+        with st.expander(label, expanded=bool(blocked or failed or status == "ERROR")):
+            st.caption("Python의 실제 실행 및 검증 기록입니다. 사용자 선택이나 AI의 비공개 추론이 아닙니다.")
             st.html(timeline(steps))
             if "model_seconds" in result:
                 st.caption(f"AI 응답 {result['model_seconds']:.1f}초 · 도구 실행 {result.get('tool_seconds', 0):.2f}초")
@@ -530,7 +537,7 @@ def render_reply(result, index, latest, enabled):
             st.session_state.show_quote = True
             st.rerun()
     elif result.get("quote_pending"):
-        st.caption("견적서 저장 승인 대기")
+        st.caption(result.get("notice") or "견적서 저장 확인 대기 · 아래 전용 버튼에서 저장할 수 있어요.")
     elif result.get("quote_cancelled"):
         st.caption("견적서 저장 취소")
     elif result.get("notice"):
@@ -654,10 +661,10 @@ def market_panel(result, index, enabled):
     reused = [part for part in best["parts"] if part["origin"] == "보유"]
     actions = st.container(key="market_actions", horizontal=True)
     if can_save_quote(result, best):
-        actions.button("이 구성으로 할게요", key=f"choose_{index}", type="primary", on_click=follow_up,
-                       args=("이 구성으로 할게요", {"ui_event":"choose"}), disabled=not enabled)
+        actions.button("이 구성으로 견적서 만들기", key=f"choose_{index}", type="primary", on_click=follow_up,
+                       args=("이 구성으로 견적서 저장 요청", {"ui_event":"choose", "turn":index}), disabled=not enabled)
     actions.button("더 싸게 찾기", key=f"cheaper_{index}", on_click=follow_up,
-                   args=("같은 조건으로 더 저렴한 구성도 찾아주세요.", {"ui_event":"cheaper"}), disabled=not enabled or not best["total"])
+                   args=("같은 조건으로 더 저렴한 구성도 찾아주세요.", {"ui_event":"cheaper", "turn":index}), disabled=not enabled or not best["total"])
     with st.container(key="market_list", height=360, border=False, autoscroll=False):
         st.markdown(f"**구입할 매물 {len(purchases)}개**")
         with st.container(key=f"offer_grid_{index}"):
@@ -732,15 +739,34 @@ def local_reply(notice=None, **fields):
     return dict(status="NEEDS_INFO", goal=None, logs=[], notice=notice, **fields)
 
 
-def shopping_action(event, turns, choice=1):
-    """Only button callbacks may issue approve. A model may request the dialog."""
+def active_approval(turns, state):
+    """A pending approval belongs to one current, validated quote."""
+    pending = state.get("approval_index")
+    index = state.get("panel_index")
+    if pending is None or index is None or not 0 <= index < len(turns):
+        return None
+    reply = turns[index][1]
+    rows = reply.get("rows") or []
+    if not rows or reply.get("goal") != state.get("goal") or not can_save_quote(reply, rows[0]):
+        return None
+    row = rows[0]
+    return pending if pending == (index, row["build_id"], row["total"]) else None
+
+
+def shopping_action(event, turns, choice=1, *, source_turn=None, approval_token=None):
+    """Only explicit button approval may save a quote."""
     state = st.session_state
     index = state.get("panel_index")
-    pending = state.pop("approval_index", None)
+    pending = active_approval(turns, state)
     if event == "cancel":
+        if pending is None or (approval_token is not None and approval_token != pending):
+            return local_reply("현재 취소할 견적서 저장 요청이 없어요."), None
+        state.pop("approval_index", None)
         return {**local_reply(None), "quote_cancelled": True}, None
     if event in ("remaining_inventory","search","inventory","confirm_parts"):
-        if not turns or dialogue_need(turns[-1][1]) != event:
+        if (not turns or not state.get("goal") or dialogue_need(turns[-1][1]) != event
+                or (source_turn is not None and source_turn != len(turns) - 1)
+                or turns[-1][1].get("goal") != state.goal):
             return local_reply("상담 조건 변경 · 현재 선택지 확인"), None
         flags = {"confirm_parts":dict(confirmed_parts=dict(state.goal["owned_inventory"])),
                  "remaining_inventory":dict(allow_missing_purchases=True, awaiting_inventory=False),
@@ -751,6 +777,8 @@ def shopping_action(event, turns, choice=1):
         return None, {}
     if index is None or not 0 <= index < len(turns):
         return local_reply("선택 가능한 견적 없음"), None
+    if source_turn is not None and source_turn != index:
+        return local_reply("이전 견적의 선택입니다. 현재 견적에서 다시 선택해 주세요."), None
     reply = turns[index][1]
     rows = reply.get("rows", [])
     if not 1 <= choice <= len(rows) or reply["goal"] != state.goal:
@@ -768,10 +796,45 @@ def shopping_action(event, turns, choice=1):
     if event == "choose" and choice == 1:
         state.approval_index = token
         return {**local_reply(None), "quote_pending": True}, None
-    if event == "approve" and pending == token and choice == 1:
+    if event == "approve" and pending == token and choice == 1 and (approval_token is None or approval_token == token):
+        state.pop("approval_index", None)
         state.quote = row
         return {**local_reply(None), "quote_saved": True}, None
     return local_reply("현재 견적과 승인 요청 확인 필요"), None
+
+
+def resolve_short_chat(question, turns, state):
+    """Resolve short replies only against the current explicit decision."""
+    answer = short_polarity(question)
+    if not answer or not turns:
+        return None, None
+    latest = turns[-1][1]
+    need = dialogue_need(latest)
+    index = len(turns) - 1
+    pending = active_approval(turns, state)
+    if pending and not need:
+        if answer == "no":
+            return {"ui_event": "cancel", "approval_token": pending}, None
+        return None, dict(local_reply("견적서 저장은 아래의 ‘견적서 저장’ 버튼으로 확정해 주세요."), quote_pending=True)
+    if need == "recover_conditions":
+        if latest.get("goal") != state.get("goal"):
+            return None, local_reply("이전 조건 변경 제안은 더 이상 유효하지 않아요. 현재 조건으로 다시 요청해 주세요.")
+        options = recovery_options(latest)
+        if len(options) == 1:
+            return {"ui_event": "accept_conditions" if answer == "yes" else "decline_conditions",
+                    "turn": index, "position": 0}, None
+        return None, dict(local_reply("어떤 조건을 바꿀지 아래에서 선택해 주세요. 아직 조건은 변경하지 않았어요."),
+                          goal=latest.get("goal"), condition_options=options)
+    if need == "confirm_parts" and latest.get("goal") == state.get("goal"):
+        return None, dict(local_reply("실제 보유품 확인은 아래 버튼으로 진행하거나, 잘못된 부품 이름을 채팅으로 알려주세요."),
+                          goal=latest.get("goal"), needs=need)
+    if need in ("search", "remaining_inventory") and latest.get("goal") == state.get("goal"):
+        if answer == "yes":
+            return {"ui_event": need, "turn": index}, None
+        message = ("지금은 매물을 찾지 않을게요. 다른 궁금한 점을 알려주세요." if need == "search"
+                   else "나머지 부품을 구매에 포함하지 않을게요. 추가로 보유한 부품 이름을 알려주세요.")
+        return None, dict(local_reply(message), goal=latest.get("goal"))
+    return None, None
 
 
 def assistant_label():
@@ -850,6 +913,7 @@ def main():
         st.warning("지금은 채팅에 연결할 수 없어요. 시연 담당자에게 연결 상태를 확인해 달라고 해주세요.")
 
     panel = st.session_state.get("panel_index")
+    intake_status = None
     waiting = bool(st.session_state.get("pending"))
     if not turns and not waiting:
         if enabled:
@@ -916,11 +980,15 @@ def main():
                                               on_click=follow_up, args=(question, None))
             need = dialogue_need(turns[-1][1]) if turns else None
             with st.container(key="composer"):
-                if (approval := st.session_state.get("approval_index")) is not None and approval[0] == panel and not waiting:
-                    st.caption(f"견적서에 담을 구성 · {approval[2]:,}원")
-                    controls = st.container(horizontal=True)
-                    controls.button("예, 견적서 확정", type="primary", on_click=follow_up, args=("예", {"ui_event":"approve"}))
-                    controls.button("아니요", on_click=follow_up, args=("아니요", {"ui_event":"cancel"}))
+                if (approval := active_approval(turns, st.session_state)) is not None and not waiting and not need:
+                    with st.container(key="quote_approval", border=True):
+                        st.markdown("**견적서 저장 확인**")
+                        st.caption(f"추가 구입비 {approval[2]:,}원 · 이 세션에 견적서만 저장하며 실제 구매는 하지 않습니다.")
+                        controls = st.container(horizontal=True)
+                        controls.button("견적서 저장", key=f"approve_quote_{approval[0]}", type="primary", on_click=follow_up,
+                                        args=("현재 견적서 저장", {"ui_event":"approve", "approval_token":approval}))
+                        controls.button("저장 취소", key=f"cancel_quote_{approval[0]}", on_click=follow_up,
+                                        args=("견적서 저장 취소", {"ui_event":"cancel", "approval_token":approval}))
                 hint = "예) 더 싸게 찾아줘" if panel is not None else "PC 도우미에게 물어보세요"
                 prompt = st.chat_input(CHAT_HINTS.get(need, hint), key="chat_message",
                                        max_chars=1000, disabled=not enabled)
@@ -936,6 +1004,11 @@ def main():
     if private_text(question):
         st.warning("개인정보나 비공개 내용을 빼고 부품과 게임 조건만 입력해 주세요.")
         return
+    if goal_change is None:
+        goal_change, short_reply = resolve_short_chat(question, turns, st.session_state)
+        if short_reply is not None:
+            turns.append((question, short_reply))
+            st.rerun()
     event = (goal_change or {}).get("ui_event")
     if event in ("accept_conditions", "decline_conditions"):
         latest = turns[-1][1] if turns else {}
@@ -946,13 +1019,14 @@ def main():
             turns.append((question, local_reply("이전 조건 변경 제안 · 적용되지 않음")))
             st.rerun()
         if event == "decline_conditions":
-            turns.append((question, local_reply("현재 상담 조건 유지")))
+            turns.append(("조건 유지 · " + proposals[position][0], local_reply("현재 상담 조건을 유지했어요.")))
             st.rerun()
         proposal, goal_change = proposals[position]
-        question = "예 · " + proposal
+        question = "조건 변경 적용 · " + proposal
         event = None
-    local, change = shopping_action(event, turns) if event else (None,None)
-    session = session_view(turns, panel, st.session_state.get("approval_index")) if not event else {}
+    local, change = (shopping_action(event, turns, source_turn=goal_change.get("turn"),
+                                     approval_token=goal_change.get("approval_token")) if event else (None, None))
+    session = session_view(turns, panel, active_approval(turns, st.session_state)) if not event else {}
     if local:
         turns.append((question, local))
         st.rerun()
@@ -968,7 +1042,7 @@ def main():
 
             def update_activity(event, **fields):
                 activity(event, **fields)
-                if event == "goal" and panel is None:
+                if event == "goal" and panel is None and intake_status is not None:
                     intake_status.html(f'<div class="goal-summary">{escape(activity.steps[-1]["detail"])}</div>')
             try:
                 market = load_market()
@@ -980,7 +1054,10 @@ def main():
                         secret=api_key, goal_change=goal_change, ask_about_inventory=True, session=session, on_activity=update_activity,
                     )
                     if result.get("event") in ("choose","explain","cancel"):
-                        reply, _ = shopping_action(result["event"], turns, result.get("choice",1))
+                        reply, _ = shopping_action(result["event"], turns, result.get("choice",1),
+                                                   source_turn=result.get("turn"))
+                        activity.finish(result["status"])
+                        result["activity"] = activity.steps
                         turns.append((question, {**result, **{k:v for k,v in reply.items() if k not in ("goal", "logs")}}))
                         st.rerun()
             except ProviderError as exc:
@@ -989,6 +1066,7 @@ def main():
                 result = dict(status="ERROR", message="데이터셋 또는 모델 설정을 확인해 주세요.",
                               goal=None, logs=[])
 
+    activity.finish(result["status"])
     result["activity"] = activity.steps
     if result.get("read_only") and turns:
         # Only inherit controls from the same session. A conversation cannot create a new action.
@@ -1009,6 +1087,7 @@ def main():
             st.session_state.pop("approval_index", None)
         st.session_state.goal = result["goal"]
     if result.get("rows") and (result["goal"] or {}).get("mode") == "optimize":
+        st.session_state.pop("approval_index", None)
         st.session_state.panel_index = len(turns)
         latest = result["rows"][0]
         previous = next(

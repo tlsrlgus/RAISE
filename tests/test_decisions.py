@@ -391,6 +391,48 @@ class DecisionTests(unittest.TestCase):
             self.assertEqual(state.quote, row)
             self.assertNotIn("approval_index", state)
 
+    def test_short_chat_and_quote_actions_are_scoped(self):
+        import app
+
+        class State(dict):
+            __getattr__ = dict.__getitem__
+            __setattr__ = dict.__setitem__
+
+        goal = {"mode": "optimize"}
+        row = dict(status="PASS", build_id="one", total=100)
+        state = State(panel_index=0, goal=goal)
+        turns = [("견적", dict(status="VERIFIED", goal=goal, rows=[row]))]
+        with patch.object(app.st, "session_state", state):
+            self.assertFalse(app.shopping_action("cancel", turns)[0].get("quote_cancelled"))
+            self.assertEqual(app.resolve_short_chat("아니요", turns, state), (None, None))
+            app.shopping_action("choose", turns)
+            token = state["approval_index"]
+            _, reply = app.resolve_short_chat("네", turns, state)
+            self.assertTrue(reply["quote_pending"])
+            self.assertNotIn("quote", state)
+            app.shopping_action("explain", turns)
+            self.assertEqual(state["approval_index"], token)
+            app.shopping_action("approve", turns, approval_token=(0, "old", 100))
+            self.assertNotIn("quote", state)
+            event, _ = app.resolve_short_chat("아니요", turns, state)
+            self.assertEqual(event["ui_event"], "cancel")
+            self.assertTrue(app.shopping_action("cancel", turns, approval_token=token)[0]["quote_cancelled"])
+            self.assertNotIn("approval_index", state)
+
+    def test_condition_reply_requires_an_unambiguous_choice(self):
+        import app
+        goal = {"mode": "optimize", "locked_options": {"gpu": "L-1", "ram": "L-2"}}
+        latest = dict(status="INFEASIBLE", goal=goal, complete=True, logs=[])
+        event, reply = app.resolve_short_chat("예", [("", latest)], {"goal": goal})
+        self.assertIsNone(event)
+        self.assertEqual(len(app.recovery_options(reply)), 2)
+        goal = {"mode": "optimize", "locked_options": {"gpu": "L-1"}}
+        latest = dict(latest, goal=goal)
+        event, reply = app.resolve_short_chat("네", [("", latest)], {"goal": goal})
+        self.assertEqual(event, {"ui_event": "accept_conditions", "turn": 0, "position": 0})
+        self.assertIsNone(reply)
+        self.assertIsNone(app.short_polarity("아니요, 예산을 올려 주세요"))
+
     def test_game_registered_by_data_only(self):
         import json
         import tempfile

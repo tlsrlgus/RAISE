@@ -70,3 +70,17 @@ class ActivityTests(unittest.TestCase):
         activity.add("조건", "<script>untrusted</script>")
         self.assertNotIn("<script>", timeline(activity.steps))
         self.assertIn("&lt;script&gt;", timeline(activity.steps))
+
+
+    def test_harness_distinguishes_blocked_failed_retry_and_terminal(self):
+        frames = []
+        activity = Activity(frames.append)
+        activity("rejected", tool="not_a_tool", code="TOOL_NOT_ALLOWED")
+        activity("rejected", tool="filter_hardware", code="TOOL_FAILED")
+        activity("retry", delay=1.0)
+        activity.finish("ERROR")
+        self.assertEqual([s["state"] for s in activity.steps], ["blocked", "failed", "retry", "failed"])
+        for label in ("하네스", "검증 차단", "실행 실패", "재시도", "실행 중단"):
+            self.assertIn(label, frames[-1])
+        self.assertNotIn("not_a_tool", frames[-1])
+        self.assertNotIn("work-step active", frames[-1])

@@ -20,6 +20,9 @@ PROBLEMS = {
     "TOOL_NOT_READY": "먼저 확인해야 할 조건이 남아 있어요.",
     "INVALID_RESULT_REFERENCE": "현재 상담에서 확인한 결과와 일치하지 않아요.",
     "DUPLICATE_ACTION": "이미 끝낸 작업의 중복 실행을 막았어요.",
+    "INVALID_OBSERVATION": "도구 응답의 검증에 실패해 결과를 폐기했어요.",
+    "FINAL_VALIDATION_REQUIRED": "최상위 견적의 최종 호환성 검사가 필요해요.",
+    "PURPOSE_REQUIRED": "작업 목적이 확인되지 않아 실행을 보류했어요.",
 }
 
 
@@ -112,7 +115,7 @@ class Activity:
                                else "질문에 답하려면 무엇이 더 필요한지 살펴보고 있어요.")
                 if data["missing"]:
                     self.detail += f" 아직 확인할 자료 주제가 {data['missing']}개 남았어요."
-                if self.steps and self.steps[-1]["state"] == "issue":
+                if self.steps and self.steps[-1]["state"] in ("issue", "blocked", "failed", "retry"):
                     self.task = "막힌 부분 다시 확인"
         elif event == "goal":
             facts = ["현재 PC 진단" if data["diagnosis"] else MODES.get(data["mode"], "상담")]
@@ -127,7 +130,7 @@ class Activity:
         elif event == "start":
             self.scope = scope_text(data["scope"])
             self.task = title + (f" · {self.scope}" if self.scope else "")
-            self.detail = purpose
+            self.detail = "입력 검증 통과 · " + purpose
         elif event == "done":
             self.add(title + (f" · {self.scope}" if self.scope else ""), observation(tool, data["summary"]),
                      tool=tool, duration=data["elapsed"])
@@ -135,12 +138,28 @@ class Activity:
         elif event == "retry":
             self.task = "연결 재시도"
             self.detail = f"응답이 지연돼 {data['delay']:.1f}초 뒤에 다시 연결해요."
-            self.add(self.task, self.detail, "issue")
+            self.add(self.task, self.detail, "retry")
         elif event == "rejected":
-            detail = PROBLEMS.get(data["code"], "확인되지 않은 요청이라 결과에 반영하지 않았어요.")
-            self.add(title + " 보류", detail, "issue")
-            self.task, self.detail = "확인 필요", detail
+            code = data["code"]
+            detail = PROBLEMS.get(code, "검증을 통과하지 못해 결과에 반영하지 않았어요.")
+            state = "failed" if code in ("TOOL_FAILED", "INVALID_OBSERVATION") else "blocked"
+            self.add(title + " 보류", detail, state)
+            self.task, self.detail = "실행 결과 폐기" if state == "failed" else "하네스 검증 보류", detail
         self.paint()
+
+    def finish(self, status):
+        """Terminal state comes from the server result, not a model claim."""
+        titles = {
+            "VERIFIED": ("검증 완료", "검증된 결과를 상담에 표시합니다.", "done"),
+            "INFEASIBLE": ("조건 충족 구성 없음", "현재 조건의 탐색 결과를 표시합니다.", "done"),
+            "NEEDS_INFO": ("추가 확인 또는 상담 응답", "필요한 확인 사항과 현재 결과를 표시합니다.", "done"),
+            "UNSUPPORTED": ("지원 범위 밖", "지원 가능한 범위를 안내합니다.", "blocked"),
+            "ERROR": ("실행 중단", "검증을 완료하지 못했습니다.", "failed"),
+        }
+        title, detail, state = titles.get(status, titles["ERROR"])
+        self.add(title, detail, state)
+        self.steps[-1]["terminal"] = True
+        self.render(timeline(self.steps))
 
     def paint(self, transport=""):
         meta = []
@@ -159,17 +178,22 @@ def timeline(steps, current=None):
     if len(visible) < len(steps):
         rows.append(f'<div class="work-earlier">앞선 기록 {len(steps)-len(visible)}건</div>')
     for entry in visible:
-        issue = entry["state"] == "issue"
-        marker = "!" if issue else "✓"
+        state = entry["state"]
+        marker = {"blocked": "×", "failed": "!", "retry": "↻", "issue": "!"}.get(state, "✓")
+        label = {"blocked": "검증 차단", "failed": "실행 실패", "retry": "재시도", "issue": "확인 필요"}.get(state, "완료")
+        if entry.get("terminal"):
+            label = "최종 상태"
         meta = f'시작 후 {entry["at"]:.1f}초'
         if entry["tool"] and not current:
             meta = f'{entry["tool"]} · {entry["duration"]:.3f}초'
 
-        rows.append(f'<div class="work-step {"issue" if issue else ""}"><i aria-hidden="true">{marker}</i>'
-                    f'<div><strong>{escape(entry["title"])}</strong><small>{escape(meta)}</small>'
+        css_state = state if state in ("blocked", "failed", "retry", "issue") else "done"
+        rows.append(f'<div class="work-step {css_state}"><i aria-hidden="true">{marker}</i>'
+                    f'<div><span class="work-status">{label}</span> <strong>{escape(entry["title"])}</strong><small>{escape(meta)}</small>'
                     f'<div class="work-detail">{escape(entry["detail"])}</div></div></div>')
     if current:
         title, detail, meta = map(escape, current)
         rows.append(f'<div class="work-step active" role="status" aria-live="polite"><i aria-hidden="true"></i>'
                     f'<div><strong>{title}</strong><div class="work-detail">{detail}</div><small>{meta}</small></div></div>')
-    return '<section class="work-trace" aria-label="상담 작업 기록">' + "".join(rows) + "</section>"
+    return ('<section class="work-trace" aria-label="하네스 실행 기록">'
+            '<div class="work-heading">하네스 · 실행 및 검증</div>' + "".join(rows) + "</section>")

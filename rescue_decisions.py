@@ -43,12 +43,22 @@ INTENT_PROMPT = """
 goal에는 intent={action,quote,inventory} 필수. 보유품이 없거나 전부 구매하겠다고 밝힌 경우 inventory=none, 일부만 알려준 뒤 빠진 부품 구매에 동의한 경우 include_missing, 언급이 없거나 보유품을 적었다면 unchanged. quote는 이번 발언 그대로. 게임, 예산, 부품은 최상위 필드에 넣는다.
 continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의.
 ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(question)을 작성한다. 수치와 판정 없이 물음표로 끝낸다. 이미 받은 조건은 다시 묻지 않는다.
-cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 채팅으로 견적 선택이나 확인 의사를 밝히면 choose로 승인 화면을 열고, 거절하면 cancel로 닫는다.
+cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 명시적으로 견적 선택을 요청하면 choose로 승인 화면을 열고, 현재 견적서 저장 승인 대기가 있을 때만 그 저장을 거절하는 발언을 cancel로 처리한다. 짧은 예·아니요는 직전 질문의 의미로만 해석한다. 보유 여부, 구매 범위, 매물 탐색 동의, 조건 변경은 견적서 저장과 다른 행동이다. 대상이 불분명하면 확인하고 임의로 승인하거나 취소하지 않는다.
 견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답은 이어간다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
 보유 사실과 사용 지시를 구분한다. reuse는 사용자가 명시한 범주별 지시만 기록한다. optional은 재사용 가능, required는 구매 제외하고 반드시 보유품 사용, exclude는 보유품을 쓰지 않고 구매한다. 보유 사실만으로 required 금지. 구매 제외 부품도 필수 구성에서 생략하지 않는다.
 사용자가 보유품이나 재사용할 부품이 없다고 밝혔다면 inventory=none을 반드시 포함한다. 다시 소유 여부를 묻지 않는다. 빠진 부품 구매 동의는 include_missing. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
 preference는 선호 원문. 예산 외 금액 또는 모호한 금액이면 amount_context=not_budget 또는 ambiguous.
 """
+
+
+def short_polarity(text):
+    """Recognize standalone answers only."""
+    value = re.sub(r"[\s.!?。]+", "", text.casefold())
+    if value in {"예", "네", "넵", "응", "ㅇㅇ", "yes", "y"}:
+        return "yes"
+    if value in {"아니", "아니요", "아뇨", "ㄴㄴ", "no", "n"}:
+        return "no"
+    return None
 
 
 def session_view(turns, panel=None, pending=None):
@@ -57,6 +67,7 @@ def session_view(turns, panel=None, pending=None):
         latest = turns[-1][1]
         view.update(
             need=latest.get("needs"),
+            pending_question=latest.get("next_question") or latest.get("message") or latest.get("notice"),
             status=latest.get("status"),
             comparisons=[c["label"] for c in latest.get("profile_choices", [])],
             targets=[c["target"] for c in latest.get("profile_choices", [])],
@@ -132,6 +143,8 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     ):
         raise error("INVALID_INTENT")
     action = intent["action"]
+    if action == "cancel" and not session.get("approval_pending"):
+        return {}, dict(previous or {}), dict(read_only=True, message="취소할 견적서 저장 요청이 없어요. 어떤 조건을 바꾸고 싶은지 알려주세요.", needs=session.get("need") or "constraint")
     if intent.get("amount_context") not in (None, "not_budget", "ambiguous"):
         raise error("INVALID_AMOUNT_CONTEXT")
     if (

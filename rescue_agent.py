@@ -1660,6 +1660,9 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                             response["message"], clean_question, recent, secret):
                         # Preserve the validated patch and rephrase only the missing information.
                         response.pop("message")
+                    if response and response.get("read_only"):
+                        goal = goal_snapshot
+                        return finish("NEEDS_INFO", **response)
                     if response and response.get("event")=="compare":
                         if not previous_goal.get("pending_profile") or not session.get("targets"):
                             raise RequestError("INVALID_CHOICE")

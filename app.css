@@ -472,3 +472,12 @@ ul.part-list li { padding: .6rem 0; border-bottom: 1px solid var(--rescue-line);
         animation: reveal-panel .24s ease-out both;
     }
 }
+
+/* Harness status is distinct from conversational consent. */
+.work-heading { color: #aeb9d7; font-size: 13px; font-weight: 650; margin-bottom: .85rem; }
+.work-status { display: inline-block; font-size: 11px; font-weight: 650; border: 1px solid #465064; border-radius: 5px; padding: 1px 5px; color: #c4ccdc; vertical-align: middle; }
+.work-step.blocked .work-status, .work-step.blocked i { color: #ffd48a; border-color: #80603c; }
+.work-step.failed .work-status, .work-step.failed i { color: #ffaaa9; border-color: #815053; }
+.work-step.retry .work-status, .work-step.retry i { color: #aebdff; border-color: #545f91; }
+.work-step.done .work-status { color: #a8d9be; border-color: #476757; }
+.st-key-quote_approval { border: 1px solid #596484; border-radius: 12px; padding: .75rem; background: rgba(115, 130, 196, .07); }
