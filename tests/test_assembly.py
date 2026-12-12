@@ -11,13 +11,22 @@ from rescue_agent import AssemblyRun, RequestError, parse_assembly_goal, run_age
 from rescue_build import AssemblyMarket, SLOTS
 
 
+def mock_action(tool, payload):
+    args = {"search_documents": {"query": " ".join(payload["missing_topics"]), "top_k": 5},
+            "filter_hardware": {"focus":"all"}, "optimize_upgrade": {},
+            "draw_comparison": {"top_n": min(payload["goal"]["top_n"], payload["candidate_count"])},
+            "check_compatibility": {"target": 0 if payload["goal"]["mode"] == "compatibility" else 1}}
+    return {"type":"tool", "tool":tool, "arguments":args[tool], "reason":"시나리오 검증"}
+
+
 def choose(fields):
     def call(_, payload, timeout, phase):
         if phase == "goal":
             return {"type": "goal", **fields}
         if payload["final_ready"]:
             return {"type": "final"}
-        return {"type": "tool", "tool": payload["available_tools"][0]}
+        tool = payload["available_tools"][0]
+        return mock_action(tool, payload)
     return call
 
 
@@ -53,6 +62,8 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual(result["rows"][0]["total"], expected)
         self.assertEqual(set(result["rows"][0]["plan"]), set(SLOTS))
         self.assertEqual(result["rows"][0]["plan"]["gpu"], "L-G02")
+        platforms = [part["platform"] for part in result["rows"][0]["parts"]]
+        self.assertEqual(platforms, ["당근마켓", "번개장터", "중고나라", "번개장터", "중고나라", "당근마켓"])
         self.assertEqual(result["chart"][0]["total"], sum(result["chart"][0]["costs"].values()))
         self.assertEqual(result["count"], result["evaluated"] + result["pruned"])
 
@@ -132,9 +143,28 @@ class AssemblyTests(unittest.TestCase):
                 self.assertEqual(result["goal"]["owned_inventory"], {})
                 self.assertEqual(result["rows"][0]["total"], 223000)
 
+    def test_reported_inventory_remains_visible_when_catalog_matches_are_missing(self):
+        first = run_agent(self.market, choose({"game_id":"valorant", "budget_krw":300000}),
+                          "30만원 발로란트 컴퓨터", ask_about_inventory=True)
+        for model in (choose({}), lambda *_: {"type":"clarify", "question":"어떤 부품이 있나요?"}):
+            reported = run_agent(self.market, model, "GTX 1060 3GB, 8GB RAM, I7-8700가 있어",
+                                 previous_goal=first["goal"], ask_about_inventory=True)
+            self.assertEqual(reported["goal"]["owned_inventory"], {"gpu":"unknown", "ram":"unknown", "bundle":"unknown"})
+            self.assertEqual(reported["needs"], "part_model")
+            self.assertFalse(reported["goal"]["awaiting_inventory"])
+            for label in ("GTX 1060 3GB", "8GB RAM", "I7-8700"):
+                self.assertIn(label, reported["message"])
+            self.assertIn("확인된 메인보드·쿨러 묶음이 없어요", reported["message"])
+            self.assertFalse(reported["logs"])
+        skipped = run_agent(self.market, choose({}), "이번에는 GTX 1060 3GB, 8GB RAM, I7-8700 빼고 찾아줘.",
+                            goal_change={"owned_inventory": {"gpu": None, "ram": None, "bundle": None}},
+                            previous_goal=reported["goal"], ask_about_inventory=True)
+        self.assertEqual(skipped["rows"][0]["total"], 223000)
+        self.assertEqual(skipped["goal"]["reported_inventory"], {})
+
     def test_lock_gpu_reoptimizes_power_and_preserves_prior_budget(self):
         first = self.query(game_id="fortnite", budget_krw=550000)
-        second = run_agent(self.market, choose({"locked_options":{"gpu":"L-G03"}}), "3070 매물 고정",
+        second = run_agent(self.market, choose({"locked_options":{"gpu":"L-G03"}, "change_quotes":{"locked_options":"3070 매물 고정"}}), "3070 매물 고정",
                            history=[{"best_options":first["rows"][0]["plan"]}], previous_goal=first["goal"])
         self.assertEqual(second["goal"]["budget_krw"], 550000)
         self.assertEqual(second["goal"]["game_id"], "fortnite")
@@ -144,9 +174,25 @@ class AssemblyTests(unittest.TestCase):
         self.assertNotEqual(first["rows"][0]["build_id"], second["rows"][0]["build_id"])
         self.assertIn("파워 정격 출력", second["change_reasons"])
 
+    def test_same_goal_allows_evidence_or_listings_to_be_checked_first(self):
+        fields = {"game_id": "valorant", "budget_krw": 300000}
+        data_first = self.query(**fields)
+
+        def evidence_first(instructions, payload, timeout, phase):
+            if phase == "action" and not payload["observations"]:
+                self.assertIn("search_documents", payload["available_tools"])
+                return mock_action("search_documents", payload)
+            return choose(fields)(instructions, payload, timeout, phase)
+
+        source_first = run_agent(self.market, evidence_first, "30만원 발로란트 컴퓨터")
+        self.assertEqual([log["tool"] for log in data_first["logs"][:2]], ["filter_hardware", "search_documents"])
+        self.assertEqual([log["tool"] for log in source_first["logs"][:2]], ["search_documents", "filter_hardware"])
+        self.assertEqual(data_first["rows"][0]["total"], source_first["rows"][0]["total"])
+
     def test_incomplete_goal_keeps_known_conditions(self):
         first = self.query(game_id="VALORANT", target_level="권장 사양")
         self.assertEqual(first["status"], "NEEDS_INFO")
+        self.assertEqual(first["needs"], "budget")
         self.assertEqual(first["goal"]["game_id"], "valorant")
         second = run_agent(self.market, choose({"budget_krw":300000}), "30만원", previous_goal=first["goal"])
         self.assertEqual(second["rows"][0]["total"], 223000)
@@ -226,3 +272,118 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual(app.session_state.goal["locked_options"]["gpu"], "L-G03")
         self.assertIn("파워", app.session_state.turns[-1][1]["changes"]["parts"])
         st.cache_resource.clear()
+
+    def test_chat_offers_only_missing_info_and_accepts_a_typed_reply(self):
+        st.cache_resource.clear()
+        root = Path(__file__).resolve().parents[1]
+        app = AppTest.from_file(str(root / "app.py"), default_timeout=30)
+        app.secrets["GEMINI_API_KEY"] = "local-test-placeholder"
+        client = MagicMock()
+        client.return_value.__enter__.return_value = choose({"budget_krw": 300000})
+        with patch("rescue_gemini.Gemini", client):
+            app.run()
+            self.assertFalse(app.selectbox)
+            self.assertFalse(app.slider)
+            self.assertEqual([button.label for button in app.button],
+                             ["처음부터 컴퓨터 맞추기", "가진 부품으로 맞추기", "부품이 서로 맞는지 확인"])
+            app.chat_input[0].set_value("30만원까지 쓸 수 있어요.").run()
+            self.assertEqual(app.session_state.turns[-1][1]["needs"], "game")
+            self.assertEqual(app.session_state.goal["budget_krw"], 300000)
+            app.button(key="game_0_valorant").click().run()
+            self.assertEqual(app.session_state.turns[-1][1]["needs"], "inventory")
+            self.assertEqual(app.session_state.goal["game_id"], "valorant")
+            self.assertEqual(app.session_state.goal["budget_krw"], 300000)
+            app.chat_input[0].set_value("네, 있어요.").run()
+            self.assertEqual(app.session_state.turns[-1][1]["needs"], "inventory")
+            self.assertIn("상자에 적힌 이름", app.session_state.turns[-1][1]["message"])
+            self.assertFalse(app.session_state.goal["owned_inventory"])
+            self.assertEqual(app.button(key="all_new_2").label, "가진 부품 없이 찾아보기")
+            app.chat_input[0].set_value("없어요.").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.metric[0].value, "223,000원")
+        self.assertEqual(app.session_state.goal["owned_inventory"], {})
+        st.cache_resource.clear()
+
+    def test_explicit_price_and_mount_questions_without_asking_about_games(self):
+        st.cache_resource.clear()
+        root = Path(__file__).resolve().parents[1]
+        app = AppTest.from_file(str(root / "app.py"), default_timeout=30)
+        app.secrets["GEMINI_API_KEY"] = "local-test-placeholder"
+        client = MagicMock()
+        client.return_value.__enter__.return_value = choose({"mode":"price_compare"})
+        with patch("rescue_gemini.Gemini", client):
+            app.run()
+            app.chat_input[0].set_value("부품 가격을 비교하고 싶어요.").run()
+            self.assertEqual(app.session_state.turns[-1][1]["needs"], "price_kind")
+            app.button(key="price_0_gpu").click().run()
+            comparison = app.session_state.turns[-1][1]
+            self.assertEqual(comparison["rows"][0]["total"], 45000)
+            self.assertEqual(comparison["rows"][0]["platform"], "번개장터")
+            self.assertEqual(next(row for row in comparison["rows"] if row["pc_id"] == "L-G06")["platform"], "중고나라")
+            self.assertNotIn("L-G05", {row["pc_id"] for row in comparison["rows"]})
+            self.assertEqual([log["tool"] for log in comparison["logs"]], ["filter_hardware", "draw_comparison"])
+            self.assertIsNone(comparison["goal"]["game_id"])
+            next(button for button in app.button if button.label == "새 대화").click().run()
+            next(button for button in app.button if button.label == "부품이 서로 맞는지 확인").click().run()
+            self.assertEqual(app.session_state.turns[-1][1]["needs"], "pair")
+            app.button(key="pair_0").click().run()
+        inspection = app.session_state.turns[-1][1]
+        self.assertEqual(inspection["rows"][0]["checks"]["GPU 길이"], "FAIL")
+        self.assertEqual([log["tool"] for log in inspection["logs"]], ["search_documents", "check_compatibility"])
+        self.assertIsNone(inspection["goal"]["game_id"])
+        self.assertFalse(app.exception)
+        st.cache_resource.clear()
+
+    def test_upgrade_diagnosis_before_budget(self):
+        first = run_agent(self.market, choose({"game_id":"valorant"}), "나 발로풀옵돌리고싶은데 뭐 바꿔야하냐",
+                          ask_about_inventory=True)
+        self.assertEqual(first["needs"], "inventory")
+        reply = run_agent(self.market, choose({"owned_inventory":{"gpu":"unknown", "ram":"unknown", "bundle":"unknown"}}),
+                          "GTX 1060 3GB, 8GB RAM, I7-8700가 있어", previous_goal=first["goal"], ask_about_inventory=True)
+        self.assertEqual(reply.get("needs"), "search", reply)
+        self.assertEqual(reply["goal"]["target_level"], "high")
+        self.assertIn("4GB", reply["message"])
+        self.assertIn("확인하기 어려워요", reply["message"])
+        self.assertEqual([log["tool"] for log in reply["logs"]], ["search_documents"])
+        self.assertTrue(reply["diagnosis_evidence"])
+
+    def test_side_panel_and_scoped_quote_approval(self):
+        st.cache_resource.clear()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=40)
+        app.secrets["GEMINI_API_KEY"] = "test-placeholder"
+        client = MagicMock()
+        client.return_value.__enter__.return_value = choose({"game_id":"valorant","budget_krw":300000})
+        def say(text):
+            app.chat_input[0].set_value(text).run()
+            self.assertFalse(app.exception)
+        with patch("rescue_gemini.Gemini", client):
+            app.run()
+            say("가진 부품 없이 발로란트 30만원으로 맞춰줘")
+            self.assertEqual(app.metric[0].value, "223,000원")
+            self.assertTrue(all(p["seller"] for p in app.session_state.turns[0][1]["rows"][0]["parts"]))
+            app.button(key="cheaper_0").click().run()
+            self.assertFalse(app.exception)
+            self.assertIn("저렴하면서", app.session_state.turns[-1][1]["message"])
+            say("이거 좋은데?")
+            say("아니요")
+            self.assertNotIn("quote", app.session_state)
+            say("이거 좋은데?")
+            say("ㅇㅇ 그렇게 해주셈")
+            self.assertEqual(app.session_state.quote["total"], 223000)
+            next(b for b in app.button if b.label == "내 PC 견적서").click().run()
+            self.assertEqual(len(app.text_area),6)
+            app.button(key="send_L-G01").click().run()
+            self.assertEqual(len(app.session_state.seller_chats["L-G01"]), 1)
+            self.assertEqual(app.text_area(key="draft_L-G01").value, "")
+        st.cache_resource.clear()
+
+    def test_upgrade_can_buy_only_one_gpu(self):
+        owned = {"bundle":"BD01", "gpu":"GPU01", "ram":"RAM01", "case":"AC01"}
+        owned.update(storage="SSD01", psu="PSU02")
+        question = ", ".join(owned.values()) + " 보유하고 있어요. BIOS 0310입니다."
+        result = self.query(question, game_id="valorant", target_level="high", budget_krw=50000,
+                            owned_inventory=owned, owned_bios="0310")
+        best = result["rows"][0]
+        self.assertEqual(best["total"], 50000)
+        self.assertEqual([p["option"] for p in best["parts"] if p["origin"] == "구매"], ["L-G01"])
+        self.assertEqual(best["status"], "PASS")

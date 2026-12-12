@@ -1,5 +1,5 @@
 {
-  "dataset_version": "3.0.0",
+  "dataset_version": "3.1.0",
   "rules": [
     {
       "rule_id": "RULE_ASM_BIOS",

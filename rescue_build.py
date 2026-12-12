@@ -12,6 +12,7 @@ from rescue_market import LABELS, Market, ROOT, judge, missing, verdict, words
 SLOTS = ("bundle", "gpu", "ram", "storage", "psu", "case")
 SLOT_LABELS = {**LABELS, "bundle": "CPU·보드·쿨러 묶음"}
 CONDITIONS = ("new", "used")
+PLATFORMS = ("당근마켓", "번개장터", "중고나라")
 ASSEMBLY_RULES = ("RULE_ASM_BIOS", "RULE_ASM_COOLER", "RULE_ASM_OS_SCENARIO")
 CASE_FIELDS = {"gpu_clearance_mm", "gpu_height_limit_mm", "gpu_thickness_limit_mm",
                "psu_depth_limit_mm", "sata_25_bays", "cooler_height_limit_mm"}
@@ -87,6 +88,8 @@ class AssemblyMarket(Market):
             if (price != "unknown" and (not price.isascii() or not price.isdecimal() or int(price) > 1_000_000_000)
                     or row["condition"] not in (*CONDITIONS, "unknown")
                     or row["availability"] not in ("available", "sold_out", "unknown")
+                    or not isinstance(row["seller"], str) or not row["seller"].strip()
+                    or row["platform"] not in PLATFORMS
                     or row["source_id"] not in self.sources):
                 raise ValueError(f"Invalid listing data {key}")
         for kind in ("case", "cooler"):
@@ -145,7 +148,7 @@ class AssemblyMarket(Market):
 
     def offer_menu(self):
         return {kind: [dict(id=key, product=pd_id, name=self.product_name(kind, pd_id),
-                            price=row["price_krw"], condition=row["condition"])
+                            price=row["price_krw"], condition=row["condition"], platform=row["platform"])
                        for key, row in self.offers.loc[
                            self.offers.kind.eq(kind) & ~self.offers.availability.eq("sold_out")].iterrows()
                        for pd_id in [row["product_id"]]] for kind in SLOTS}
@@ -169,8 +172,8 @@ class AssemblyMarket(Market):
             for row in part_rows.to_dict("records"):
                 price = None if row["price_krw"] == "unknown" else int(row["price_krw"])
                 group[row["listing_id"]] = dict(ref=row["listing_id"], product=row["product_id"],
-                                                price=price, condition=row["condition"],
-                                                availability=row["availability"], source=row["source_id"], owned=False)
+                                                price=price, condition=row["condition"], platform=row["platform"],
+                                                seller=row["seller"], availability=row["availability"], source=row["source_id"], owned=False)
             if kind in owned:
                 ref = "OWN-" + kind.upper()
                 group[ref] = dict(ref=ref, product=owned[kind], price=0, condition="owned",
@@ -242,7 +245,7 @@ class AssemblyMarket(Market):
         plan = {kind: row["ref"] for kind, row in selection.items()}
         parts = [dict(part=SLOT_LABELS[kind], after=self.product_name(kind, row["product"]), option=row["ref"],
                       origin="보유" if row["owned"] else "조회 사양" if row["condition"] == "reference" else "구매",
-                      condition=row["condition"], cost=row["price"])
+                      condition=row["condition"], cost=row["price"], platform=row.get("platform"), seller=row.get("seller"))
                  for kind, row in selection.items()]
         bundle = self.bundles.get(selection.get("bundle", {}).get("product"), {})
         refs = {"cpu": bundle.get("cpu_id"), "board": bundle.get("board_id"), "cooler": bundle.get("cooler_id"),

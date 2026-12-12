@@ -4,7 +4,7 @@
 
 ### 예산과 게임에 맞는 PC 조립
 
-**보유 부품과 가상 매물을 조합해 호환되는 최저 비용 PC를 찾는 AI 에이전트**
+**보유 부품과 세 장터의 가상 매물을 조합해 호환되는 최저 비용 PC를 찾는 AI 에이전트**
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
@@ -37,10 +37,14 @@
 | 요청 | 예시 |
 | --- | --- |
 | 처음 조립 | 30만원으로 발로란트 권장 사양 PC를 조립해 줘. |
-| 보유 부품 재사용 | GTX 1050 Ti를 이미 가지고 있어. 20만원으로 발로란트용 구성을 찾아 줘. |
+| 보유 부품 재사용 | MSI GeForce GTX 1050 Ti GAMING X 4G가 있어. 20만원으로 발로란트용 컴퓨터를 맞춰 줘. |
 | 장착 검사 | MATREXX 30 케이스에 GTX 960이 들어가? |
 
-포트나이트 권장 사양과 55만원 예산으로 실행한 뒤 **부품 변경 또는 고정**에서 GPU 매물 `L-G03`을 고정하면 필요한 파워까지 다시 평가합니다. 더 저렴할 수 있는 미확인 후보가 남으면 확인 완료 후보 중 최저가와 확인 사유를 표시합니다.
+처음부터 컴퓨터를 맞추거나, 가진 부품을 활용해 필요한 부품을 찾을 수 있습니다. 게임에 맞는 조립 추천에는 발로란트와 포트나이트의 공식 사양을 씁니다. 부품을 함께 쓸 수 있는지 채팅으로 물어볼 수도 있습니다.
+
+포트나이트 권장 사양과 55만원 예산으로 실행한 뒤 **부품 직접 바꾸기**에서 RTX 3070을 고르면 필요한 전원 장치까지 다시 평가합니다. **추천 매물**, **PC 구성별 비용 비교**, **검사에 쓴 자료와 작업 기록**에서 추천의 상세 내용과 근거를 확인할 수 있습니다.
+
+업그레이드 상담에서는 현재 PC를 먼저 듣고 공식 게임 사양과 대조합니다. 사용자가 매물 찾기에 동의하면 채팅 옆에 호환을 확인한 구성과 매물별 가격·가상 판매자·장터가 열립니다. 더 싼 구성을 요청하거나 특정 매물을 선택해 다시 계산할 수 있습니다. “이거 좋은데?”에 이어 견적 갱신에 동의하면 **내 PC 견적서**에서 매물별 모의 문의 채팅을 열 수 있습니다. 견적과 문의는 현재 세션에서만 유지합니다.
 
 <a id="architecture"></a>
 ## 03. System Architecture
@@ -50,7 +54,7 @@ LLM은 계산기가 아니라 **목표를 해석하고 다음 행동을 선택�
 ```mermaid
 flowchart TD
     U[User Goal] --> UI[Streamlit Web App]
-    UI --> LLM[Gemini · Agent Loop]
+    UI --> LLM[LLM · Python Agent Loop]
     LLM -->|Structured Action| H[Python Harness]
     H -->|Validated Tool Call| T[Tool Registry]
     T --> R[RAG · Document Retrieval]
@@ -121,7 +125,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 <a id="data"></a>
 ## 05. 데이터와 범위
 
-조립 데이터에는 두 가지 CPU·보드·쿨러 묶음과 GPU·RAM·SSD·파워·케이스 가상 매물이 있습니다. 판매 상태와 가격은 시연용입니다. 기술 사양과 원문 위치는 제품별로 기록했습니다. [조립 데이터](data/assembly/README.md) · [조립 기술 출처](data/assembly/sources.csv)
+조립 데이터에는 두 가지 CPU·보드·쿨러 묶음과 GPU·RAM·SSD·파워·케이스 가상 매물이 있습니다. 당근마켓·번개장터·중고나라로 나눈 시연용 매물과 가격을 함께 비교하며, 견적에서 부품별 장터를 보여줍니다. 기술 사양과 원문 위치는 제품별로 기록했습니다. [조립 데이터](data/assembly/README.md) · [조립 기술 출처](data/assembly/sources.csv)
 
 기존 완본체 데이터 2.0.0은 회귀 테스트와 오프라인 데모의 기준선입니다. 새 조립 기능의 실행과 테스트 결과는 [검증 기록](records/agent_validation.md)에 정리합니다. 배송비, 공임, OS 구매·설치비는 조립 비용 범위에서 제외합니다.
 
@@ -130,7 +134,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 | Layer | Technology |
 | :--- | :--- |
 | Language | Python |
-| LLM | Gemini API / `google-genai` (공식 SDK) |
+| LLM | Gemini 공식 SDK 또는 개인용 K-EXAONE HTTP API |
 | Agent | Custom Python agent loop & harness |
 | Retrieval | 문서 청크·키워드 색인·검토된 규칙 검색 |
 | Data | Pandas, NumPy, CSV |
@@ -144,7 +148,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 <a id="getting-started"></a>
 ## 07. Getting Started
 
-### Gemini 채팅 실행
+### 채팅 실행
 
 프로젝트 루트에서 의존성을 설치하고 `.streamlit/secrets.toml.example`을 `.streamlit/secrets.toml`로 복사합니다. [Google AI Studio에서 발급한 키](https://aistudio.google.com/apikey)를 복사한 파일의 `GEMINI_API_KEY`에 입력합니다.
 
@@ -166,6 +170,19 @@ python -m streamlit run app.py
 ```
 
 “30만원으로 발로란트 권장 사양 PC를 조립해줘”라고 입력해 보세요. 결과에서 비용 차트, 부품 목록, 검증 근거를 확인할 수 있습니다. 기본 모델은 Gemini 3.5 Flash-Lite이며 계정별 접근과 할당량은 AI Studio에서 확인할 수 있습니다. [Gemini Developer API 요금표](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+
+개인 개발에서는 `APP_ENV="private"`, `LLM_PROVIDER="exaone"`, `EXAONE_API_KEY`를 환경 변수나 로컬 Secrets에 지정하고 아래처럼 실행합니다. 직접 시연에는 본인만 접근할 수 있는 기기를 사용합니다. 입력은 공개 가능한 부품·게임 정보로 한정합니다. [EXAONE 약관](https://docs.exaone.ai/ko/terms/terms-of-service)
+
+```powershell
+python -m streamlit run app.py --server.address 127.0.0.1
+python -X utf8 -m scripts.check_agent exaone --probe
+python -X utf8 -m scripts.check_agent exaone --temperature 0.2
+python -X utf8 -m scripts.check_agent gemini --temperature 0.2
+```
+
+검증 명령은 실제 호출을 사용합니다. 기본 두 목표, `--extended`는 아홉 입력입니다. `--probe`는 네이티브 도구와 구조화 출력 요청을 각 한 번 확인합니다. 한도 헤더, 호출 수, 응답 시간과 토큰을 출력합니다. EXAONE 기본은 k-exaone, max, 32768, temperature 1.0, top_p 0.95입니다. 추론 이력은 한 실행의 메모리에만 유지합니다. [모델 설정](https://docs.exaone.ai/ko/docs/k-exaone) · [헤더](https://docs.exaone.ai/ko/docs/rate-limits)
+
+공개 시연은 EXAONE을 차단하고 Gemini를 기본 후보로 둡니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 전체 저장소에는 학교 PDF가 있어 배포용 파일만 별도로 준비합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
 
 공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 
