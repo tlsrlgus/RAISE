@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from rescue_agent import run_agent, Limits
+from rescue_agent import run_agent
 from rescue_build import AssemblyMarket
 from rescue_decisions import session_view
 from test_assembly import mock_action
@@ -223,7 +223,7 @@ class Scripted:
         if state.get("comparison_options"):
             return dict(type="final", choice=1)
         if state["final_ready"]:
-            return dict(type="final", reference=state["result_reference"], focus="cost")
+            return dict(type="final", reference=state["result_reference"], message="확인한 조건에서 비용을 비교했어요.")
         available = state["available_tools"]
         if self.order == "docs" and "search_documents" in available:
             return mock_action("search_documents", state)
@@ -428,7 +428,7 @@ class DecisionTests(unittest.TestCase):
         class Recover(Scripted):
             def __call__(self, prompt, state, timeout, phase):
                 if phase == "action" and state["final_ready"] and state["observations"][-1]["ok"]:
-                    return dict(type="final", reference="another_run", focus="cost")
+                    return dict(type="final", reference="another_run", message="확인한 조건에서 비용을 비교했어요.")
                 return super().__call__(prompt, state, timeout, phase)
 
         q, reply, _ = price("파워 비교", "psu")

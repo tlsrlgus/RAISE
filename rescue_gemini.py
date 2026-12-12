@@ -1,5 +1,8 @@
 """Gemini 3.5 Flash-Lite: bounded structured decisions, no provider-side tools."""
 import json
+import re
+from queue import Empty, SimpleQueue
+from threading import Event, Thread
 from time import monotonic
 
 import httpx
@@ -9,13 +12,10 @@ from google.genai import errors, types
 from rescue_decisions import INTENT, INTENT_PROMPT
 from rescue_agent import ProviderError, retry_delay
 from rescue_context import compact_goal, compact_action
-from rescue_goal_contract import ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT
+from rescue_goal_contract import ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT, INTEGER, NULLABLE_TEXT, STRING, enum
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
-STRING = {"type": "string"}
-INTEGER = {"type": "integer"}
 STRINGS = {"type": "array", "items": STRING}
-NULLABLE_TEXT = {"type": ["string", "null"]}
 GOAL_PROPERTIES = {
     "mode": {"type": "string", "enum": ["optimize", "price_compare", "compatibility"]},
     "game_id": NULLABLE_TEXT, "target_level": NULLABLE_TEXT,
@@ -30,21 +30,35 @@ def obj(properties, required=("type",)):
     return {"type": "object", "properties": properties, "required": list(required), "additionalProperties": False}
 
 
-def enum(*items):
-    return {"type": "string", "enum": list(items)}
+ACTION_FIELDS = {"query": STRING, "top_k": INTEGER, "focus": STRING, "target": INTEGER, "top_n": INTEGER}
 
+
+def tool_fields(allowed, schemas):
+    names = {field for tool in allowed for field in schemas[tool]}
+    arguments = obj({key: value for key, value in ACTION_FIELDS.items() if key in names}, ())
+    return {"tool": enum(*allowed), "arguments": arguments, "reason": STRING}
 
 
 def schema_for(payload, phase):
     if phase == "dialogue":
         return obj({"type": enum("dialogue"), "message": STRING}, ("type", "message"))
     if phase == "goal":
-        properties = ASSEMBLY_PROPERTIES if payload.get("task") == "assembly" else GOAL_PROPERTIES
-        fields = {"type": enum("goal", "clarify", "unsupported"), "question": STRING, **properties}
-        if payload.get("task") == "assembly":
-            fields.pop("consulting", None)
-            fields["intent"] = INTENT
-        return obj(fields)
+        if payload.get("task") != "assembly":
+            return obj({"type": enum("goal", "clarify", "unsupported"), "question": STRING, **GOAL_PROPERTIES})
+        fields = {key: value for key, value in ASSEMBLY_PROPERTIES.items() if key != "consulting"}
+        variants = [obj({"type": enum("goal"), **fields, "intent": INTENT})]
+        if not payload.get("registered_game_mentions"):
+            variants.extend([
+                obj({"type": enum("general_diagnosis"), "game": STRING, "symptom_quote": STRING,
+                     "message": {**STRING, "maxLength": 350}}, ("type", "game", "message")),
+                obj({"type": enum("general_purchase"), "game": STRING,
+                     "message": {**STRING, "maxLength": 350}}, ("type", "game", "message")),
+            ])
+        variants.extend([
+            obj({"type": enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}},
+                ("type", "message")),
+        ])
+        return {"anyOf": variants}
     if "comparison_options" in payload:
         options = payload["comparison_options"]
         select = {"type": enum("final"),
@@ -62,15 +76,12 @@ def schema_for(payload, phase):
                         ("type", "question"))]
         if payload["final_ready"]:
             variants.append(obj({"type": enum("final"), "reference": enum(payload["result_reference"]),
-                                 "focus": enum("cost", "reuse", "compatibility", "limitations", "alternatives")},
-                                ("type", "reference", "focus")))
+                                 "message": STRING},
+                                ("type", "reference", "message")))
         allowed = payload["available_tools"]
         if allowed:
-            fields = {"query": STRING, "top_k": INTEGER, "focus": STRING, "target": INTEGER, "top_n": INTEGER}
-            names = {k for name in allowed for k in payload["tool_schemas"][name]}
-            arguments = obj({k: v for k, v in fields.items() if k in names}, ())
-            single = obj({"type": enum("tool"), "tool": enum(*allowed), "arguments": arguments,
-                          "reason": STRING}, ("type", "tool", "arguments", "reason"))
+            fields = tool_fields(allowed, payload["tool_schemas"])
+            single = obj({"type": enum("tool"), **fields}, ("type", "tool", "arguments", "reason"))
             variants.append(single)
             if len(allowed) > 1:
                 variants.append(obj({"type": enum("batch"), "actions": {
@@ -87,10 +98,7 @@ def schema_for(payload, phase):
         return obj({"type": enum("clarify"), "question": STRING}, ("type", "question"))
     if "tool_schemas" not in payload:
         return obj({"type": enum("tool", "clarify"), "tool": enum(*allowed), "question": STRING})
-    possible = {"query": STRING, "top_k": INTEGER, "focus": STRING, "target": INTEGER, "top_n": INTEGER}
-    names = {k for name in allowed for k in payload["tool_schemas"][name]}
-    args = obj({k: v for k, v in possible.items() if k in names}, ())
-    single = {"tool": enum(*allowed), "arguments": args, "reason": STRING}
+    single = tool_fields(allowed, payload["tool_schemas"])
     item = obj({"type": enum("tool"), **single}, ("type", "tool", "arguments", "reason"))
     fields = {"type": enum("tool", "clarify", "batch") if len(allowed) > 1 else enum("tool", "clarify"),
               **single, "question": STRING}
@@ -102,6 +110,7 @@ def schema_for(payload, phase):
 class Gemini:
     supports_dialogue = True
     decision_protocol = True
+    adaptive_dialogue = True
 
     def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2, max_tokens=2048, thinking_level="minimal"):
         if model.removeprefix("models/") != DEFAULT_MODEL:
@@ -125,6 +134,55 @@ class Gemini:
     def notify(self, phase, event):
         if self.progress:
             self.progress(len(self.metrics), phase, event)
+
+    def _stream(self, body, config, phase, timeout):
+        """Keep Streamlit updates on its script thread even during a blocking network read."""
+        def request():
+            return self.client.models.generate_content_stream(model=self.model, contents=body, config=config)
+
+        if self.progress is None:
+            yield from request()
+            return
+
+        events, cancelled = SimpleQueue(), Event()
+
+        def receive():
+            source = None
+            try:
+                source = request()
+                for chunk in source:
+                    if cancelled.is_set():
+                        return
+                    events.put(("chunk", chunk))
+            except Exception as exc:
+                events.put(("error", exc))
+            finally:
+                try:
+                    close = getattr(source, "close", None)
+                    if callable(close):
+                        close()
+                finally:
+                    events.put(("end", None))
+
+        started = monotonic()
+        Thread(target=receive, name="gemini-stream", daemon=True).start()
+        try:
+            while True:
+                try:
+                    kind, value = events.get(timeout=1)
+                except Empty:
+                    elapsed = monotonic() - started
+                    if elapsed >= timeout:
+                        raise TimeoutError
+                    self.notify(phase, ("waiting", int(elapsed)))
+                    continue
+                if kind == "end":
+                    return
+                if kind == "error":
+                    raise value
+                yield value
+        finally:
+            cancelled.set()
 
     def __call__(self, instructions, payload, timeout, phase):
         data = compact_goal(payload) if phase == "goal" else (dict(payload) if phase == "dialogue" else compact_action(payload))
@@ -154,17 +212,19 @@ class Gemini:
         started = monotonic()
         self.notify(phase, "waiting")
         chunks = []
+        last_update = 0.0
         finish = None
         stream = None
         try:
-            stream = self.client.models.generate_content_stream(model=self.model, contents=body, config=config)
+            stream = self._stream(body, config, phase, timeout)
             for chunk in stream:
+                before = len(chunks)
                 elapsed = monotonic() - started
                 if elapsed >= timeout:
                     raise TimeoutError
                 if metric["first_chunk_seconds"] is None:
                     metric["first_chunk_seconds"] = round(elapsed, 3)
-                    self.notify(phase, "receiving")
+
                 usage = getattr(chunk, "usage_metadata", None)
                 if usage is not None:
                     for field, attr in (("input", "prompt_token_count"), ("output", "candidates_token_count"), ("reasoning", "thoughts_token_count")):
@@ -181,6 +241,13 @@ class Gemini:
                             if metric["first_text_seconds"] is None:
                                 metric["first_text_seconds"] = round(elapsed, 3)
                             chunks.append(text)
+                if len(chunks) > before:
+                    metric["received"] = metric.get("received", 0) + 1
+                    if metric["received"] == 1 or elapsed - last_update >= 0.12 or finish:
+                        # Only allowlisted JSON field names become public progress labels.
+                        fields = re.findall(r'"(game_targets|game_id|budget_krw|ownership_quotes|owned_inventory|intent|question|arguments|reference|focus)"\s*:', "".join(chunks)[-1024:])
+                        self.notify(phase, ("receiving", metric["received"], fields[-1] if fields else ""))
+                        last_update = elapsed
             if monotonic() - started >= timeout:
                 raise TimeoutError
             if finish == "MAX_TOKENS":

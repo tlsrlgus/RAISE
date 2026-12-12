@@ -1,20 +1,22 @@
+import csv
+import hashlib
+import json
+import re
 import shutil
 import tempfile
-from pathlib import Path
-from unittest.mock import patch
-import streamlit as st
-import rescue_build
+import unittest
 from itertools import product
 from pathlib import Path
 from time import monotonic
-import unittest
 from unittest.mock import MagicMock, patch
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+import rescue_build
+from build_dataset import ROOT as DATASET_ROOT
 from rescue_agent import AssemblyRun, RequestError, parse_assembly_goal, run_agent
-from rescue_build import AssemblyMarket, SLOTS
+from rescue_build import SLOTS
 
 
 def mock_action(tool, payload):
@@ -38,14 +40,6 @@ def choose(fields):
     return call
 
 def make_baseline_dir():
-    import csv
-    import hashlib
-    import json
-    import re
-    import shutil
-    import tempfile
-    from pathlib import Path
-    from build_dataset import ROOT as DATASET_ROOT
     tmp = tempfile.TemporaryDirectory()
     base = Path(tmp.name)
     for section in ("data", "knowledge", "docs"):
@@ -88,9 +82,6 @@ def make_baseline_dir():
 class AssemblyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from unittest.mock import patch
-        import streamlit as st
-        import rescue_build
         cls._tmp, base = make_baseline_dir()
         orig = rescue_build.AssemblyMarket
         cls.market = orig(base)
@@ -428,8 +419,10 @@ class AssemblyTests(unittest.TestCase):
         def decide(prompt, payload, timeout, phase):
             if phase == 'goal' and payload.get('question') == '이거 좋은데?':
                 return dict(type='goal', intent=dict(action='choose', quote=payload['question'], choice=1))
-            fields = dict(game_id='valorant', budget_krw=300000, inventory_confirmed=True,
-                          intent=dict(action='continue', quote=payload['question']))
+            if phase == "action" and payload["final_ready"]:
+                return dict(type="final", reference=payload["result_reference"], message="확인한 조건에서 비용을 비교했어요.")
+            fields = dict(game_id='valorant', budget_krw=300000,
+                          intent=dict(action='continue', inventory='none', quote=payload['question']))
             return choose(fields)(prompt, payload, timeout, phase)
         decide.decision_protocol = True
         client.return_value.__enter__.return_value = decide

@@ -1,8 +1,6 @@
 """Assembly market using the existing product catalog, RAG and hardware checks."""
-from itertools import product
 from rescue_scale import assembly_optimize
 from rescue_model_families import norm, says_model
-from time import monotonic
 import json
 import re
 

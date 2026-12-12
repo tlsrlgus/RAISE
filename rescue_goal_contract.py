@@ -53,8 +53,8 @@ ASSEMBLY_PROPERTIES = {
 }
 
 GOAL_CONTRACT_PROMPT = """
-출력은 세 가지 중 하나다. type=goal이면 이번 발언에서 확인된 목표 필드만 넣고, 아직 모르는 항목·빈 문자열·임의 기본값·빈 맵은 생략한다. 정보가 부족하더라도 이해한 게임·예산 등은 goal로 반환한다. 조립 goal은 intent가 필수이며 확인 질문은 intent.action=ask에 넣는다. type=clarify는 실제 대상이 모호해 추출할 수 없을 때만 쓰며 type, question만 반환한다. type=unsupported에는 type만 반환한다.
-이전 목표의 모든 값을 복사하지 않는다. change_quotes에는 이번에 실제로 변경하는 필드와 이를 뒷받침하는 이번 발언의 정확한 인용만 넣는다. 이미 보유한 부품만 owned_inventory와 ownership_quotes에 넣는다. 맵의 null은 명시적인 해당 부품 해제·삭제에만 사용한다. 알 수 없다는 이유로 기존 예산·게임·보유품을 null로 바꾸지 않는다. 예산은 원 단위 정수이며 단위가 애매하면 추측하지 않는다. 명시적 무제한일 때만 unlimited_budget=true와 budget_krw=null을 사용한다. 카탈로그에 없는 ID는 만들지 않는다. 사용자에게 JSON이나 정해진 입력 형식을 요구하지 않는다.
+type=goal에는 이번에 확인된 값만 쓴다. 미상·기본값·빈 맵은 생략하고 정보가 부족해도 확인한 게임·예산은 보존한다. 조건 변경 없는 conversation과 unsupported는 type과 message만 반환한다. 사용자에게 JSON을 요구하지 않는다.
+기존 조건을 바꿀 때 change_quotes에 해당 필드별 이번 원문을 기록한다. null은 명시적 해제에만 사용한다. 예산은 budget_krw 원 단위 정수, 명시적 무제한만 unlimited_budget=true,budget_krw=null. 단위나 카탈로그 ID를 추측하지 않는다.
 """.strip()
 
 _ALIASES = {
@@ -113,7 +113,7 @@ def normalize_assembly_decision(raw, previous_goal=None):
         kind = kind.strip().lower()
         out["type"] = kind
     if kind == "unsupported":
-        return {"type": "unsupported"}
+        return {k: out[k] for k in ("type", "message") if k in out}
     if kind == "clarify":
         # A clarify reply has no authority to modify goal state.
         return {k: out[k] for k in ("type", "question") if k in out}

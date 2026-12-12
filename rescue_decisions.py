@@ -4,7 +4,7 @@ import re
 
 from rescue_dialogue import checked_message
 from rescue_goal_contract import enum, STRING, INTEGER, SLOTS, slot_map
-from rescue_model_families import FAMILIES, says_model
+from rescue_model_families import FAMILIES, norm, says_model
 
 ACTIONS = (
     "continue",
@@ -38,19 +38,12 @@ INTENT = {
     },
 }
 INTENT_PROMPT = """
-type=goal이면 반드시 intent를 작성한다. 게임, 예산, 부품은 intent 바깥 최상위 필드에 빠짐없이 쓴다.
-예시 형식 {"type":"goal","mode":"optimize","game_id":"게임ID","budget_krw":420000,"intent":{"action":"continue","inventory":"none","quote":"42만원으로 전부 새로 맞춰줘"}}
-원화 금액이 예산이 아니거나 불명확하면 intent.amount_context=not_budget 또는 ambiguous. 새 견적 요청은 continue, 현재 PC 점검만 diagnose.
-질문은 사용자 말을 되풀이하지 말고 빠진 조건 하나를 존댓말로 물어본다. 질문은 숫자나 판정 없이 물음표로 끝낸다. intent.action은 이번 발언의 목적이다. quote는 현재 발언 그대로 인용. continue=조건 패치, new_topic=별도 목적,
-ask=지금 꼭 필요한 질문(question,need), diagnose=현재 부품으로 먼저 진단, search=진단 후 매물 탐색 동의,
-cheaper=직전보다 싼 조건, choose=현재 견적 승인 화면 요청, cancel=보류 취소, explain=후보 설명,
-restore=이전 후보 재검증(특정 부품만이면 slot), compare=보류한 비교 기준 선택.
-session의 turn과 choice 번호만 참조한다. 저장은 버튼에서만 가능하다. 모호한 참조는 질문한다.
-재사용하지 않겠다고 명시한 경우 inventory=none, 빠진 부품 구매 동의는 include_missing.
-보유 부품은 owned_inventory, ownership_quotes, intent.facts에 동일 범주로 모두 기록한다. 부품별 facts는 owned(확인), hypothetical(가정), wanted(구매), uncertain(불확실), withdrawn(철회).
-보유와 철회만 owned_inventory 및 ownership_quotes에 넣는다. owned_inventory 값은 ID로 변환하지 말고 사용자가 적은 모델명 그대로, ownership_quotes는 해당 부분의 짧은 원문이다.
-preference는 이번 원문 중 선호 표현. 예산 등 기존 조건 변경에는 change_quotes가 필요하다.
-기존 목표를 그대로 복사하지 않는다. 불완전해도 진단, 검색, 질문 중 목표에 적절한 것을 결정한다.
+goal에는 intent={action,quote} 필수. quote는 이번 발언 그대로. 게임, 예산, 부품은 최상위 필드에 넣는다.
+continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의.
+ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(question)을 작성한다. 수치와 판정 없이 물음표로 끝낸다. 이미 받은 조건은 다시 묻지 않는다.
+cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용.
+재사용 없음은 inventory=none, 빠진 부품 구매 동의는 include_missing. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
+preference는 선호 원문. 예산 외 금액 또는 모호한 금액이면 amount_context=not_budget 또는 ambiguous.
 """
 
 
@@ -86,7 +79,7 @@ def session_view(turns, panel=None, pending=None):
 
 def checked_question(value, question, secret):
     msg = checked_message(value, secret=secret)
-    if not msg or msg in question or not msg.endswith("?") or msg.count("?") != 1:
+    if not msg or len(msg) < 2 or msg in question or not msg.endswith("?") or msg.count("?") != 1:
         return None
     if re.search(r"[.!。](?:\s|$)", msg):
         return None
@@ -97,15 +90,41 @@ def checked_question(value, question, secret):
     return msg
 
 
+def _same_utterance(quote, question):
+    if not isinstance(quote, str) or not quote.strip():
+        return False
+    if quote in question:
+        return True
+    # Permit presentation changes only in the whole utterance, never substring IDs.
+    def fold(text):
+        return re.sub(r"[\s‐‑–—-]+", "", text.casefold()).replace("기가", "gb")
+    return fold(quote) == fold(question)
+
+
+def _device_label(kind, value, question):
+    """Recover the user's own label, never an inferred product ID or extra suffix."""
+    if not isinstance(value, str) or not 0 < len(value) <= 160 or value == "unknown":
+        return None
+    if value in question and says_model(value, question):
+        return value
+    if kind == "ram":
+        match = re.fullmatch(r"(?:램|ram)?(\d+)gb(?:램|ram)?", norm(value))
+        if match:
+            # A GPU's VRAM alone is not evidence of system memory.
+            size = match[1] + r"\s*(?:기가|gb)"
+            found = re.search(rf"(?:램|ram|메모리)\s*{size}(?![a-z0-9])|(?<!\d){size}\s*(?:램|ram|메모리)", question, re.I)
+            if found:
+                return found.group()
+    return value if says_model(value, question) else None
+
+
 def apply_intent(intent, raw, previous, question, market, session, error, secret):
     """Validate a patch locally, without mutating any session object."""
     if (
         not isinstance(intent, dict)
         or intent.keys() - INTENT["properties"].keys()
         or intent.get("action") not in ACTIONS
-        or not isinstance(intent.get("quote"), str)
-        or not intent["quote"].strip()
-        or intent["quote"] not in question
+        or not _same_utterance(intent.get("quote"), question)
     ):
         raise error("INVALID_INTENT")
     action = intent["action"]
@@ -144,15 +163,38 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     if any(not isinstance(x, dict) or x.keys() - set(SLOTS) for x in (owners, quotes, facts)):
         raise error("INVALID_OWNERSHIP")
     reported = dict(previous.get("reported_inventory", {}))
+    unresolved = []
     for kind, fact in facts.items():
         if fact not in ("owned", "withdrawn", "hypothetical", "wanted", "uncertain"):
             raise error("INVALID_OWNERSHIP")
         if fact not in ("owned", "withdrawn"):
             continue
         quote = quotes.get(kind)
-        if not isinstance(quote, str) or not quote.strip() or quote not in question or kind not in owners:
-            raise error("INVALID_OWNERSHIP_QUOTE")
-        value = owners[kind]
+        value = owners.get(kind)
+        if fact == "owned" and value == previous.get("owned_inventory", {}).get(kind) and value is not None and value != "unknown":
+            if kind in previous.get("confirmed_parts", {}) and not _same_utterance(quote, question):
+                continue
+        if kind not in owners or not _same_utterance(quote, question):
+            if fact == "withdrawn":
+                unresolved.append(kind)
+                continue
+            label = _device_label(kind, value, question) or _device_label(kind, quote, question)
+            if not label or inventory == "none":
+                unresolved.append(kind)
+                continue
+            quote = question
+            if kind not in owners or not _device_label(kind, value, question):
+                # A quotation by itself is not a product selection.
+                if value is None and not (FAMILIES.fullmatch(label) or kind == "ram" and re.search(r"\d+\s*(?:gb|기가)",label,re.I)):
+                    unresolved.append(kind)
+                    continue
+                reported[kind] = label
+                patch.setdefault("owned_inventory", {})[kind] = "unknown"
+                continue
+        if fact == "owned" and value != "unknown":
+            label = _device_label(kind, value, question)
+            if label:
+                value, quote = label, question
         if fact == "withdrawn":
             if kind not in previous.get("owned_inventory", {}) or value is not None:
                 raise error("INVALID_WITHDRAWAL")
@@ -191,6 +233,12 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
             k: v for k, v in previous.get("confirmed_parts", {}).items() if k not in patch["owned_inventory"]
         }
     previous["reported_inventory"] = reported
+    if unresolved:
+        names = {"gpu":"그래픽카드", "ram":"메모리", "bundle":"CPU·메인보드·쿨러",
+                 "storage":"저장장치", "psu":"전원 장치", "case":"케이스"}
+        missing = ", ".join(names[k] for k in unresolved)
+        return patch, previous, dict(needs="constraint", unresolved=unresolved, message=(
+            f"{missing}을 이번 컴퓨터에 다시 쓰실 건가요? 쓰실 거라면 제품에 적힌 이름을 알려주세요."))
     if action in ("search", "diagnose"):
         if action == "search" and not previous.get("awaiting_search"):
             raise error("INVALID_SEARCH_CONSENT")
@@ -230,7 +278,10 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     if action == "cancel":
         return patch, previous, dict(event="cancel")
     if action == "ask":
-        msg = checked_question(intent.get("question"), question, secret)
+        wording = intent.get("question")
+        if isinstance(wording, str) and wording.count("?") == 1:
+            wording = re.split(r"[.!。]\s+", wording)[-1].strip()
+        msg = checked_question(wording, question, secret)
         need = intent.get("need")
         if not msg or need not in INTENT["properties"]["need"]["enum"]:
             raise error("INVALID_QUESTION")

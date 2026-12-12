@@ -33,11 +33,11 @@ class ContextTests(unittest.TestCase):
 
     def test_goal_schema_stays_consistent(self):
         p=compact_goal(dict(task='assembly',question='발로 30만원',part_catalog={},purchase_options={},previous_goal=None,recent_turns=[]))
-        fields=schema_for(p,'goal')['properties']
+        fields=schema_for(p,'goal')['anyOf'][0]['properties']
         self.assertIn('budget_krw',fields)
         self.assertIn('owned_inventory',fields)
         p['previous_goal']={'game_id':'valorant'}
-        self.assertEqual(fields,schema_for(p,'goal')['properties'])
+        self.assertEqual(fields,schema_for(p,'goal')['anyOf'][0]['properties'])
 
     def test_named_product_keeps_mapping(self):
         p = dict(task='assembly', question='GTX 1060 L-G01 고정', part_catalog={'gpu':{'GPU02':'GTX 1060'}},

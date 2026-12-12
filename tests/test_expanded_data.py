@@ -1,7 +1,6 @@
 """Deterministic augmentation checks; run with unittest discover -s tests -p test_expanded_data.py."""
 import csv
 import itertools
-import json
 import random
 import sys
 import unittest

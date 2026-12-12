@@ -5,7 +5,6 @@ Unrecognized requirements remain visible via a manual-check marker.
 """
 import argparse
 from html.parser import HTMLParser
-from html import unescape
 import json
 from pathlib import Path
 import re

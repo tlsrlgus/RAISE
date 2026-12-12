@@ -31,7 +31,7 @@ def allocate_connectors(gpu, psu):
             and int(gpu.get("connector_16pin_count", 0)) <= int(psu.get("pcie_16pin_count", 0)))
 
 
-def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budget=None, excluded=()):
+def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budget=None, excluded=(), *, indexes=None):
     """Independently evaluate audit examples with PASS/FAIL/UNKNOWN details.
 
     Scenario assumptions are accepted only within this explicitly synthetic market.
@@ -42,7 +42,8 @@ def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budge
     upgrades = upgrades or {}
     if set(upgrades) - {"gpu", "ram", "storage", "psu"}:
         raise ValueError("Only GPU/RAM/storage/PSU replacement is supported")
-    pc = tables["used_pcs"].set_index("pc_id").loc[pc_id].to_dict()
+    pc = (indexes["used_pcs"][pc_id] if indexes is not None
+          else tables["used_pcs"].set_index("pc_id").loc[pc_id].to_dict())
     part = {}
     costs = [int(pc["price_krw"])]
     checks = {"availability":"PASS" if pc["availability"] == "available" else "FAIL"}
@@ -51,10 +52,10 @@ def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budge
         if pid == "unknown":
             part[category] = None
             continue
-        rows = tables[table].set_index(category + "_id")
-        if pid not in rows.index:
+        rows = indexes[table] if indexes is not None else tables[table].set_index(category + "_id")
+        if pid not in (rows if indexes is not None else rows.index):
             raise ValueError(f"Unknown part ID: {category} {pid}")
-        part[category] = rows.loc[pid].to_dict()
+        part[category] = rows[pid] if indexes is not None else rows.loc[pid].to_dict()
         if pid != pc[category + "_id"]:
             if category in excluded:
                 checks["excluded_" + category] = "FAIL"
@@ -155,8 +156,12 @@ def audit(root=ROOT):
         if hashlib.sha256((root / path).read_bytes()).hexdigest() != digest:
             errors.append(f"{path}: hash mismatch")
     initial_unknown = []
+    # One snapshot per audit. A price or inventory update always rebuilds these indexes.
+    keys = {name: category + "_id" for category, name in PARTS.items()}
+    keys["used_pcs"] = "pc_id"
+    indexes = {name: tables[name].set_index(key).to_dict("index") for name, key in keys.items()}
     for pc_id in pcs.pc_id:
-        result = evaluate(tables, pc_id)
+        result = evaluate(tables, pc_id, indexes=indexes)
         failures = [name for name, status in result["checks"].items() if status == "FAIL" and name != "availability"]
         if failures:
             errors.append(f"{pc_id}: initial hardware mismatch {failures}")

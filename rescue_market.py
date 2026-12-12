@@ -1,9 +1,7 @@
 """Dataset-backed market, retrieval and configuration checks."""
 import json
 import re
-from itertools import product
 from rescue_scale import legacy_optimize
-from time import monotonic
 
 import numpy as np
 

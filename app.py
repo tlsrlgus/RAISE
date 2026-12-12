@@ -1,17 +1,19 @@
 """Conversational Streamlit interface for the read-only PC RESCUE agent."""
 import base64
-from rescue_activity import Activity, timeline
 import os
-from rescue_decisions import session_view
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 from pathlib import Path
 
 import plotly.graph_objects as go
 import streamlit as st
 
+from rescue_activity import Activity, timeline
 from rescue_agent import Limits, ProviderError, run_agent, safe_text
-from rescue_context import private_text, recent_history
 from rescue_build import AssemblyMarket, SLOTS, SLOT_LABELS
+from rescue_context import private_text, recent_history
+from rescue_decisions import session_view
+from rescue_dialogue import GENERAL_RESPONSES
 from rescue_gemini import DEFAULT_MODEL, Gemini
 
 ROOT = Path(__file__).resolve().parent
@@ -79,29 +81,42 @@ PART_COLORS = {
 }
 CHAT_HINTS = {
     "game": "하고 싶은 게임의 이름을 적어 주세요",
-    "budget": "예를 들어 40만 원이라고 적어 주세요",
+    "budget": "예산을 적어 주세요. 예) 40만 원",
     "price_kind": "가격이 궁금한 부품을 적어 주세요",
     "pair": "함께 쓰고 싶은 두 부품의 이름을 적어 주세요",
-    "inventory": "가지고 있는 부품의 이름을 적어 주세요",
+    "inventory": "아는 부품 이름만 적어도 돼요",
     "part_model": "부품이나 상자에 적힌 이름 전체를 적어 주세요",
     "remaining_inventory": "추가로 알고 있는 부품 이름을 적어 주세요",
-    "search": "예를 들어 매물 찾아줘라고 적어 주세요",
-    "profile": "비교 기준을 고르거나 원하는 설정을 말해 주세요",
+    "search": "예) 이 조건으로 매물을 찾아줘",
+    "profile": "비교할 게임 설정을 알려주세요",
+    "confirm_parts": "잘못된 부품이 있다면 알려주세요",
+    "constraint": "확인하거나 바꿀 조건을 알려주세요",
+    "general_diagnosis": "언제 어떻게 끊기는지 알려주세요",
+    "general_purchase": "예산이나 구매 조건을 알려주세요",
 }
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def _load_market(fingerprint):
-    return AssemblyMarket()
+    # Warm the immutable dataset snapshot while the user reads the welcome page.
+    executor = ThreadPoolExecutor(max_workers=1)
+    task = executor.submit(AssemblyMarket)
+    executor.shutdown(wait=False)
+    return task
 
 
-def load_market():
+def market_task():
     data_paths = sorted(p for p in (ROOT / "data").rglob("*") if p.suffix in (".csv", ".json"))
     rules = sorted((ROOT / "knowledge").glob("*.json"))
     return _load_market(tuple((str(p), p.stat().st_mtime_ns) for p in (*data_paths, *rules)))
 
 
-load_market.clear = _load_market.clear
+def load_market():
+    try:
+        return market_task().result()
+    except Exception:
+        _load_market.clear()
+        raise
 
 
 def goal_games(goal):
@@ -235,8 +250,6 @@ def display_details(result, row):
                            "매물 번호": r["pc_id"]} for r in result["unknown"]], hide_index=True)
         if goal.get("locked_options"):
             st.caption("직접 고른 매물 · " + ", ".join(goal["locked_options"].values()))
-        if result["status"] == "ERROR" and result.get("message"):
-            st.text(result["message"])
         if "model_seconds" in result:
             st.caption(f"모델 {result['model_seconds']:.1f}초 · 도구 {result['tool_seconds']:.2f}초 · API {result['calls']}회")
         if result["logs"] and not result.get("activity"):
@@ -282,7 +295,6 @@ def show_no_build(result, budget):
 
 
 def follow_up(text, goal_change):
-    st.session_state.next_pane = "상담"
     st.session_state.pending = text
     st.session_state.goal_change = goal_change
 
@@ -358,7 +370,7 @@ def render_choices(need, goal, index, reply=None):
                        args=(f"{price}만 원까지 쓸 수 있어요.", {"budget_krw": price * 10_000, "mode": "optimize"}))
         st.button("예산을 정하기 전에 최저가부터 보기", key=f"unlimited_{index}", on_click=follow_up,
                   args=("예산 한도 없이 최저가부터 찾아줘", {"budget_krw":None, "unlimited_budget":True}))
-        st.caption("다른 금액은 아래 채팅칸에 적어 주세요.")
+        st.caption("다른 금액은 채팅으로 알려주세요.")
     elif need == "price_kind":
         for start in range(0, len(SLOTS), 3):
             for col, kind in zip(st.columns(3), SLOTS[start:start + 3], strict=True):
@@ -370,6 +382,10 @@ def render_choices(need, goal, index, reply=None):
                   args=("예시로 MATREXX 30 케이스에 MSI GTX 960 GAMING 2G가 들어가는지 확인해 주세요.",
                         {"mode": "compatibility", "compatibility_plan": {"gpu": "GPU11", "case": "AC01"}}))
     elif need == "inventory":
+        with st.expander("내 컴퓨터 부품 이름 찾는 법"):
+            st.write("Windows에서 **Ctrl + Shift + Esc**를 같이 눌러 작업 관리자를 열어 주세요.")
+            st.write("**성능**에서 CPU와 GPU를 차례로 누르면 제품 이름을 볼 수 있어요. 메모리는 용량만 알려주셔도 돼요.")
+            st.caption("화면 전체를 보내지 않아도 돼요. 보이는 부품 이름만 채팅에 적어 주세요.")
         st.button("가진 부품 없이 찾아보기", key=f"all_new_{index}", on_click=follow_up,
                   args=("가진 부품 없이 모두 구입해서 맞추고 싶어요.", {"ui_event":"inventory"}))
     elif need == "part_model":
@@ -431,6 +447,28 @@ def show_benchmark_details(details):
             st.markdown(f"[{ref['title']}]({ref['url']}) · {ref['location']}")
 
 
+def render_work_history(result):
+    status = result["status"]
+    if steps := result.get("activity"):
+        completed = sum(bool(item["tool"]) for item in steps)
+        label = f"작업 기록 · 도구 {completed}회" if completed else "작업 기록"
+        if "model_seconds" in result:
+            seconds = result["model_seconds"] + result.get("tool_seconds", 0)
+            label += f" · {seconds:.1f}초"
+        if any(item["state"] == "issue" for item in steps):
+            label += " · 확인 필요" if status == "ERROR" else " · 재검토 포함"
+        with st.expander(label):
+            st.html(timeline(steps))
+            if "model_seconds" in result:
+                st.caption(f"AI 응답 {result['model_seconds']:.1f}초 · 도구 실행 {result.get('tool_seconds', 0):.2f}초")
+            for step, log in enumerate(result.get("logs", []), 1):
+                reason = log.get("reason")
+                if reason and not private_text(reason) and log.get("validation") != "차단":
+                    st.text(f"{step}. {reason}")
+                if log["validation"] == "차단":
+                    st.text(f"차단 기록 · {log['observation']}")
+
+
 def render_reply(result, index, latest, enabled):
     status = result["status"]
     goal = result["goal"] or {}
@@ -440,24 +478,10 @@ def render_reply(result, index, latest, enabled):
     message = result.get("message")
     best = rows[0] if rows else None
 
-    if steps := result.get("activity"):
-        completed = sum(bool(item["tool"]) for item in steps)
-        label = f"작업 기록 · 도구 {completed}회" if completed else "작업 기록"
-        if any(item["state"] == "issue" for item in steps):
-            label += " · 확인 필요" if status == "ERROR" else " · 재검토 포함"
-        with st.expander(label):
-            st.html(timeline(steps))
-            if completed:
-                st.caption("도구 이름 옆에는 실제 실행 시간이 표시돼요.")
-            for step, log in enumerate(result.get("logs", []), 1):
-                reason = log.get("reason")
-                if reason and not private_text(reason) and log.get("validation") != "차단":
-                    st.text(f"{step}. {reason}")
-                if log["validation"] == "차단":
-                    st.text(f"차단 기록 · {log['observation']}")
     # Generated text is presentation only; always render verified facts below.
-    if result.get("narration") and status != "ERROR":
-        st.write(result["narration"])
+    if result.get("needs") in GENERAL_RESPONSES:
+        label = "일반 구매 상담" if result["needs"] == "general_purchase" else "일반 진단"
+        st.caption(f"{label} · 이 게임의 PC 사양은 확인하지 못했어요.")
     if result.get("verified_note"):
         st.write(result["verified_note"])
     if result.get("benchmark_details"):
@@ -488,7 +512,7 @@ def render_reply(result, index, latest, enabled):
         basis = ("실측 환경과 비교할 수 있고 서로 장착되는 구성을 찾았어요. "
                  if result.get("benchmark_details") else f"{goal_games(goal)}에 맞춰 확인했어요. ")
         if purchases:
-            st.write(basis + f"추가로 필요한 금액은 **{best['total']:,}원**이에요.")
+            st.markdown(f"**{best['total']:,}원**으로 맞출 수 있어요. " + basis)
             reused = len(best["parts"]) - len(purchases)
             if reused:
                 st.write(f"가진 부품 {reused}개를 그대로 쓰고 {', '.join(purchases)}만 구입하면 돼요.")
@@ -497,13 +521,13 @@ def render_reply(result, index, latest, enabled):
         else:
             st.write(basis + "가진 부품을 모두 쓸 수 있어요. 추가 비용은 **0원**이에요.")
         if status == "NEEDS_INFO":
-            st.write("이 구성은 호환 검사를 통과했어요. 더 싼 후보 중에 확인할 정보가 부족한 매물이 있어 최저가는 확정하지 못했어요.")
+            st.write("이 부품들은 함께 쓸 수 있어요. 더 저렴한 매물 중에는 사양이 불분명한 제품이 있어 최저가는 확정하지 못했어요.")
         if result.get("changes"):
             names = ", ".join(DISPLAY_PART.get(k, k) for k in result["changes"]["parts"])
             delta = result["changes"]["delta"]
             change = "총액은 같아요." if not delta else f"총액은 {abs(delta):,}원 {'줄었어요' if delta < 0 else '늘었어요'}."
             st.write(f"다시 계산하면서 {names} 구성이 바뀌었어요. {change}")
-        st.caption("추천 매물에서 가격과 판매자를 살펴보세요. 부품을 바꾸면 전체 비용을 다시 계산해요.")
+
     elif mode == "optimize" and status in ("NEEDS_INFO", "INFEASIBLE"):
         show_no_build(result, budget)
         if result.get("requirement_evidence"):
@@ -541,8 +565,11 @@ def render_reply(result, index, latest, enabled):
     else:
         st.write(STATUS[status])
 
+    if result.get("narration") and status != "ERROR":
+        st.write(result["narration"])
     if result.get("next_question"):
         st.write(result["next_question"])
+    render_work_history(result)
     if (result["logs"] and not (mode == "optimize" and best)) or status == "ERROR":
         display_details(result, best if mode in ("optimize", "compatibility") else None)
 
@@ -598,7 +625,7 @@ def market_panel(result, index, enabled):
                    args=("같은 조건으로 더 저렴한 구성도 찾아주세요.", {"ui_event":"cheaper"}), disabled=not enabled or not best["total"])
     with st.container(key="market_list", height=360, border=False, autoscroll=False):
         st.markdown(f"**구입할 매물 {len(purchases)}개**")
-        with st.container(key="offer_grid"):
+        with st.container(key=f"offer_grid_{index}"):
             for part in purchases:
                 offer_card(part)
         if reused:
@@ -712,13 +739,24 @@ def shopping_action(event, turns, choice=1):
 
 
 def assistant_label():
-    st.html('<span class="chat-speaker"><b aria-hidden="true">✦</b> PC 도우미</span>')
+    st.html('<div class="chat-speaker"><span class="helper-icon" aria-hidden="true">PC</span>PC 도우미</div>')
 
 
 def user_message(question):
     with st.chat_message("user"):
-        st.html('<span class="chat-speaker speaker-you">나</span>')
-        st.html(f'<p class="chat-utterance">{escape(question)}</p>')
+        st.html(f'<p class="chat-utterance" dir="auto">{escape(question)}</p>')
+
+
+def chat_header():
+    with st.container(key="chat_header", horizontal=True, vertical_alignment="center"):
+        st.html('<h2 class="chat-title">상담 채팅</h2>')
+        if st.toggle("큰 글씨", key="large_text"):
+            st.html("<style>.st-key-chat_column,.st-key-intake_guide {--chat-size:20px;--chat-small:17px}</style>")
+
+
+def composer_hint():
+    st.html('<div class="compose-hint"><span>이름이나 연락처는 적지 마세요.</span>'
+            '<span class="keyboard-help"><kbd>Enter</kbd> 전송 <kbd>Shift + Enter</kbd> 줄바꿈</span></div>')
 
 
 def render_welcome(enabled):
@@ -727,11 +765,14 @@ def render_welcome(enabled):
                '<p>하고 싶은 게임을 알려주세요. 가진 부품을 살리면서 필요한 중고 매물을 찾아드려요.</p>'
                f'<img src="data:image/webp;base64,{hero_art()}" alt="" width="640" height="240"></section>')
     with entry.container(key="welcome_entry"):
-        st.subheader("PC 도우미와 상담하기")
-        st.caption("게임 이름만 알아도 괜찮아요. 필요한 정보는 대화하면서 여쭤볼게요.")
+        assistant_label()
+        st.subheader("어떤 게임을 하고 싶으세요?")
+        st.write("게임 이름만 알아도 괜찮아요. 필요한 정보는 하나씩 여쭤볼게요.")
         prompt = st.chat_input("예시) 배그가 자꾸 끊겨요. 뭘 바꾸면 될까요?", key="chat_message",
                                max_chars=1000, disabled=not enabled)
+        composer_hint()
         with st.container(key="welcome_examples"):
+            st.html('<div class="example-divider">이렇게 시작해도 좋아요</div>')
             for label, message, target in EXAMPLES:
                 st.button(label, width="stretch", disabled=not enabled, on_click=follow_up, args=(message, target))
     return prompt
@@ -760,7 +801,7 @@ def main():
             st.session_state.show_quote = True
             st.rerun()
         if turns and not st.session_state.get("show_quote") and st.button("새 대화"):
-            for key in ("panel_index", "approval_index", "next_pane"):
+            for key in ("panel_index", "approval_index"):
                 st.session_state.pop(key, None)
             st.session_state.turns = []
             st.session_state.goal = None
@@ -769,13 +810,14 @@ def main():
         with st.container(key="quote_page"):
             quote_page()
         return
-    st.caption("게임과 부품 정보만 적어 주세요. 이름이나 연락처는 입력하지 마세요.")
     if not enabled:
         st.warning("지금은 채팅에 연결할 수 없어요. 시연 담당자에게 연결 상태를 확인해 달라고 해주세요.")
 
     panel = st.session_state.get("panel_index")
     waiting = bool(st.session_state.get("pending"))
     if not turns and not waiting:
+        if enabled:
+            market_task()
         with st.container(key="welcome"):
             prompt = render_welcome(enabled)
         if prompt:
@@ -783,29 +825,22 @@ def main():
             st.rerun()
         conversation = st.container()
     else:
+        with st.container(key="workspace"):
+            chat, sidebar = st.columns([1.25, 1], gap="medium")
         if panel is not None:
-            if pane := st.session_state.pop("next_pane", None):
-                st.session_state.mobile_pane = pane
-            st.session_state.setdefault("mobile_pane", "상담")
-            with st.container(key="mobile_navigation"):
-                pane = st.segmented_control("보기", ["상담", "추천 매물"], required=True,
-                                            label_visibility="collapsed", key="mobile_pane", width="stretch")
-            with st.container(key="workspace"):
-                chat, offers = st.columns([1, 1.1], gap="large")
-            with offers.container(key="market_offers"):
+            with sidebar.container(key="market_offers"):
                 market_panel(turns[panel][1], panel, enabled)
-            hidden_pane = "chat_column" if pane == "추천 매물" else "market_offers"
-            st.html(f"<style>@media(max-width:760px){{.st-key-workspace [data-testid=stColumn]:has(.st-key-{hidden_pane}){{display:none}}}}</style>")
         else:
-            with st.container(key="intake_workspace"):
-                chat, guide = st.columns([1.35, 1], gap="large")
-            with guide.container(key="intake_guide"):
+            with sidebar.container(key="intake_guide"):
                 reply = turns[-1][1] if turns else {}
                 goal = st.session_state.goal or {}
-                st.subheader("상담 조건")
+                st.subheader("내 상담 조건")
                 intake_status = st.empty()
                 facts = []
-                if reply.get("requested_profile"):
+                general = goal.get("general_diagnosis") or goal.get("general_purchase")
+                if general:
+                    facts.append(("게임", general["game"]))
+                elif reply.get("requested_profile"):
                     facts.append(("원하는 설정", reply["requested_profile"]))
                 elif game := goal_games(goal):
                     facts.append(("게임", game))
@@ -817,38 +852,44 @@ def main():
                 elif goal.get("inventory_confirmed"):
                     facts.append(("가진 부품", "재사용할 부품 없음"))
                 if facts:
-                    for label, value in facts:
-                        st.html(f'<div class="goal-fact"><span>{escape(label)}</span><strong>{escape(value)}</strong></div>')
+                    items = "".join(f'<div class="goal-fact"><dt>{escape(label)}</dt><dd>{escape(value)}</dd></div>'
+                                    for label, value in facts)
+                    st.html(f'<dl class="goal-list">{items}</dl>')
                 elif not waiting:
                     st.caption("게임, 예산, 가지고 계신 부품을 확인하면 여기에 정리해 드려요.")
                 if waiting:
                     intake_status.caption("알려주신 내용을 확인하고 있어요.")
-                need = dialogue_need(reply)
-                if need and enabled and not waiting:
-                    st.divider()
-                    heading = {"game":"하고 싶은 게임", "budget":"쓸 수 있는 금액", "inventory":"가진 부품",
-                               "search":"중고 매물 찾기", "profile":"비교할 수 있는 설정", "part_model":"모델명을 찾기 어려울 때",
-                               "remaining_inventory":"나머지 부품", "price_kind":"궁금한 부품", "pair":"장착 확인"}
-                    st.markdown(f"**{heading.get(need, '선택하기')}**")
-                    render_choices(need, goal, len(turns) - 1, reply)
         with chat.container(key="chat_column"):
-            st.subheader("PC 상담")
+            chat_header()
             conversation = st.container(key="conversation", height=490, border=False, autoscroll=True)
             with conversation:
                 for index, (question, reply) in enumerate(turns):
-                    user_message(question)
-                    with st.chat_message("assistant"):
-                        assistant_label()
-                        render_reply(reply, index, index == len(turns) - 1, enabled)
+                    with st.container(key=f"chat_turn_{index}"):
+                        user_message(question)
+                        with st.chat_message("assistant"):
+                            assistant_label()
+                            latest = index == len(turns) - 1
+                            render_reply(reply, index, latest and not waiting, enabled)
+                            if latest and enabled and not waiting:
+                                need = dialogue_need(reply)
+                                if need and need not in GENERAL_RESPONSES:
+                                    with st.container(key="chat_choices"):
+                                        render_choices(need, st.session_state.goal or {}, index, reply)
+                                if reply.get("retry_chat"):
+                                    st.button("같은 질문 다시 보내기", key=f"retry_chat_{index}",
+                                              on_click=follow_up, args=(question, None))
             need = dialogue_need(turns[-1][1]) if turns else None
             with st.container(key="composer"):
-                if st.session_state.get("approval_index") is not None:
+                if st.session_state.get("approval_index") is not None and not waiting:
                     controls = st.container(horizontal=True)
                     controls.button("예, 견적에 담기", type="primary", on_click=follow_up, args=("예", {"ui_event":"approve"}))
                     controls.button("아니요", on_click=follow_up, args=("아니요", {"ui_event":"cancel"}))
-                prompt = st.chat_input(CHAT_HINTS.get(need, "메시지를 입력하세요"), key="chat_message",
+                hint = "예) 더 싸게 찾아줘" if panel is not None else "PC 도우미에게 물어보세요"
+                prompt = st.chat_input(CHAT_HINTS.get(need, hint), key="chat_message",
                                        max_chars=1000, disabled=not enabled)
-    st.html('<p class="app-footnote">AI가 생성한 답이며 틀릴 수 있습니다. 매물과 가격은 가상이며 일부 부품 사양과 성능도 시연용입니다. 실제 제품 사양과 장착 여부는 별도 확인이 필요합니다. 배송비·조립비·Windows 비용은 별도입니다.</p>')
+                composer_hint()
+    st.html('<p class="app-footnote">AI 답변은 틀릴 수 있어요. 매물·가격과 일부 부품 정보는 가상입니다. '
+            '실제 사양과 장착 여부를 확인해 주세요. 배송비·조립비·Windows 비용은 별도입니다.</p>')
     message = st.session_state.pop("pending", "") or prompt
     goal_change = st.session_state.pop("goal_change", None)
     if not message or not message.strip() or not enabled:
@@ -862,24 +903,22 @@ def main():
     local, change = shopping_action(event, turns) if event else (None,None)
     session = session_view(turns, panel, st.session_state.pop("approval_index", None)) if not event else {}
     if local:
-        st.session_state.next_pane = "상담"
         turns.append((question, local))
         st.rerun()
     if change is not None:
         goal_change = change
     history = recent_history(turns, STATUS, safe_text, api_key)
-    with conversation:
+    with conversation.container(key=f"chat_turn_{len(turns)}"):
         user_message(question)
-    with conversation.chat_message("assistant"):
-        assistant_label()
-        stage = st.empty()
-        activity = Activity(stage.html)
+        with st.chat_message("assistant"):
+            assistant_label()
+            stage = st.empty()
+            activity = Activity(stage.html)
 
-        def update_activity(event, **fields):
-            activity(event, **fields)
-            if event == "goal" and panel is None:
-                intake_status.html(f'<div class="goal-summary">{escape(activity.steps[-1]["detail"])}</div>')
-        with st.spinner("상담 진행 중", show_time=True):
+            def update_activity(event, **fields):
+                activity(event, **fields)
+                if event == "goal" and panel is None:
+                    intake_status.html(f'<div class="goal-summary">{escape(activity.steps[-1]["detail"])}</div>')
             try:
                 market = load_market()
                 with adapter(api_key, model_name, **options) as client:
@@ -892,7 +931,6 @@ def main():
                     if result.get("event") in ("choose","explain","cancel"):
                         reply, _ = shopping_action(result["event"], turns, result.get("choice",1))
                         turns.append((question,{**result, "message":reply["message"]}))
-                        st.session_state.next_pane="상담"
                         st.rerun()
             except ProviderError as exc:
                 result = dict(status="ERROR", message=str(exc), goal=None, logs=[])
@@ -900,16 +938,22 @@ def main():
                 result = dict(status="ERROR", message="데이터셋 또는 모델 설정을 확인해 주세요.",
                               goal=None, logs=[])
 
-
     result["activity"] = activity.steps
+    if result.get("read_only") and turns:
+        # Only inherit controls from the same session. A conversation cannot create a new action.
+        for key in ("profile_choices", "requested_profile"):
+            if key in turns[-1][1]:
+                result[key] = turns[-1][1][key]
     if result["status"] == "ERROR":
+        result["retry_chat"] = goal_change is None
         turns.append((question, result))
-        st.session_state.next_pane = "상담"
+        st.rerun()
+    if result.get("read_only"):
+        turns.append((question, result))
         st.rerun()
     if result["goal"]:
         st.session_state.goal = result["goal"]
     if result.get("rows") and (result["goal"] or {}).get("mode") == "optimize":
-        st.session_state.next_pane = "추천 매물"
         st.session_state.panel_index = len(turns)
         latest = result["rows"][0]
         previous = next(
@@ -922,7 +966,6 @@ def main():
             if changed:
                 result["changes"] = dict(parts=changed, delta=latest["total"] - previous["total"])
     else:
-        st.session_state.next_pane = "상담"
         previous_panel = st.session_state.pop("panel_index", None)
         if (event=="cheaper" or (result.get("goal") or {}).get("price_limit_checked")) and previous_panel is not None:
             old = turns[previous_panel][1]["rows"][0]

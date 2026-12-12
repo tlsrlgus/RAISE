@@ -15,7 +15,8 @@ def recent_history(turns, status_text, safe_text, secret=""):
         user = safe_text(user[:1000], 1000, secret) if user else ""
         if private_text(user):
             continue
-        assistant = reply.get("message") or status_text.get(reply.get("status"), "상담 결과")
+        spoken = [reply.get(key) for key in ("verified_note", "message", "narration", "next_question")]
+        assistant = " ".join(dict.fromkeys(filter(None, spoken))) or status_text.get(reply.get("status"), "상담 결과")
         assistant = safe_text(assistant[:850], 1000, secret) if assistant else ""
         if private_text(assistant):
             assistant = status_text.get(reply.get("status"), "상담 결과")
@@ -49,6 +50,9 @@ def compact_action(payload):
         return data  # legacy full-PC path: preserve contract
     # The latest utterance may contain nuance not captured in the normalized goal.
     compact = []
+    decisions = data.get("decisions")
+    price_comparison = decisions and data.get("goal", {}).get("mode") == "price_compare"
+    has_final_summary = decisions and data.get("final_ready") and "outcome" in data
     for obs in data.get("observations", []):
         item = dict(obs)
         if not item.get("ok"):
@@ -61,11 +65,10 @@ def compact_action(payload):
                                    evidence=[{k: r[k] for k in ("rule_id", "value", "unit", "operator", "scope") if k in r}
                                              for r in h.get("evidence", [])]) for h in details.get("hits", [])]
         elif item.get("tool") == "filter_hardware":
-            # Preserve focus, candidate counts, details and unknowns; omit only repeated previews.
-            if data.get("decisions") and data.get("final_ready") and "outcome" in data:
-                # The answer sees the selected rows in outcome. The full pool stays in Python.
+            # Final summaries and budget-filtered price previews need no raw offer details.
+            if has_final_summary or price_comparison:
                 details.pop("details", None)
-            if item.get("arguments", {}).get("focus") != "all":
+            if not price_comparison and item.get("arguments", {}).get("focus") != "all":
                 details.pop("preview", None)
         item["data"] = details
         compact.append(item)

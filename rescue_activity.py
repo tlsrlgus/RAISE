@@ -13,6 +13,7 @@ TOOLS = {
 }
 MODES = {"price_compare": "부품 가격 비교", "optimize": "PC 구성 찾기", "compatibility": "부품 호환성 확인"}
 PROBLEMS = {
+    "INVALID_REGISTERED_GAME_FALLBACK": "등록된 게임의 사양을 찾아 상담 경로를 다시 확인하고 있어요.",
     "TOOL_FAILED": "자료를 처리하지 못해 결과를 사용하지 않았어요.",
     "MISSING_EVIDENCE": "판정에 필요한 근거가 부족해요.",
     "TOOL_NOT_ALLOWED": "허용되지 않은 작업이라 실행하지 않았어요.",
@@ -61,6 +62,7 @@ class Activity:
         self.steps = []
         self.call = 0
         self.scope = ""
+        self.catalog = ""
         self.task = "상담 준비"
         self.detail = "이전 대화와 부품 자료를 불러오고 있어요."
         self.paint()
@@ -70,18 +72,35 @@ class Activity:
                                at=round(monotonic()-self.started, 2), duration=duration))
 
     def transport(self, call, phase, event):
-        if event == "receiving":
+        if isinstance(event, tuple) and event[0] == "waiting":
+            seconds = event[1]
+            note = "다시 보내지 않으셔도 돼요." if seconds >= 5 else ""
+            self.paint(f"응답 대기 {seconds}초 · {note}".rstrip(" ·"))
+        elif isinstance(event, tuple) and event[0] == "receiving":
+            labels = {"game_targets":"게임 설정", "game_id":"게임 이름", "budget_krw":"예산",
+                      "ownership_quotes":"부품 이름", "owned_inventory":"보유 부품", "intent":"요청 내용",
+                      "question":"확인 질문", "arguments":"작업 조건", "reference":"결과 연결", "focus":"비교 기준"}
+            field = labels.get(event[2] if len(event)>2 else "", "응답")
+            self.paint(f"{field} 수신 중 · {event[1]}번째 조각")
+        elif event == "receiving":
             self.paint("응답 수신 중")
 
     def __call__(self, event, **data):
         tool = data.get("tool", "")
         title, purpose = TOOLS.get(tool, ("요청 검토", ""))
-        if event == "model":
+        if event == "catalog":
+            self.catalog = "게임 후보 · " + ", ".join(data["games"])
+            self.task, self.detail = "게임 자료 확인", self.catalog
+        elif event == "model":
             self.call = data["call"]
             if data["repair"]:
                 self.task, self.detail = "조건 다시 읽기", "확인이 필요한 내용을 원래 질문과 대조하고 있어요."
             elif data["phase"] == "goal":
                 self.task, self.detail = "요청 이해하기", "이번에 원하는 것과 이전에 알려주신 조건을 구분하고 있어요."
+                if self.catalog:
+                    self.detail = self.catalog + " — " + self.detail
+            elif data["phase"] == "dialogue":
+                self.task, self.detail = "답변 작성", "앞서 알려주신 내용과 이번에 확인한 내용을 정리하고 있어요."
             elif data["ready"]:
                 self.task, self.detail = "결과 검토", "확인한 내용이 질문에 충분한지, 더 살펴볼 점이 있는지 검토하고 있어요."
             else:
@@ -125,6 +144,8 @@ class Activity:
         meta = []
         if self.call:
             meta.append(f"AI 호출 {self.call}회")
+            if not transport and self.task in ("요청 이해하기", "다음 작업 검토", "조건 다시 읽기", "결과 검토"):
+                meta.append("응답 대기 중")
         if transport:
             meta.append(transport)
         self.render(timeline(self.steps, (self.task, self.detail, " · ".join(meta))))

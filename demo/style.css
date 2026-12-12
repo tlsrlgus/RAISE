@@ -48,7 +48,7 @@ textarea::placeholder {color:#9a9ca6}
 #starters h2 {font-size:14px;font-weight:550;color:var(--soft);margin-bottom:12px}
 .prompts {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .prompt {padding:17px 18px 18px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--soft)}
-.prompt:hover,.follow button:hover,.tab:hover,.candidate:hover {background:#1b1c20}
+.prompt:hover,.follow button:hover,.tab:hover {background:#1b1c20}
 .card-top {margin-bottom:15px}
 .card-top strong {font-size:12px;font-weight:520;color:var(--muted);margin-right:auto}
 .card-top>span:last-child {color:#838590}
