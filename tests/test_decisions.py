@@ -407,6 +407,7 @@ class DecisionTests(unittest.TestCase):
             self.assertEqual(app.resolve_short_chat("아니요", turns, state), (None, None))
             app.shopping_action("choose", turns)
             token = state["approval_index"]
+            turns.append(("견적 저장 요청", app.local_reply(quote_pending=True)))
             _, reply = app.resolve_short_chat("네", turns, state)
             self.assertTrue(reply["quote_pending"])
             self.assertNotIn("quote", state)
@@ -414,6 +415,9 @@ class DecisionTests(unittest.TestCase):
             self.assertEqual(state["approval_index"], token)
             app.shopping_action("approve", turns, approval_token=(0, "old", 100))
             self.assertNotIn("quote", state)
+            turns.append(("다른 질문", app.local_reply("추가 질문에 대한 답변")))
+            self.assertEqual(app.resolve_short_chat("아니요", turns, state), (None, None))
+            turns.append(("견적 저장 요청", app.local_reply(quote_pending=True)))
             event, _ = app.resolve_short_chat("아니요", turns, state)
             self.assertEqual(event["ui_event"], "cancel")
             self.assertTrue(app.shopping_action("cancel", turns, approval_token=token)[0]["quote_cancelled"])

@@ -64,9 +64,9 @@ def schema_for(payload, phase):
         if not payload.get("registered_game_mentions"):
             variants.extend([
                 obj({"type": enum("general_diagnosis"), "game": STRING, "symptom_quote": STRING,
-                     "message": {**STRING, "maxLength": 350}}, ("type", "game", "message")),
+                     "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA}, ("type", "game", "message")),
                 obj({"type": enum("general_purchase"), "game": STRING,
-                     "message": {**STRING, "maxLength": 350}}, ("type", "game", "message")),
+                     "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA}, ("type", "game", "message")),
             ])
         variants.extend([
             obj({"type": enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA},

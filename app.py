@@ -391,7 +391,10 @@ def model_ui_selection(event, turns, current_goal, games=None):
     latest = turns[-1][1]
     if latest.get("goal") != current_goal or latest.get("status") != "NEEDS_INFO":
         return None
-    ui = checked_ui(latest.get("ui"), dialogue_need(latest), current_goal)
+    need = dialogue_need(latest)
+    ui = checked_ui(latest.get("ui"), need, current_goal)
+    if not ui and need == "budget":
+        ui = checked_ui({"kind":"budget", "need":"budget"}, need, current_goal)
     if not ui:
         return None
     action = event.get("ui_event")
@@ -418,6 +421,11 @@ def render_choices(need, goal, index, reply=None):
     ui = checked_ui((reply or {}).get("ui"), need, goal)
     if ui:
         render_model_ui(ui, index)
+        return
+    # Optional model UI may be absent. Only provide a neutral input control,
+    # never fixed example amounts or a new consultation sequence.
+    if need == "budget" and goal.get("budget_krw") is None and not goal.get("unlimited_budget"):
+        render_model_ui({"kind": "budget", "need": "budget", "amounts": [], "allow_unlimited": False}, index)
         return
     if need == "confirm_parts":
         st.caption("보유 부품 확인 · 확인된 부품만 구매비에서 제외합니다.")
@@ -458,10 +466,10 @@ def render_choices(need, goal, index, reply=None):
                   args=("매물 찾아줘", {"ui_event":"search", "turn":index}))
 
 
-def pin_option(kind, ref, name):
+def pin_option(kind, ref, name, index):
     label = PART_NAMES[kind]
-    st.session_state.pending = (f"{label}는 {name}으로 써줘" if ref else f"{label}는 다시 골라줘")
-    st.session_state.goal_change = {"mode": "optimize", "locked_options": {kind: ref}}
+    follow_up(f"{label}는 {name}으로 써줘" if ref else f"{label}는 다시 골라줘",
+              {"ui_event":"pin_option", "turn":index, "slot":kind, "ref":ref})
 
 
 def edit_build(goal, best, index):
@@ -486,8 +494,8 @@ def edit_build(goal, best, index):
         pick = st.selectbox("사용할 제품", refs, index=refs.index(current) if current in refs else 0,
                             format_func=labels.get, key=f"option_{index}_{kind}")
         left, right = st.columns(2)
-        left.button("이 부품으로 다시 찾아보기", on_click=pin_option, args=(kind, pick, names[pick]), key=f"pin_{index}")
-        right.button("이 부품 선택 풀기", on_click=pin_option, args=(kind, None, ""), key=f"unpin_{index}",
+        left.button("이 부품으로 다시 찾아보기", on_click=pin_option, args=(kind, pick, names[pick], index), key=f"pin_{index}")
+        right.button("이 부품 선택 풀기", on_click=pin_option, args=(kind, None, "", index), key=f"unpin_{index}",
                      disabled=kind not in goal["locked_options"])
 
 
@@ -709,7 +717,7 @@ def market_panel(result, index, enabled):
                     st.write(f"**{part['after']}** · {part['cost']:,}원")
                     st.caption(f"{part['platform']} · 판매자 {part['seller']}")
                     st.button("이 매물로 다시 계산", key=f"alt_{index}_{ref}", on_click=pin_option,
-                              args=(kind, ref, part["after"]))
+                              args=(kind, ref, part["after"], index))
         edit_build(goal, best, index)
         budget = goal.get("budget_krw")
         rows = result["rows"]
@@ -755,7 +763,7 @@ def quote_page():
 
 
 def local_reply(notice=None, **fields):
-    return dict(status="NEEDS_INFO", goal=None, logs=[], notice=notice, **fields)
+    return {**dict(status="NEEDS_INFO", goal=None, logs=[], notice=notice), **fields}
 
 
 def active_approval(turns, state):
@@ -792,8 +800,9 @@ def shopping_action(event, turns, choice=1, *, source_turn=None, approval_token=
                  "search":dict(search_accepted=True, awaiting_search=False),
                  "inventory":dict(owned_inventory={},reported_inventory={},inventory_confirmed=True,
                                   awaiting_inventory=False,owned_bios=None,runtime_profile=None)}
-        state.goal = {**state.goal, **flags[event]}
-        return None, {}
+        # Stage an explicit user decision; the agent validates the resulting goal.
+        # Do not mutate session state before execution has returned.
+        return None, {"_confirmed_ui": flags[event]}
     if index is None or not 0 <= index < len(turns):
         return local_reply("선택 가능한 견적 없음"), None
     if source_turn is not None and source_turn != index:
@@ -831,7 +840,7 @@ def resolve_short_chat(question, turns, state):
     need = dialogue_need(latest)
     index = len(turns) - 1
     pending = active_approval(turns, state)
-    if pending and not need:
+    if pending and not need and latest.get("quote_pending"):
         if answer == "no":
             return {"ui_event": "cancel", "approval_token": pending}, None
         return None, dict(local_reply("견적서 저장은 아래의 ‘견적서 저장’ 버튼으로 확정해 주세요."), quote_pending=True)
@@ -839,8 +848,10 @@ def resolve_short_chat(question, turns, state):
         if latest.get("goal") != state.get("goal"):
             return None, local_reply("이전 조건 변경 제안은 더 이상 유효하지 않아요. 현재 조건으로 다시 요청해 주세요.")
         options = recovery_options(latest)
+        if answer == "no":
+            return None, local_reply("제안한 조건 변경은 적용하지 않았어요.", goal=latest.get("goal"))
         if len(options) == 1:
-            return {"ui_event": "accept_conditions" if answer == "yes" else "decline_conditions",
+            return {"ui_event": "accept_conditions",
                     "turn": index, "position": 0}, None
         return None, dict(local_reply("어떤 조건을 바꿀지 아래에서 선택해 주세요. 아직 조건은 변경하지 않았어요."),
                           goal=latest.get("goal"), condition_options=options)
@@ -948,7 +959,14 @@ def main():
             chat, sidebar = st.columns([1.25, 1], gap="medium")
         if panel is not None:
             with sidebar.container(key="market_offers"):
-                market_panel(turns[panel][1], panel, enabled)
+                old = turns[panel][1]
+                if old.get("goal") == st.session_state.goal:
+                    market_panel(old, panel, enabled and not waiting)
+                else:
+                    st.subheader("이전 견적 · 참고용")
+                    st.caption("현재 상담 조건과 달라 수정하거나 저장할 수 없어요.")
+                    st.metric("이전 추가 구매 비용", f"{old['rows'][0]['total']:,}원")
+                    part_list(old["rows"][0])
         else:
             with sidebar.container(key="intake_guide"):
                 reply = turns[-1][1] if turns else {}
@@ -1037,6 +1055,20 @@ def main():
             st.rerun()
         question, goal_change = selection
         event = None
+    if event == "pin_option":
+        index = goal_change.get("turn")
+        slot, ref = goal_change.get("slot"), goal_change.get("ref")
+        goal = st.session_state.goal
+        valid = (type(index) is int and index == panel and 0 <= index < len(turns)
+                 and turns[index][1].get("goal") == goal and goal and goal.get("mode") == "optimize"
+                 and slot in load_market().slots)
+        if valid:
+            valid = (ref is None and slot in goal.get("locked_options", {})) or (isinstance(ref, str) and ref in load_market().options({**goal, "locked_options": {}})[slot])
+        if not valid:
+            turns.append((question, local_reply("이전 견적의 부품 변경은 적용하지 않았어요.")))
+            st.rerun()
+        goal_change = {"locked_options": {slot: ref}}
+        event = None
     if event in ("accept_conditions", "decline_conditions"):
         latest = turns[-1][1] if turns else {}
         proposals = recovery_options(latest)
@@ -1053,12 +1085,17 @@ def main():
         event = None
     local, change = (shopping_action(event, turns, source_turn=goal_change.get("turn"),
                                      approval_token=goal_change.get("approval_token")) if event else (None, None))
-    session = session_view(turns, panel, active_approval(turns, st.session_state)) if not event else {}
+    current_panel = panel if panel is not None and turns[panel][1].get("goal") == st.session_state.goal else None
+    session = session_view(turns, current_panel, active_approval(turns, st.session_state)) if not event else {}
     if local:
         turns.append((question, local))
         st.rerun()
     if change is not None:
         goal_change = change
+    execution_goal = st.session_state.goal
+    if goal_change is not None and "_confirmed_ui" in goal_change:
+        execution_goal = {**(execution_goal or {}), **goal_change["_confirmed_ui"]}
+        goal_change = {}
     history = recent_history(turns, STATUS, safe_text, api_key)
     with conversation.container(key=f"chat_turn_{len(turns)}"):
         user_message(question)
@@ -1077,7 +1114,7 @@ def main():
                     if hasattr(client, "progress"):
                         client.progress = activity.transport
                     result = run_agent(
-                        market, client, question, history, st.session_state.goal, limits=limits,
+                        market, client, question, history, execution_goal, limits=limits,
                         secret=api_key, goal_change=goal_change, ask_about_inventory=True, session=session, on_activity=update_activity,
                     )
                     if result.get("event") in ("choose","explain","cancel"):
@@ -1096,12 +1133,16 @@ def main():
     activity.finish(result["status"])
     result["activity"] = activity.steps
     if result.get("read_only") and turns:
-        # Only inherit controls from the same session. A conversation cannot create a new action.
-        for key in ("profile_choices", "requested_profile"):
-            if key in turns[-1][1]:
-                result[key] = turns[-1][1][key]
+        # Preserve an unanswered protected profile question only for the same goal.
+        prior = turns[-1][1]
+        if prior.get("goal") == st.session_state.goal and dialogue_need(prior) == "profile" and result.get("needs") == "profile":
+            for key in ("profile_choices", "requested_profile"):
+                if key in prior:
+                    result[key] = prior[key]
     if result["status"] == "ERROR":
         if result.get("retain_goal"):
+            if result["goal"] != st.session_state.goal:
+                st.session_state.pop("approval_index", None)
             st.session_state.goal = result["goal"]
         result["retry_chat"] = goal_change is None
         turns.append((question, result))

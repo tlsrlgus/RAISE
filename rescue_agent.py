@@ -3,6 +3,8 @@ import json
 import logging
 import re
 from copy import deepcopy
+from decimal import Decimal, InvalidOperation
+import numpy as np
 from dataclasses import dataclass
 from time import monotonic, sleep, time
 from email.utils import parsedate_to_datetime
@@ -709,13 +711,43 @@ def parse_assembly_goal(raw, market, previous=None, *, defer_budget=False, pendi
     return goal
 
 
-def confirmed_change(field, value, quote, question, market):
+def budget_evidence(value, quote, *, prior=None, need=None):
+    """Validate money independently of the LLM. Never infer a unit silently."""
+    if value is None:
+        return bool(re.search(r"한도 없이|무제한|제한 없", quote))
+    if type(value) is not int or not 0 <= value <= 1_000_000_000:
+        return False
+    text = quote.replace(",", "")
+    pattern = r"(?<![\d.])([0-9]+(?:\.[0-9]+)?)\s*(억|만|천)?\s*원"
+    amounts = []
+    for match in re.finditer(pattern, text):
+        try:
+            amount = Decimal(match[1]) * {"억":100000000, "만":10000, "천":1000, None:1}[match[2]]
+        except InvalidOperation:
+            continue
+        if amount == amount.to_integral_value():
+            amounts.append((int(amount), match.end()))
+    # A bare amount such as 50만원 without 원 is also commonly used.
+    if not amounts:
+        for match in re.finditer(r"(?<![\d.])([0-9]+(?:\.[0-9]+)?)\s*(만|천)(?![가-힣\d])", text):
+            amount = Decimal(match[1]) * (10000 if match[2] == "만" else 1000)
+            if amount == amount.to_integral_value():
+                amounts.append((int(amount), match.end()))
+    if type(prior) is int:
+        for amount, end in amounts:
+            after = text[end:end+24]
+            if re.match(r"\s*(?:을|를|만)?\s*(?:더\s*)?(?:늘려|올려|추가|더(?:\s|$)|증액)", after):
+                return value == prior + amount
+            if re.match(r"\s*(?:을|를|만)?\s*(?:더\s*)?(?:줄여|낮춰|빼|감액)", after):
+                return value == prior - amount
+    return any(amount == value for amount, _ in amounts)
+
+
+def confirmed_change(field, value, quote, question, market, *, prior=None, need=None):
     if not quote or text_field(quote, 1000) not in question:
         return False
     if field == "budget_krw":
-        amounts = re.findall(r"(?<![\d.])(\d+)\s*(?:(만)\s*원?|원)", quote.replace(",", ""))
-        return any(int(n) * (10000 if unit else 1) == value for n, unit in amounts) or (
-            value is None and bool(re.search("한도 없이|무제한|제한 없", quote)))
+        return budget_evidence(value, question if type(prior) is int else quote, prior=prior, need=need)
     if field == "game_id":
         gid = market.games.resolve(value) if isinstance(value, str) else None
         return bool(gid and any(gid in match for match in market.games.mentions(quote)))
@@ -1013,8 +1045,18 @@ def validate_observation(tool, data):
         raise RequestError("INVALID_OBSERVATION")
     if tool == "check_compatibility" and data["status"] not in ("PASS", "UNKNOWN", "FAIL"):
         raise RequestError("INVALID_OBSERVATION")
-    if tool == "optimize_upgrade" and not data["complete"]:
-        raise RequestError("INCOMPLETE_SEARCH")
+    for key in ("count", "evaluated", "unknown_count", "pruned", "row_count"):
+        if key in data and data[key] < 0:
+            raise RequestError("INVALID_OBSERVATION")
+    if tool == "optimize_upgrade":
+        if data["status"] not in ("VERIFIED", "NEEDS_INFO", "INFEASIBLE"):
+            raise RequestError("INVALID_OBSERVATION")
+        if not data["complete"]:
+            raise RequestError("INCOMPLETE_SEARCH")
+        if any(type(row) is not dict or type(row.get("total")) is not int or row["total"] < 0 for row in data["candidates"]):
+            raise RequestError("INVALID_OBSERVATION")
+    if tool == "check_compatibility" and any(v not in ("PASS", "UNKNOWN", "FAIL") for v in data["checks"].values()):
+        raise RequestError("INVALID_OBSERVATION")
 
 
 class AssemblyRun(Run):
@@ -1306,10 +1348,15 @@ class AssemblyRun(Run):
         if mode == "price_compare":
             kind = self.goal["price_kind"]
             budget = self.goal["budget_krw"]
-            for ref, option in options[kind].items():
+            # NumPy logical indexing of the actual candidate prices. Unknown
+            # prices stay unresolved; they are not converted to free products.
+            items = list(options[kind].items())
+            known = np.array([row["price"] is not None for _, row in items], dtype=bool)
+            prices = np.array([row["price"] if row["price"] is not None else 0 for _, row in items], dtype=np.int64)
+            within = np.ones(len(items), dtype=bool) if budget is None else (~known | (prices <= budget))
+            for i in np.flatnonzero(within):
+                ref, option = items[int(i)]
                 price = option["price"]
-                if budget is not None and price is not None and price > budget:
-                    continue
                 label = self.market.product_name(kind, option["product"])
                 if price is None or option["availability"] == "unknown" or (
                         self.goal["purchase_conditions"].get(kind) is not None and option["condition"] == "unknown"):
@@ -1450,8 +1497,12 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
         nonlocal confirmed_goal
         if decisions and goal and goal.get("mode"):
             confirmed_goal = deepcopy(goal)
+        if not legacy_message:
+            legacy_message = ("필수 판단 근거가 부족해 현재 조건으로 결과를 확정할 수 없어요. "
+                              "조건을 조정하거나 다른 기준으로 확인해 주세요.") if observation == "MISSING_EVIDENCE" else (
+                              "아직 확정하지 못한 조건이 있어요. 바꿀 조건이나 꼭 사용할 부품을 알려주세요.")
         if adaptive:
-            message = guidance("NEEDS_INFO", need, observation, details)
+            message = accepted_proposal(proposal, need, secret) or guidance("NEEDS_INFO", need, observation, details)
             if not message:
                 # The input requirement is already established. Failure of the
                 # optional wording call must not throw away its working controls.
@@ -1472,11 +1523,11 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             goal.update(awaiting_inventory=True, awaiting_search=False)
             inventory_question = payload.pop("_generated_inventory_question", None)
             if adaptive and not inventory_question:
-                inventory_question = guidance(status, need, None, {"diagnosis_summary": diagnosis})
+                inventory_question = None if payload.get("narration_unavailable") else guidance(status, need, None, {"diagnosis_summary": diagnosis})
                 if not inventory_question:
                     payload["narration_unavailable"] = True
-                    payload.pop("message", None)
-                    payload.update(needs=need, verified_note=diagnosis)
+                    payload.update(needs=need, verified_note=diagnosis,
+                                   message="현재 PC에서 사용하는 CPU, 그래픽카드, 메모리를 아는 만큼 알려주세요.")
             if inventory_question:
                 payload["verified_note"] = diagnosis
                 payload.update(needs=need, message=inventory_question)
@@ -1486,7 +1537,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                                "작업 관리자에서 ‘성능’을 열고 CPU, 메모리, GPU 이름을 아는 만큼 알려주세요.")
         if adaptive and need == "search" and not payload.get("read_only") and diagnosis and not payload.get("verified_note"):
             payload["verified_note"] = diagnosis
-            payload["message"] = guidance(status, need, None, {"diagnosis_summary": diagnosis})
+            payload["message"] = (None if payload.get("narration_unavailable") else guidance(status, need, None, {"diagnosis_summary": diagnosis})) or "가상 매물의 비용과 호환성도 확인할까요?"
         is_question = status == "NEEDS_INFO" and need in NEEDS and not payload.get("rows")
         is_result = (not is_question and status in ("VERIFIED", "INFEASIBLE", "NEEDS_INFO")
                      and (bool(payload.get("rows")) or status == "INFEASIBLE"))
@@ -1581,9 +1632,14 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             payload.update(task="assembly", part_slots=market.slots, session=session, game_candidates=hints,
                            registered_game_mentions=sorted(set().union(*registered_mentions)),
                            recent_game_mentions=sorted(recent_games),
-                           purchase_options=market.offer_menu(),
-                           part_catalog={kind: {pid: market.product_name(kind, pid) for pid in market.products(kind)}
-                                         for kind in market.slots})
+                           )
+            # UI patches do not need a model catalogue. Preserve full index for
+            # model-aware adapters only when the same compaction rule needs it.
+            from rescue_context import needs_catalog
+            if goal_change is None and (not getattr(model, "adaptive_dialogue", False) or needs_catalog(clean_question)):
+                payload.update(purchase_options=market.offer_menu(),
+                               part_catalog={kind: {pid: market.product_name(kind, pid) for pid in market.products(kind)}
+                                             for kind in market.slots})
         else:
             payload.update(part_catalog={kind: {pid: market.model(kind, pid) for pid in market.catalog[kind]}
                                          for kind in REPLACE}, pc_ids=list(market.pcs))
@@ -1784,7 +1840,8 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                             prior = previous_goal.get(field)
                             if field not in raw or (prior is None and field != "game_targets") or raw[field] == prior:
                                 continue
-                            if not confirmed_change(field, raw[field], changes.get(field), clean_question, market):
+                            if not confirmed_change(field, raw[field], changes.get(field), clean_question, market,
+                                                    prior=prior, need=session.get("need")):
                                 if decisions:
                                     raise RequestError("INVALID_CONSTRAINT_QUOTE", {"field": field})
                                 goal = previous_goal
@@ -1799,9 +1856,13 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 if decisions and goal["mode"] == "optimize" and not review:
                     delegated = goal.get("execution") == "delegate"
                     if delegated:
+                        if not goal.get("inventory_confirmed"):
+                            goal["delegated_inventory"] = True
                         goal.update(inventory_confirmed=True, allow_missing_purchases=True)
                     have_budget = goal["budget_krw"] is not None or goal["unlimited_budget"]
-                    if (response and (delegated or not response.get("unresolved")) and have_budget and not consult
+                    # Do not erase genuinely unresolved ownership/constraints merely
+                    # because the user delegated optional selections.
+                    if (response and not response.get("unresolved") and have_budget and not consult
                             and (goal.get("inventory_confirmed") or goal["owned_inventory"])):
                         response = None
                 if response and not review:
@@ -1948,14 +2009,14 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 state, final_key = run.planner_state()
                 if decisions and not review:
                     state.update(decisions=True, result_reference=final_key)
-                    state["execute_required"] = (goal["mode"] == "compatibility" or
+                    state["execute_required"] = (goal["mode"] in ("compatibility", "price_compare") or
                                                  goal["mode"] == "optimize" and not goal.get("awaiting_search"))
                     if final_key:
                         result = run.finalize(final_key)
-                        if state["execute_required"]:
-                            completed = {**result, "result_reference": final_key}
-                            if calls >= limits.calls or monotonic() >= deadline:
-                                return finish(**completed, narration_unavailable=True)
+                        # Every finalizable server result survives an optional wording failure.
+                        completed = {**result, "result_reference": final_key}
+                        if calls >= limits.calls or monotonic() >= deadline:
+                            return finish(**completed, narration_unavailable=True)
                         state["outcome"] = {key: result[key] for key in (
                             "status", "failure_counts", "reference_floor", "change_reasons", "diagnosis_summary",
                             "blockers", "budget_comparison", "missing_slots", "os_scenario", "game_requirements"
@@ -2246,8 +2307,11 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             status = "NEEDS_INFO" if recoverable else "UNSUPPORTED" if code == "UNSUPPORTED" else "ERROR"
             need = session.get("need") or "constraint" if recoverable else None
             message = guidance(status, need, {"rejected": code}, {}) if adaptive else None
-            return finish(status if message or not adaptive else "ERROR", message=message,
-                          needs=need, read_only=True)
+            if not message:
+                message = ("확인할 조건이 아직 불분명해요. 기존 조건은 유지했으니 원하는 변경 사항을 알려주세요." if recoverable else
+                           "현재 자료로 지원할 수 없는 요청이에요." if status == "UNSUPPORTED" else
+                           "요청을 검증하지 못했어요. 확인한 조건은 유지했어요.")
+            return finish(status, message=message, needs=need, read_only=True)
         if str(exc) == "UNSUPPORTED":
             return finish("UNSUPPORTED", message="이 게임의 PC 사양 자료를 찾지 못했어요." if exc.data else None)
         return finish("ERROR",

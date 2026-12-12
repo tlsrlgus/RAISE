@@ -95,6 +95,19 @@ class ExecutionControlTests(unittest.TestCase):
         self.assertTrue(r["narration_unavailable"])
         self.assertNotIn("narration", r)
 
+    def test_price_result_survives_final_transport_failure(self):
+        class Offline(Scripted):
+            def __call__(self, prompt, state, timeout, phase):
+                if phase == "action" and state["final_ready"]:
+                    raise ProviderError("offline")
+                return super().__call__(prompt, state, timeout, phase)
+        r = self.run_turn("그래픽카드 가격 비교해줘", client=Offline,
+                          mode="price_compare", price_kind="gpu")
+        self.assertTrue(r["rows"])
+        self.assertTrue(r["chart"])
+        self.assertTrue(r["narration_unavailable"])
+        self.assertIn(r["status"], ("VERIFIED", "NEEDS_INFO"))
+
     def test_stalled_actions_stop_without_false_success(self):
         class Stuck(Scripted):
             def __call__(self, prompt, state, timeout, phase):

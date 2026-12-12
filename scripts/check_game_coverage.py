@@ -7,7 +7,8 @@ from rescue_agent import parse_assembly_goal
 from rescue_build import AssemblyMarket, SLOTS
 
 FINDINGS_BY_SLOT = {
-    "bundle": {"CPU", "CPU 명령어"}, "gpu": {"GPU", "VRAM", "DirectX"}, "ram": {"RAM"},
+    "bundle": {"CPU", "CPU 명령어"}, "cpu": {"CPU", "CPU 명령어"}, "board": set(), "cooler": set(),
+    "gpu": {"GPU", "VRAM", "DirectX"}, "ram": {"RAM"},
     "storage": {"저장장치 용량", "설치 여유 공간", "저장장치 유형"}, "case": set(), "psu": set(),
 }
 EXECUTION_CHECKS = (" · 운영체제", " · Windows 빌드", " · TPM 2.0")

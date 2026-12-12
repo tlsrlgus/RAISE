@@ -27,13 +27,17 @@ def recent_history(turns, status_text, safe_text, secret=""):
     return result
 
 
+def needs_catalog(question):
+    return not question or bool(re.search(r"[A-Za-z]+[ ._-]*[0-9]|[0-9]+[ ]*(?:GB|W|기가)|[0-9]{3,}(?![0-9, ])(?!원)", question, re.I))
+
+
 def compact_goal(payload):
     data = dict(payload)
     if data.get("task") != "assembly":
         return data
     question = data.get("question", "")
     # Simple requests need no IDs. Ambiguous/explicit model requests get the full index.
-    if question and not re.search(r"[A-Za-z]+[ ._-]*[0-9]|[0-9]+[ ]*(?:GB|W|기가)|[0-9]{3,}(?![0-9, ])(?!원)", question, re.I):
+    if not needs_catalog(question):
         data.pop("part_catalog", None)
         data.pop("purchase_options", None)
     else:
