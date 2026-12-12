@@ -100,7 +100,8 @@ class GameProfilesTests(unittest.TestCase):
         result = run_agent(self.market, choose({"game_id":"valorant", "target_level":"high", "budget_krw":500000}),
                            "RTX 5090 사면 발로란트 1000FPS 가능?")
         self.assertEqual((result["status"], result["needs"]), ("NEEDS_INFO", "profile"))
-        self.assertEqual(result["logs"], [])
+        self.assertEqual({log["tool"] for log in result["logs"]}, {"search_documents"})
+        self.assertFalse(result.get("rows"))
         self.assertTrue(result["profile_choices"])
 
     def test_pubg_high_fps_followup_uses_measured_reference(self):
@@ -144,7 +145,9 @@ class GameProfilesTests(unittest.TestCase):
         self.assertEqual(result.get("needs"), "profile")
         self.assertTrue(result["profile_choices"])
         self.assertEqual(result["goal"]["budget_krw"], 500000)
-        self.assertEqual(result["logs"], [])
+        self.assertEqual({log["tool"] for log in result["logs"]}, {"search_documents"})
+        self.assertFalse(result.get("rows"))
+        self.assertFalse(any(c["target"].get("fps_metric") for c in result["profile_choices"]))
 
     def test_explicit_edition_not_overridden_by_short_alias(self):
         for text, expected in (("마크 베드락 레이트레이싱", "minecraft_bedrock"), ("마크 자바 쉐이더", "minecraft_java"),

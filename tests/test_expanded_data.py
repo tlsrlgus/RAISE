@@ -11,9 +11,81 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from rescue_scale import search,relation_reader
 from rescue_large_context import compact_large_catalog
-from rescue_model_families import generic_support
+from rescue_model_families import generic_support, says_model
+
+
+class ModelRecognitionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from rescue_build import AssemblyMarket, SLOTS
+        cls.market = AssemblyMarket()
+        cls.catalog = {k: {pid: cls.market.product_name(k, pid) for pid in cls.market.products(k)}
+                       for k in SLOTS}
+
+    def test_catalog_names_round_trip(self):
+        import re
+        for kind in (*self.catalog, "cpu", "board", "cooler"):
+            for pid in self.market.products(kind):
+                name = self.market.product_name(kind, pid)
+                compact = re.sub(r"[\s./()·_-]", "", name.swapcase())
+                with self.subTest(kind=kind, pid=pid):
+                    self.assertTrue(says_model(name, compact))
+                    expected = "unknown" if pid in ("RAM01", "RAM08") else pid
+                    self.assertEqual(self.market.match_product(kind, compact), expected)
+
+    def test_chat_retrieves_models_across_categories(self):
+        from rescue_context import compact_goal
+        for label, slot, pid in [
+            ("라이젠-5-5600X", "bundle", "BDX0142"),
+            ("ASUS-PRIME-B550M-A", "bundle", "BD02"),
+            ("NoctuaNHU9S", "bundle", "BD01"),
+            ("GTX-1060-3GB", "gpu", "GPUX0037"),
+            ("RTX3070-Ti", "gpu", "GPUX0061"),
+            ("Kingston-KVR26N19S8-8-x2", "ram", "RAM02"),
+            ("KingstonSNV2S500G", "storage", "SSD03"),
+            ("MSI MAG-A550BN", "psu", "PSU03"),
+            ("DeepCool-CH370", "case", "AC02"),
+        ]:
+            with self.subTest(label=label):
+                data = compact_goal(dict(task="assembly", question=label + "이 있어", part_catalog=self.catalog))
+                self.assertIn(pid, data["part_catalog"][slot])
+                if slot == "gpu":
+                    self.assertEqual(list(data["part_catalog"][slot]), [pid])
+
+    def test_ownership_requires_unambiguous_model(self):
+        from rescue_agent import ground_assembly_goal, ownership_text
+        text = "I7 8700, GTX-1060 3GB, Kingston KVR26N19S8/8 x1, MSI-MAG-A550BN, DeepCoolCH370이 있어"
+        raw, labels = ground_assembly_goal({}, self.market, text, {}, ownership_text(text, True))
+        self.assertEqual(raw["owned_inventory"], dict(bundle="unknown", gpu="unknown", ram="unknown",
+                                                      psu="PSU03", case="AC02"))
+        self.assertIn("KVR26N19S8", labels["ram"])
+        question = "DeepCool-CH370 살까?"
+        raw, _ = ground_assembly_goal({}, self.market, question, {}, ownership_text(question, False))
+        self.assertNotIn("owned_inventory", raw)
+
+    def test_lock_respects_model_suffix_and_slot(self):
+        from rescue_agent import confirmed_change
+        for quote, slot, expected in (("RTX3070 고정", "gpu", True), ("RTX-3070 Ti 고정", "gpu", False),
+                                      ("RTX3070 고정", "case", False)):
+            self.assertEqual(confirmed_change("locked_options", {slot: "L-G03"}, quote, quote, self.market),
+                             expected)
 
 class ScaleTests(unittest.TestCase):
+    def test_intel_cpu_spelling_in_chat_and_catalog(self):
+        from rescue_agent import ownership_text, says_model
+        catalog = {f'BDX{i:04}': f'Intel Core i5-{10000+i}' for i in range(100)}
+        catalog.update(base='Intel Core i7-8700 · H310', k='Intel Core i7-8700K · H310')
+        for label in ('I7 8700', 'I7-8700', 'i78700', 'i7 - 8700', 'i7‑8700', 'i7–8700'):
+            with self.subTest(label=label):
+                self.assertEqual(ownership_text(label, True), label)
+                self.assertTrue(says_model(label, 'Intel Core i7-8700'))
+                self.assertTrue(says_model('i7-8700', label + '이 있어'))
+                self.assertFalse(says_model(label, 'Intel Core i7-8700K'))
+                result = compact_large_catalog(dict(task='assembly', question=label + '이 있어',
+                                                     part_catalog={'bundle': catalog}))
+                self.assertEqual(set(result['part_catalog']['bundle']), {'base'})
+                self.assertEqual(result['question'], label + '이 있어')
+
     def test_exact_search_matches_brute_force(self):
         rng=random.Random(104)
         for _ in range(40):

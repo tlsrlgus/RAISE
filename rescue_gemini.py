@@ -45,6 +45,18 @@ def schema_for(payload, phase):
         if payload.get("task") == "assembly":
             fields["followup"] = obj({"need": enum(*PROPOSAL_NEEDS), "message": STRING}, ("need", "message"))
         return obj(fields)
+    if "comparison_options" in payload:
+        options = payload["comparison_options"]
+        select = {"type": enum("final"),
+                  "choice": {"type": "integer", "minimum": 1, "maximum": len(options)}}
+        if not payload["available_tools"]:
+            return obj(select, ("type", "choice"))
+        search = {"type": enum("tool"), "tool": enum("search_documents"),
+                  "arguments": obj({"query": STRING, "top_k": INTEGER}, ("query", "top_k")),
+                  "reason": STRING}
+        if not options:
+            return obj(search, tuple(search))
+        return {"anyOf": [obj(select, ("type", "choice")), obj(search, tuple(search))]}
     if payload["final_ready"]:
         return obj({"type": enum("final")})
     allowed = list(dict.fromkeys(payload["available_tools"]))

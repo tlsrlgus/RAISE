@@ -92,6 +92,14 @@ class Market:
         return chunks
 
     def required_rules(self, goal):
+        if request := goal.get("pending_profile"):
+            # Only same-game documents. No hardware or purchase rules are
+            # applicable until the user accepts a specific comparison target.
+            rules = {rid: rule for rid, rule in self.rules.items()
+                     if rule.get("review_status") == "source_checked"
+                     and self.games.profiles.get(rule["applicability"].get("profile_id"), {}).get("game_id")
+                     == request["game_id"]}
+            return list(rules), rules
         targets = goal.get("game_targets")
         if not targets:
             return self.legacy_rules(goal)
@@ -141,7 +149,7 @@ class Market:
         ranked = []
         applicable = self.required_rules(goal)[1]
         for title, body, ids, indexed in self.chunks:
-            if (goal["game_id"] or goal.get("game_targets")) and not set(ids).issubset(applicable):
+            if (goal["game_id"] or goal.get("game_targets") or goal.get("pending_profile")) and not set(ids).issubset(applicable):
                 continue
             score = 3 * len(tokens & words(title)) + len(tokens & indexed)
             if score:

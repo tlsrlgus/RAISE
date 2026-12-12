@@ -86,6 +86,7 @@ CHAT_HINTS = {
     "part_model": "부품이나 상자에 적힌 이름 전체를 적어 주세요",
     "remaining_inventory": "추가로 알고 있는 부품 이름을 적어 주세요",
     "search": "예를 들어 매물 찾아줘라고 적어 주세요",
+    "profile": "비교 기준을 고르거나 원하는 설정을 말해 주세요",
 }
 
 
@@ -304,12 +305,20 @@ def dialogue_need(reply):
     return None
 
 
+def profile_change(goal, choice):
+    mode = (goal.get("pending_profile") or {}).get("target_mode", "add")
+    return {"mode": "optimize", "game_targets": [choice["target"]], "game_target_mode": mode}
+
+
 def render_choices(need, goal, index, reply=None):
     if need == "profile":
+        if (reply or {}).get("profile_evidence"):
+            st.caption("기준을 고르면 예산과 보유 부품을 유지해서 다시 확인해요.")
         for i, choice in enumerate((reply or {}).get("profile_choices", ())):
+            first = i == 0 and (reply or {}).get("profile_evidence")
             st.button(f"{choice['label']}로 비교", key=f"profile_{index}_{i}", on_click=follow_up,
-                      args=(f"{choice['label']}로 비교해줘",
-                            {"mode": "optimize", "game_targets": [choice["target"]], "game_target_mode": "add"}))
+                      type="primary" if first else "secondary", width="stretch",
+                      args=(f"{choice['label']}로 비교해줘", profile_change(goal, choice)))
     elif need == "benchmark_budget":
         st.button("같은 설정으로 필요한 예산 보기", key=f"benchmark_budget_{index}", on_click=follow_up,
                   args=("같은 설정으로 예산 상한 없이 필요한 비용을 확인해줘",
@@ -434,6 +443,12 @@ def render_reply(result, index, latest, enabled):
         st.write(message if message and message.startswith("Gemini") else STATUS[status])
     elif message:
         st.write(message)
+        if result.get("profile_evidence"):
+            with st.expander("비교에 쓴 자료와 시험 조건"):
+                for ref in result["profile_evidence"]:
+                    st.markdown(f"[{ref['title']}]({ref['url']}) · {ref['location']}")
+                    st.text(ref["value"])
+                    st.caption(ref["rule_id"])
         if result.get("diagnosis_evidence"):
             with st.expander("게임 회사가 안내한 사양 보기"):
                 for ref in result["diagnosis_evidence"]:
@@ -641,6 +656,9 @@ def shopping_action(question, turns):
     if turns and turns[-1][1].get("needs") == "remaining_inventory" and text == "말하지않은부품은구매견적에포함해줘":
         state.goal = {**state.goal, "allow_missing_purchases":True, "awaiting_inventory":False}
         return None, {}
+    if yes and turns and turns[-1][1].get("profile_evidence"):
+        reply = turns[-1][1]
+        return None, profile_change(reply["goal"], reply["profile_choices"][0])
     if (state.get("goal") or {}).get("awaiting_search") and (yes or no or text == "매물찾아줘"):
         if no:
             return local_reply("알겠어요. 매물이 필요해지면 ‘매물 찾아줘’라고 말씀해 주세요."), None
@@ -738,7 +756,9 @@ def main():
                 goal = st.session_state.goal or {}
                 st.subheader("상담 조건")
                 facts = []
-                if game := goal_games(goal):
+                if reply.get("requested_profile"):
+                    facts.append(("원하는 설정", reply["requested_profile"]))
+                elif game := goal_games(goal):
                     facts.append(("게임", game))
                 if goal.get("budget_krw") is not None:
                     facts.append(("예산", f"{goal['budget_krw']:,}원"))
@@ -753,7 +773,7 @@ def main():
                 if need and enabled:
                     st.divider()
                     heading = {"game":"하고 싶은 게임", "budget":"쓸 수 있는 금액", "inventory":"가진 부품",
-                               "search":"중고 매물 찾기", "part_model":"모델명을 찾기 어려울 때",
+                               "search":"중고 매물 찾기", "profile":"비교할 수 있는 설정", "part_model":"모델명을 찾기 어려울 때",
                                "remaining_inventory":"나머지 부품", "price_kind":"궁금한 부품", "pair":"장착 확인"}
                     st.markdown(f"**{heading.get(need, '선택하기')}**")
                     render_choices(need, goal, len(turns) - 1, reply)

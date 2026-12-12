@@ -23,6 +23,8 @@ def choose(fields):
     def call(_, payload, timeout, phase):
         if phase == "goal":
             return {"type": "goal", **fields}
+        if payload.get("comparison_options"):
+            return {"type": "final", "choice": 1}
         if payload["final_ready"]:
             return {"type": "final"}
         tool = payload["available_tools"][0]

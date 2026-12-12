@@ -1,6 +1,7 @@
 """Assembly market using the existing product catalog, RAG and hardware checks."""
 from itertools import product
 from rescue_scale import assembly_optimize
+from rescue_model_families import norm, says_model
 from time import monotonic
 import json
 import re
@@ -71,6 +72,17 @@ class AssemblyMarket(Market):
         passage = doc.split("## 조립 묶음과 쿨러\n", 1)[1].split("\n## ", 1)[0].strip()
         self.chunks.append((title, passage[:480], list(ASSEMBLY_RULES), words(title + " " + passage)))
         self._audit_assembly()
+        self._model_index = {}
+        self._exact_names = {}
+        for kind in (*SLOTS, "cpu", "board", "cooler"):
+            index, names = {}, set()
+            for pid in self.products(kind):
+                for alias in self.product_aliases(kind, pid):
+                    index.setdefault(norm(alias), set()).add(pid)
+                for alias in (pid, self.product_name(kind, pid)):
+                    names.add(norm(alias))
+            self._model_index[kind] = index
+            self._exact_names[kind] = names
 
     def _audit_assembly(self):
         for key, bundle in self.bundles.items():
@@ -107,6 +119,8 @@ class AssemblyMarket(Market):
 
     def required_rules(self, goal):
         ids, rules = super().required_rules(goal)
+        if goal.get("pending_profile"):
+            return ids, rules
         ids = [key for key in ids if key != "RULE_HW_CPU_BOOT"]
         ids.extend(ASSEMBLY_RULES)
         rules.pop("RULE_HW_CPU_BOOT", None)
@@ -131,21 +145,32 @@ class AssemblyMarket(Market):
         return self.model(kind, pid)
 
     def product_aliases(self, kind, pid):
-        row = self.products(kind)[pid]
+        row = self.bundles[pid] if kind == "bundle" else self.catalog[kind][pid]
+        name = self.product_name(kind, pid)
         chip = row.get("gpu_chip", "")
-        aliases = (pid, self.product_name(kind, pid), row.get("sku", ""), chip,
-                   chip.removeprefix("GeForce ").removeprefix("Radeon "))
-        return {alias for alias in aliases if alias}
+        aliases = {pid, name, row.get("sku", ""), chip,
+                   chip.removeprefix("GeForce ").removeprefix("Radeon ")}
+        if kind == "cpu":
+            aliases.add(name.removeprefix("Intel Core ").removeprefix("AMD "))
+        if kind == "cooler":
+            aliases.add(name.split(" (")[0])
+        return {alias for alias in aliases if alias and alias != "unknown"}
 
     def match_product(self, kind, value):
-        code = value.upper().strip()
-        products = self.products(kind)
-        if code in products:
-            return code
-        target = normalized(value)
-        matches = [key for key in products if target and
-                   any(target == normalized(alias) for alias in self.product_aliases(kind, key))]
-        return matches[0] if len(matches) == 1 else "unknown"
+        matches = self._model_index[kind].get(norm(value), set())
+        return next(iter(matches)) if len(matches) == 1 else "unknown"
+
+    def mentioned_products(self, text):
+        """A single full name or ID must resolve uniquely to confirm ownership."""
+        compact = norm(text)
+        for kind in SLOTS:
+            hits = [key for key in self._exact_names[kind] if key in compact and says_model(key, text)]
+            if not hits:
+                continue
+            ids = set().union(*(self._model_index[kind][key] for key in hits))
+            pid = next(iter(ids)) if len(ids) == 1 else "unknown"
+            label = self.product_name(kind, min(ids)) if len(hits) == 1 else ""
+            yield kind, pid, label
 
     def offer_menu(self):
         return {kind: [dict(id=key, product=pd_id, name=self.product_name(kind, pd_id),

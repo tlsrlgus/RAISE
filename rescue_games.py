@@ -216,8 +216,6 @@ class GameLibrary:
     def index(self, tokens):
         for pid, p in self.profiles.items():
             game = self.games[p["game_id"]]
-            if game.get("legacy"):
-                continue
             rid = self.rule_id(pid)
             if study := p.get("benchmark"):
                 srcid = "SRC_BENCHMARK_" + study["id"].upper()
@@ -236,11 +234,15 @@ class GameLibrary:
             source = dict(title=game["name"] + " · Windows PC 요구 사양", url=src["url"],
                           location=src["location"], source_kind=src["kind"], checked_date=src["checked"])
             title = self.label(pid) + " " + pid
-            summary = f"CPU {' / '.join(p['cpu'])}, GPU {' / '.join(p['gpu'])}, RAM {p['ram_gb']:g}GB"
+            # Legacy hardware rules stay separate. Their publisher profiles also
+            # carry FPS/preset information for read-only comparisons.
+            summary = (self.label(pid) if game.get("legacy") else
+                       f"CPU {' / '.join(p['cpu'])}, GPU {' / '.join(p['gpu'])}, RAM {p['ram_gb']:g}GB")
             if p.get("storage_gb"):
                 summary += f", 설치 공간 {p['storage_gb']:g}GB"
             if p.get("fps"):
-                summary += f", 공식 자료 목표 {p['fps']} FPS"
+                metric = FPS_METRICS.get(p.get("fps_metric"), "목표")
+                summary += f", 공식 자료 {metric} {p['fps']} FPS"
             if p.get("resolution"):
                 width, height = p["resolution"]
                 summary += f", {width}×{height}"
@@ -255,7 +257,7 @@ class GameLibrary:
             if p.get("limitations"):
                 summary += ". " + p["limitations"]
             location = src["location"] + " / " + p["level"]
-            if upper := self.recommended_alternatives(p):
+            if not game.get("legacy") and (upper := self.recommended_alternatives(p)):
                 summary += ". 동일 게임 권장 CPU " + " / ".join(upper["cpu"]) + ", GPU " + " / ".join(upper["gpu"])
                 location += " + recommended"
             rule = dict(rule_id=rid, source_id=srcid, location=location,

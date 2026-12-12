@@ -1,7 +1,7 @@
 """Small candidate index for large catalogues; all actual data stays server-side."""
 import re
+from rescue_model_families import FAMILIES, family_keys, norm, says_model
 
-def norm(s):return re.sub(r'[^a-z0-9가-힣]','',str(s).casefold())
 
 def compact_large_catalog(payload):
     result=dict(payload)
@@ -9,13 +9,31 @@ def compact_large_catalog(payload):
     catalog=result.get('part_catalog',{});offers=result.get('purchase_options',{})
     if sum(len(x) for x in catalog.values())<100:return result
     q=' '.join([str(result.get('question','')),str(result.get('previous_goal') or {}),str(result.get('recent_turns',[]))[-5000:]])
-    qn=norm(q); words=set(re.findall(r'[a-zA-Z]+[ -]?\d{2,5}(?:\s*(?:Ti|SUPER|XT|X3D|GB))?|\d{3,5}[A-Za-z]+|[A-Za-z]+-?[A-Za-z0-9]+',q,re.I))
+    qn=norm(q)
+    requested = family_keys(q)
+    rest = FAMILIES.sub(' ', q)
+    words=set(re.findall(r'[a-zA-Z]+[ -]?\d{2,5}(?:\s*(?:Ti|SUPER|XT|X3D|GB))?|\d{3,5}[A-Za-z]+|[A-Za-z]+-?[A-Za-z0-9]+',rest,re.I))
     tokens={norm(x) for x in words if len(norm(x))>=4}
     # Each explicit product/offer ID survives. Family names and known models get a bounded index.
     def score(pid,name):
         pn=norm(pid);nn=norm(name)
-        if pn and pn in qn:return 100
-        if len(nn)>=4 and nn in qn:return 90
+        if pn and pn in qn and says_model(pid, q):
+            return 100
+        if len(nn) >= 4 and nn in qn and says_model(name, q):
+            return 95
+        if requested:
+            for model in family_keys(name):
+                for query in requested:
+                    if model == query:
+                        return 85
+                    # Some display names omit VRAM. Never match two different capacities.
+                    if (model.startswith(query) and re.fullmatch(r"\d+gb", model[len(query):]) or
+                            query.startswith(model) and re.fullmatch(r"\d+gb", query[len(model):])):
+                        return 80
+        for component in name.split(" · "):
+            label = component.split(" (")[0]
+            if len(norm(label)) >= 4 and norm(label) in qn and says_model(label, q):
+                return 75
         matches=[len(t) for t in tokens if t in nn]
         return max(matches,default=0)
     chosen={}; matched={};chosen_offers={}

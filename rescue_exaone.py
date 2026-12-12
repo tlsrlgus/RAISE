@@ -8,6 +8,7 @@ import time
 import httpx
 
 from rescue_agent import ProviderError, retry_delay
+from rescue_context import compact_goal
 
 
 LIMIT_HEADERS = [f"x-{window}-rate-limit{suffix}" for window in ("second", "minute", "day")
@@ -153,11 +154,7 @@ class Exaone:
         # Resend the assistant turns and the corresponding observations in order.
         content = dict(payload)
         if phase == "goal" and payload.get("task") == "assembly":
-            # Preserve the listing-to-model mapping for explicit purchase requests.
-            content["purchase_options"] = {
-                slot: [{k: v for k, v in row.items() if k != "name"} for row in rows]
-                for slot, rows in payload.get("purchase_options", {}).items()
-            }
+            content = compact_goal(payload)
             content["output_fields"] = ["mode", "game_id", "target_level", "budget_krw", "unlimited_budget",
                                         "owned_inventory", "ownership_quotes", "change_quotes", "owned_bios",
                                         "locked_options", "purchase_conditions", "price_kind", "top_n",
