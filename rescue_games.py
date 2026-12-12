@@ -15,14 +15,14 @@ LEVEL_ALIASES = {"최소": "minimum", "최소 사양": "minimum", "권장": "rec
                  "고사양": "high", "풀옵": "high", "에픽": "high"}
 FPS_METRICS = {"average": "평균", "percentile_1": "하위 프레임(1% 기준)"}
 RESOLUTION_LABELS = {(1920, 1080): "FHD", (2560, 1440): "QHD", (3840, 2160): "4K"}
-BENCHMARK_DEPS = {"실측 비교 CPU": ("bundle",), "실측 비교 GPU": ("gpu",), "실측 비교 메모리": ("ram",)}
-PART_DEPS = {"CPU": ("bundle",), "GPU": ("gpu",), "RAM": ("ram",), "VRAM": ("gpu",),
+BENCHMARK_DEPS = {"실측 비교 CPU": ("cpu",), "실측 비교 GPU": ("gpu",), "실측 비교 메모리": ("ram",)}
+PART_DEPS = {"CPU": ("cpu",), "GPU": ("gpu",), "RAM": ("ram",), "VRAM": ("gpu",),
              "저장장치 용량": ("storage",), "설치 여유 공간": ("storage",), "저장장치 유형": ("storage",),
-             "DirectX": ("gpu",), "CPU 명령어": ("bundle",), "운영체제": (), "Windows 빌드": (), "TPM 2.0": ()}
+             "DirectX": ("gpu",), "CPU 명령어": ("cpu",), "운영체제": (), "Windows 빌드": (), "TPM 2.0": ()}
 def display_fold(value):
     return re.sub(r"[\u00C0-\u024F]", lambda m: unicodedata.normalize("NFD", m[0])[0], value)
 
-KOREAN_END = r"(?=$|[^0-9a-z가-힣]|(?:으로|라고|이랑|하고|에서|까지|만|이|가|도|랑|은|는|을|를|과|와|용|로|에)(?=$|[^0-9a-z가-힣]))"
+KOREAN_END = r"(?=$|[^0-9a-z가-힣]|(?:으로|라고|이랑|하고|에서|까지|만|이|가|도|랑|은|는|을|를|과|와|용으로|용|로|에)(?=$|[^0-9a-z가-힣]))"
 
 
 def threshold(value, required):
@@ -39,11 +39,30 @@ def anchor_keys(value, kind):
     text = re.sub(r"\([^)]*(?:가상|GHz)[^)]*\)", "", value, flags=re.I)
     text = re.sub(r"\s+(?:or\s+)?(?:better|higher|equivalent|이상)\s*$", "", text, flags=re.I)
     text = re.sub(r"\s+\d+(?:\.\d+)?\s*GHz\s*$", "", text, flags=re.I)
+    if kind == "gpu":
+        text = re.sub(r"(?<=GB)\s+VRAM(?=\s*\)?\s*$)", "", text, flags=re.I)
     key = norm(text)
     if kind == "cpu":
         return {re.sub(r"^(?:intel)?core|^amd|^intel", "", key)}
     key = re.sub(r"^(?:nvidia|amd|intel)", "", key)
     return {re.sub(r"^(?:geforce|radeon)(?=[a-z0-9])", "", key)}
+
+
+def requirement_keys(value, kind):
+    # Some publisher rows retain a pipe or a full-width slash between
+    # alternative models. Split only plain lists of model identifiers.
+    # Keep conditional clauses (VR, extra ISA requirements, etc.) intact.
+    models = re.split(r"[|／]", value)
+    if len(models) > 1 and all(
+        re.fullmatch(r"[A-Za-z0-9®™ .+@()_-]+", part)
+        and re.match(r"\s*(?:Intel|AMD|NVIDIA|ATI|Core|Ryzen|FX|GeForce|Radeon|GT|RTX|RX|HD|Arc|i[3579])",
+                     part, re.I)
+        and re.search(r"[0-9]", part)
+        and not re.search(r"\b(?:VR|RT|AVX\w*|required|with|only|support)\b", part, re.I)
+        for part in models
+    ):
+        return set().union(*(anchor_keys(part, kind) for part in models))
+    return anchor_keys(value, kind)
 
 
 def hardware_names(kind, row):
@@ -276,7 +295,7 @@ class ProfileChecks:
     def __init__(self, library, catalog):
         self.library = library
         self.catalog = catalog
-        self.anchors = {pid: {kind: set().union(*(anchor_keys(a, kind) for a in p.get(kind, [])))
+        self.anchors = {pid: {kind: set().union(*(requirement_keys(a, kind) for a in p.get(kind, [])))
                              for kind in ("cpu", "gpu")} for pid, p in library.profiles.items()}
         self.accepted = {pid: {kind: set(values) for kind, values in kinds.items()}
                          for pid, kinds in self.anchors.items()}

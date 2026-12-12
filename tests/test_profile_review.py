@@ -24,7 +24,7 @@ def search(query, top_k=5):
 class ProfileReviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        cls.market = AssemblyMarket(legacy_bundles=True)
 
     def review(self, message, previous=None, **fields):
         result = run_agent(self.market, choose(fields), message, previous_goal=previous, ask_about_inventory=True)
@@ -143,7 +143,7 @@ class ProfileReviewTests(unittest.TestCase):
                 self.assertEqual(payload["available_tools"], [])
                 self.assertEqual(len(payload["comparison_options"]), 3)
                 self.assertEqual(body["generationConfig"]["responseJsonSchema"]["properties"]["choice"]["maximum"], 3)
-                answer = dict(type="final", choice=2)
+                answer = dict(type="final", choice=2, message="비교 기준을 고르면 예산에 맞춰 찾아볼게요.")
             event = {"candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(answer)}]},
                                      "finishReason": "STOP"}]}
             return httpx.Response(200, headers={"content-type": "text/event-stream"},
@@ -157,7 +157,8 @@ class ProfileReviewTests(unittest.TestCase):
                 result = run_agent(self.market, adapter, "발로란트 240FPS")
         self.assertEqual(result["calls"], 4)
         self.assertEqual(result["profile_choices"][0]["target"]["profile_id"], "valorant.recommended")
-        self.assertIn("60 FPS", result["message"])
+        self.assertIn("60 FPS", result["verified_note"])
+        self.assertEqual(result["message"], "비교 기준을 고르면 예산에 맞춰 찾아볼게요.")
 
     def test_chat_and_button_require_confirmation_then_ask_only_for_missing_inventory(self):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=40)

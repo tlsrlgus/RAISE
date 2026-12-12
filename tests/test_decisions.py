@@ -254,7 +254,7 @@ def available_gpus(limit):
 class DecisionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        cls.market = AssemblyMarket(legacy_bundles=True)
 
     def check_case(self, case):
         prior = None

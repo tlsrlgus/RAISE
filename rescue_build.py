@@ -9,15 +9,16 @@ import pandas as pd
 
 from rescue_market import LABELS, Market, ROOT, judge, missing, verdict, words
 
-SLOTS = ("bundle", "gpu", "ram", "storage", "psu", "case")
-SLOT_LABELS = {**LABELS, "bundle": "CPU·보드·쿨러 묶음"}
+from rescue_goal_contract import CORE_SLOTS, LEGACY_SLOTS, SLOTS
+
+SLOT_LABELS = {**LABELS, "cooler": "냉각 장치", "bundle": "CPU·보드·쿨러 묶음"}
 CONDITIONS = ("new", "used")
 PLATFORMS = ("당근마켓", "번개장터", "중고나라")
 ASSEMBLY_RULES = ("RULE_ASM_BIOS", "RULE_ASM_COOLER", "RULE_ASM_OS_SCENARIO")
 CASE_FIELDS = {"gpu_clearance_mm", "gpu_height_limit_mm", "gpu_thickness_limit_mm",
                "psu_depth_limit_mm", "sata_25_bays", "cooler_height_limit_mm"}
 # Each partial inspection evaluates only relations represented in the requested parts.
-RELATIONS = {
+LEGACY_RELATIONS = {
     "CPU 소켓": {"bundle"}, "묶음 BIOS": {"bundle"}, "쿨러 소켓": {"bundle"}, "쿨러 냉각 적합성": {"bundle"},
     "쿨러 높이": {"bundle", "case"}, "RAM 규격": {"bundle", "ram"}, "RAM 슬롯": {"bundle", "ram"},
     "RAM 용량 한도": {"bundle", "ram"}, "메인보드 장착": {"bundle", "case"},
@@ -26,6 +27,17 @@ RELATIONS = {
     "GPU 전원 커넥터": {"gpu", "psu"}, "CPU 보조 전원": {"bundle", "psu"},
     "NVMe 장착": {"bundle", "storage"}, "SATA 포트": {"bundle", "storage"},
     "SATA 전원": {"psu", "storage"}, "SATA 베이": {"case", "storage"},
+}
+
+
+RELATIONS = {
+    **{key: {"board" if part == "bundle" else part for part in parts}
+       for key, parts in LEGACY_RELATIONS.items() if key not in {"묶음 BIOS", "CPU 소켓"}},
+    "CPU 소켓": {"cpu", "board"},
+    "BIOS 지원": {"cpu", "board"},
+    "쿨러 소켓": {"cpu", "cooler"},
+    "쿨러 냉각 적합성": {"cpu", "cooler"},
+    "쿨러 높이": {"cooler", "case"},
 }
 
 
@@ -43,7 +55,9 @@ def normalized(name):
 class AssemblyMarket(Market):
     workflow = "assembly"
 
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, *, legacy_bundles=False):
+        self.slots = LEGACY_SLOTS if legacy_bundles else SLOTS
+        self.relations = LEGACY_RELATIONS if legacy_bundles else RELATIONS
         super().__init__(root)
         data = root / "data/assembly"
         for kind, filename in (("board", "boards"), ("case", "cases"), ("cooler", "coolers")):
@@ -51,9 +65,23 @@ class AssemblyMarket(Market):
             if self.catalog.get(kind, {}).keys() & extra.keys():
                 raise ValueError("Duplicate assembly product IDs")
             self.catalog.setdefault(kind, {}).update(extra)
-        self.bundles = read_options(data / "bundles.csv", "bundle_id",
-                                    {"installed_bios": str, "supported_bios": str}).to_dict("index")
-        self.offers = read_options(data / "listings.csv", "listing_id", {"price_krw": str})
+        self.bundles = (read_options(data / "bundles.csv", "bundle_id",
+                                     {"installed_bios": str, "supported_bios": str}).to_dict("index")
+                        if legacy_bundles else {})
+        self.offers = read_options(data / "listings.csv", "listing_id",
+                                   {"price_krw": str, "installed_bios": str})
+        self.bios_support, self.cooling_support = {}, {}
+        if legacy_bundles:
+            archive = read_options(data / "legacy_bundle_listings.csv", "listing_id", {"price_krw": str})
+            self.offers = pd.concat([self.offers[self.offers.kind.isin(self.slots)], archive], verify_integrity=True)
+        else:
+            for name, field, target in (("cpu_board_support", "board_id", self.bios_support),
+                                         ("cpu_cooler_support", "cooler_id", self.cooling_support)):
+                rows = pd.read_csv(data / f"{name}.csv", dtype=str, keep_default_na=False)
+                indexed = rows.set_index(["cpu_id", field])
+                if not indexed.index.is_unique:
+                    raise ValueError(f"Duplicate component pairs in {name}.csv")
+                target.update(indexed.to_dict("index"))
         added_sources = read_options(data / "sources.csv", "source_id").to_dict("index")
         if self.sources.keys() & added_sources.keys():
             raise ValueError("Duplicate assembly source IDs")
@@ -65,14 +93,14 @@ class AssemblyMarket(Market):
                 self.rules[rule["rule_id"]] = rule
         self.chunks = [(title, contents, [rid for rid in ids if rid != "RULE_HW_CPU_BOOT"], index)
                        for title, contents, ids, index in self.chunks]
-        title = "묶음 CPU BIOS 쿨러 냉각 케이스 운영체제 조립"
+        title = "CPU 메인보드 BIOS 쿨러 냉각 케이스 운영체제 조립"
         doc = (root / "docs/hardware_compatibility.md").read_text(encoding="utf-8")
-        passage = doc.split("## 조립 묶음과 쿨러\n", 1)[1].split("\n## ", 1)[0].strip()
+        passage = doc.split("## CPU·메인보드·쿨러 호환성\n", 1)[1].split("\n## ", 1)[0].strip()
         self.chunks.append((title, passage[:480], list(ASSEMBLY_RULES), words(title + " " + passage)))
         self._audit_assembly()
         self._model_index = {}
         self._exact_names = {}
-        for kind in (*SLOTS, "cpu", "board", "cooler"):
+        for kind in dict.fromkeys((*self.slots, *CORE_SLOTS)):
             index, names = {}, set()
             for pid in self.products(kind):
                 for alias in self.product_aliases(kind, pid):
@@ -91,10 +119,20 @@ class AssemblyMarket(Market):
                 raise ValueError(f"Unverified purchase bundle {key}")
             if any(bundle[name] not in self.sources for name in ("bios_source_id", "cooling_source_id", "scenario_source_id")):
                 raise ValueError(f"Invalid bundle evidence {key}")
+        for mapping, kind, source in ((self.bios_support, "board", "bios_source_id"),
+                                      (self.cooling_support, "cooler", "cooling_source_id")):
+            for (cpu, other), proof in mapping.items():
+                if (cpu not in self.catalog["cpu"] or other not in self.catalog[kind]
+                        or proof[source] not in self.sources
+                        or self.catalog["cpu"][cpu]["socket"] != self.catalog[kind][other]["socket"]
+                        or kind == "board" and (not proof["board_revision"] or not proof["supported_bios"])):
+                    raise ValueError(f"Invalid component evidence for {cpu}/{other}")
         for key, row in self.offers.iterrows():
             kind = row["kind"]
-            if kind not in SLOTS or row["product_id"] not in self.products(kind):
+            if kind not in self.slots or row["product_id"] not in self.products(kind):
                 raise ValueError(f"Invalid listing reference {key}")
+            if kind == "board" and not row["installed_bios"]:
+                raise ValueError(f"Missing BIOS field for {key}; use unknown for missing data")
             price = row["price_krw"]
             if (price != "unknown" and (not price.isascii() or not price.isdecimal() or int(price) > 1_000_000_000)
                     or row["condition"] not in (*CONDITIONS, "unknown")
@@ -161,7 +199,7 @@ class AssemblyMarket(Market):
     def mentioned_products(self, text):
         """A single full name or ID must resolve uniquely to confirm ownership."""
         compact = norm(text)
-        for kind in SLOTS:
+        for kind in self.slots:
             hits = [key for key in self._exact_names[kind] if key in compact and says_model(key, text)]
             if not hits:
                 continue
@@ -175,7 +213,7 @@ class AssemblyMarket(Market):
                             price=row["price_krw"], condition=row["condition"], platform=row["platform"])
                        for key, row in self.offers.loc[
                            self.offers.kind.eq(kind) & ~self.offers.availability.eq("sold_out")].iterrows()
-                       for pd_id in [row["product_id"]]] for kind in SLOTS}
+                       for pd_id in [row["product_id"]]] for kind in self.slots}
 
     def options(self, goal):
         options = {}
@@ -183,11 +221,11 @@ class AssemblyMarket(Market):
         locks = goal["locked_options"]
         conditions = goal["purchase_conditions"]
         # The join is keyed by sale unit and product identity, never by a marketing label.
-        catalog_keys = pd.DataFrame([(kind, pid) for kind in SLOTS for pid in self.products(kind)],
+        catalog_keys = pd.DataFrame([(kind, pid) for kind in self.slots for pid in self.products(kind)],
                                     columns=["kind", "product_id"])
         rows = self.offers.reset_index().merge(catalog_keys, on=["kind", "product_id"], validate="many_to_one")
         rows = rows.loc[~rows.availability.eq("sold_out")]
-        for kind in SLOTS:
+        for kind in self.slots:
             part_rows = rows.loc[rows.kind.eq(kind)]
             allowed = conditions.get(kind)
             if allowed is not None:
@@ -198,7 +236,12 @@ class AssemblyMarket(Market):
                 group[row["listing_id"]] = dict(ref=row["listing_id"], product=row["product_id"],
                                                 price=price, condition=row["condition"], platform=row["platform"],
                                                 seller=row["seller"], availability=row["availability"], source=row["source_id"], owned=False)
-            if kind in owned:
+                if kind == "board":
+                    group[row["listing_id"]]["installed_bios"] = row["installed_bios"]
+            policy = goal.get("reuse", {}).get(kind, "optional")
+            if policy == "required":
+                group.clear()
+            if kind in owned and policy != "exclude" and kind in goal.get("eligible_reuse", owned):
                 ref = "OWN-" + kind.upper()
                 group[ref] = dict(ref=ref, product=owned[kind], price=0, condition="owned",
                                   availability="available", source="ASM_SIM", owned=True)
@@ -210,7 +253,7 @@ class AssemblyMarket(Market):
 
     def inspection_selection(self, goal):
         selection = {}
-        full_options = self.options({**goal, "locked_options": {}, "purchase_conditions": {}})
+        full_options = self.options({**goal, "locked_options": {}, "purchase_conditions": {}, "reuse": {}, "eligible_reuse": goal["owned_inventory"]})
         for kind, ref in goal["compatibility_plan"].items():
             if ref in full_options[kind]:
                 selection[kind] = full_options[kind][ref]
@@ -235,8 +278,9 @@ class AssemblyMarket(Market):
         if goal.get("game_targets") and drive and not drive["owned"] and type(capacity) is int:
             # Conservative space budget for the demo's single freshly installed system drive.
             pc["scenario_free_gb"] = max(0, capacity * 9 // 10 - 64)
-        ids = {kind: selection.get(kind, {}).get("product", "unknown") for kind in SLOTS if kind != "bundle"}
-        ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
+        ids = {kind: selection.get(kind, {}).get("product", "unknown") for kind in self.slots if kind != "bundle"}
+        if self.bundles:
+            ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
         return pc, ids
 
     def assembly_game_checks(self, selection, goal, rules):
@@ -244,28 +288,38 @@ class AssemblyMarket(Market):
         return self.game_checks(pc, ids, goal, rules)
 
     def build_checks(self, selection, goal, rules, *, partial=False):
-        missing_slots = set(SLOTS) - selection.keys()
+        missing_slots = set(self.slots) - selection.keys()
         core = selection.get("bundle", {})
         bundle = self.bundles.get(core.get("product"), {})
-        cooler = self.catalog["cooler"].get(bundle.get("cooler_id"), {})
+        cooler_id = bundle.get("cooler_id") if self.bundles else selection.get("cooler", {}).get("product")
+        cooler = self.catalog["cooler"].get(cooler_id, {})
         case = self.catalog["case"].get(selection.get("case", {}).get("product"), {})
-        cpu = self.catalog["cpu"].get(bundle.get("cpu_id"), {})
         paid = [row["price"] for row in selection.values()]
         pc, ids = self.build_context(selection, goal, rules)
+        cpu = self.catalog["cpu"].get(ids.get("cpu"), {})
         checks = super().checks(pc, ids, goal if not partial else {**goal, "game_id": None, "game_targets": []}, rules, assembly=True)
         checks.pop("가상 판매 상태")
         supported_field = rules["RULE_ASM_BIOS"]["value"]
-        installed = goal.get("owned_bios") if core.get("owned") else bundle.get("installed_bios")
-        # The table records one exact confirmed BIOS. Other versions require evidence.
-        checks["묶음 BIOS"] = "PASS" if installed and installed == bundle.get(supported_field) else "UNKNOWN"
-        checks["쿨러 냉각 적합성"] = "PASS" if bundle.get("cooling_source_id") else "UNKNOWN"
+        if self.bundles:
+            installed = goal.get("owned_bios") if core.get("owned") else bundle.get("installed_bios")
+            checks["묶음 BIOS"] = "PASS" if installed and installed == bundle.get(supported_field) else "UNKNOWN"
+            cooling = bundle.get("cooling_source_id")
+        else:
+            board = selection.get("board", {})
+            installed = goal.get("owned_bios") if board.get("owned") else board.get("installed_bios")
+            proof = self.bios_support.get((ids.get("cpu"), ids.get("board")), {})
+            expected = proof.get(supported_field)
+            checks["BIOS 지원"] = "PASS" if expected and not missing(expected) and installed == expected else "UNKNOWN"
+            cooling = self.cooling_support.get((ids.get("cpu"), cooler_id), {}).get("cooling_source_id")
+        checks["쿨러 냉각 적합성"] = "PASS" if cooling else "UNKNOWN"
         checks["쿨러 소켓"] = judge(lambda a, b: a == b, cooler.get("socket"), cpu.get("socket"))
         height_fields = rules["RULE_ASM_COOLER"]["field"].split(",")
         checks["쿨러 높이"] = judge(lambda a, b: a <= b, cooler.get(height_fields[0]), case.get(height_fields[1]))
         if partial:
             return {name: state for name, state in checks.items()
-                    if name in RELATIONS and RELATIONS[name] <= selection.keys()}
-        checks["필수 6개 선택 단위"] = "FAIL" if missing_slots else "PASS"
+                    if name in self.relations and self.relations[name] <= selection.keys()}
+        key = "필수 6개 선택 단위" if self.bundles else "필수 부품"
+        checks[key] = "FAIL" if missing_slots else "PASS"
         for kind, row in selection.items():
             if row["availability"] == "unknown":
                 checks[SLOT_LABELS[kind] + " 판매 상태"] = "UNKNOWN"
@@ -291,7 +345,19 @@ class AssemblyMarket(Market):
         source_ids = {v for k, pid in refs.items() for field,v in self.catalog[k].get(pid, {}).items()
                       if field.endswith("source_id")}
         source_ids.update(v for key,v in bundle.items() if key.endswith("source_id"))
+        pair = (refs.get("cpu"), refs.get("board"))
+        cooling_pair = (refs.get("cpu"), refs.get("cooler"))
+        for table, key, source in ((self.bios_support, pair, "bios_source_id"),
+                                   (self.cooling_support, cooling_pair, "cooling_source_id")):
+            if proof := table.get(key):
+                source_ids.add(proof[source])
         source_ids.update(row["source"] for row in selection.values() if row["source"])
+        bios_reference = None
+        if checks.get("BIOS 지원") == "UNKNOWN" and (proof := self.bios_support.get(pair)):
+            version = proof[rules["RULE_ASM_BIOS"]["value"]]
+            if not missing(version) and proof["board_revision"] != "scenario":
+                bios_reference = dict(version=version, revision=proof["board_revision"],
+                                      source=self.sources[proof["bios_source_id"]])
         if goal.get("game_id") and "SRC_EXP_SIM" in source_ids:
             source_ids.add("SRC_EXP_GAME")
         costs = {kind: row["price"] for kind, row in selection.items()}
@@ -299,7 +365,7 @@ class AssemblyMarket(Market):
         return dict(pc_id=" · ".join(plan.values()), total=total, base=0, plan=plan, costs=costs, parts=parts,
                     status=verdict(checks) if checks else "UNKNOWN", checks=checks or {"검사 대상 부품 정보":"UNKNOWN"},
                     evidence=self.evidence(rules), sources=[self.sources[src] for src in sorted(source_ids)],
-                    partial=partial)
+                    partial=partial, bios_reference=bios_reference)
 
     def optimize_builds(self, options, goal, rules, deadline):
-        return assembly_optimize(self, options, goal, rules, deadline, SLOTS, SLOT_LABELS, RELATIONS)
+        return assembly_optimize(self, options, goal, rules, deadline, self.slots, SLOT_LABELS, self.relations)

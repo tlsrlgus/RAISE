@@ -12,7 +12,7 @@ from google.genai import errors, types
 from rescue_decisions import INTENT, INTENT_PROMPT
 from rescue_agent import ProviderError, retry_delay
 from rescue_context import compact_goal, compact_action
-from rescue_goal_contract import ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT, INTEGER, NULLABLE_TEXT, STRING, enum
+from rescue_goal_contract import CONTRACT_SLOTS, SLOTS, ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT, INTEGER, NULLABLE_TEXT, STRING, enum
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 STRINGS = {"type": "array", "items": STRING}
@@ -45,8 +45,21 @@ def schema_for(payload, phase):
     if phase == "goal":
         if payload.get("task") != "assembly":
             return obj({"type": enum("goal", "clarify", "unsupported"), "question": STRING, **GOAL_PROPERTIES})
-        fields = {key: value for key, value in ASSEMBLY_PROPERTIES.items() if key != "consulting"}
-        variants = [obj({"type": enum("goal"), **fields, "intent": INTENT})]
+        slots = set(payload.get("part_slots", SLOTS))
+        def scope(schema):
+            if isinstance(schema, list):
+                return [scope(value) for value in schema]
+            if not isinstance(schema, dict):
+                return schema
+            scoped = {k: scope(v) for k,v in schema.items()}
+            if "properties" in scoped:
+                scoped["properties"] = {k:v for k,v in scoped["properties"].items()
+                                        if k not in CONTRACT_SLOTS or k in slots}
+            if "enum" in scoped:
+                scoped["enum"] = [v for v in scoped["enum"] if v not in CONTRACT_SLOTS or v in slots]
+            return scoped
+        fields = {key: scope(value) for key, value in ASSEMBLY_PROPERTIES.items() if key != "consulting"}
+        variants = [obj({"type": enum("goal"), **fields, "intent": scope(INTENT)}, ("type", "intent"))]
         if not payload.get("registered_game_mentions"):
             variants.extend([
                 obj({"type": enum("general_diagnosis"), "game": STRING, "symptom_quote": STRING,
@@ -62,7 +75,7 @@ def schema_for(payload, phase):
     if "comparison_options" in payload:
         options = payload["comparison_options"]
         select = {"type": enum("final"),
-                  "choice": {"type": "integer", "minimum": 1, "maximum": len(options)}}
+                  "choice": {"type": "integer", "minimum": 1, "maximum": len(options)}, "message": STRING}
         if not payload["available_tools"]:
             return obj(select, ("type", "choice"))
         search = {"type": enum("tool"), "tool": enum("search_documents"),
@@ -71,6 +84,29 @@ def schema_for(payload, phase):
         if not options:
             return obj(search, tuple(search))
         return {"anyOf": [obj(select, ("type", "choice")), obj(search, tuple(search))]}
+    if payload.get("execute_required"):
+        if payload["final_ready"]:
+            return obj({"type": enum("final"), "reference": enum(payload["result_reference"]),
+                        "message": STRING}, ("type", "reference", "message"))
+        count = payload["candidate_count"]
+        args = {
+            "filter_hardware": {"focus": enum("all", *payload.get("part_slots", SLOTS))},
+            "search_documents": {"query": {**STRING, "minLength": 1, "maxLength": 500},
+                                 "top_k": {**INTEGER, "minimum": 1, "maximum": 5}},
+            "optimize_upgrade": {},
+            "check_compatibility": {"target": {**INTEGER, "enum": [0 if payload.get("goal", {}).get("mode") == "compatibility" else 1]}},
+            "draw_comparison": {"top_n": {**INTEGER, "minimum": 1, "maximum": count}},
+        }
+        variants = [
+            obj({"type": enum("tool"), "tool": enum(tool), "arguments": obj(args[tool], args[tool]),
+                 "reason": {**STRING, "maxLength": 140}}, ("type", "tool", "arguments", "reason"))
+            for tool in payload["available_tools"]
+        ]
+        if len(variants) == 1:
+            return variants[0]
+        batch = obj({"type": enum("batch"), "actions": {"type": "array",
+                    "items": {"anyOf": variants}, "minItems": 2, "maxItems": len(variants)}}, ("type", "actions"))
+        return {"anyOf": [*variants, batch]}
     if payload.get("decisions"):
         variants = [obj({"type": enum("clarify", "partial", "propose"), "question": STRING},
                         ("type", "question"))]

@@ -6,7 +6,11 @@ ownership, user quotes, product IDs, budget bounds, tool inputs and final result
 import math
 import re
 
-SLOTS = ("bundle", "gpu", "ram", "storage", "psu", "case")
+CORE_SLOTS = ("cpu", "board", "cooler")
+OTHER_SLOTS = ("gpu", "ram", "storage", "psu", "case")
+SLOTS = CORE_SLOTS + OTHER_SLOTS
+LEGACY_SLOTS = ("bundle",) + OTHER_SLOTS
+CONTRACT_SLOTS = SLOTS + ("bundle",)
 STRING = {"type": "string"}
 NULLABLE_TEXT = {"type": ["string", "null"]}
 INTEGER = {"type": "integer"}
@@ -40,15 +44,15 @@ ASSEMBLY_PROPERTIES = {
     "budget_krw": {"type": ["integer", "null"]},
     "unlimited_budget": {"type": "boolean"},
     "top_n": INTEGER,
-    "price_kind": enum(*SLOTS),
-    "owned_inventory": slot_map(SLOTS, NULLABLE_TEXT),
-    "locked_options": slot_map(SLOTS, NULLABLE_TEXT),
-    "purchase_conditions": slot_map(SLOTS, {"type": ["array", "null"], "items": enum("new", "used")}),
-    "compatibility_plan": slot_map(SLOTS, STRING),
+    "price_kind": enum(*CONTRACT_SLOTS),
+    "owned_inventory": slot_map(CONTRACT_SLOTS, NULLABLE_TEXT),
+    "locked_options": slot_map(CONTRACT_SLOTS, NULLABLE_TEXT),
+    "purchase_conditions": slot_map(CONTRACT_SLOTS, {"type": ["array", "null"], "items": enum("new", "used")}),
+    "compatibility_plan": slot_map(CONTRACT_SLOTS, STRING),
     "runtime_profile": slot_map(PROFILE_KEYS, STRING, nullable=True),
     "owned_bios": NULLABLE_TEXT,
     "consulting": {"type": "boolean"},
-    "ownership_quotes": slot_map(SLOTS, STRING),
+    "ownership_quotes": slot_map(CONTRACT_SLOTS, STRING),
     "change_quotes": slot_map(QUOTE_FIELDS, STRING),
 }
 
@@ -174,7 +178,7 @@ def normalize_assembly_decision(raw, previous_goal=None):
                 v = v.strip()
                 if not v:
                     continue
-            if field in ("owned_inventory", "locked_options", "purchase_conditions") and k in SLOTS:
+            if field in ("owned_inventory", "locked_options", "purchase_conditions") and k in CONTRACT_SLOTS:
                 if v is None and k not in old:
                     continue  # deleting a nonexistent value is a no-op
                 if field == "purchase_conditions" and isinstance(v, str) and v.lower() in ("new", "used"):
@@ -207,7 +211,7 @@ def schema_error_details(data, required, optional=()):
         return {"expected_type":"object", "actual_type":type(data).__name__}
     missing = sorted(set(required) - data.keys())
     unexpected = set(data) - expected
-    known = set(ASSEMBLY_PROPERTIES) | {"type", "question", "followup", "tool", "arguments", "actions", "reason", *SLOTS, *PROFILE_KEYS}
+    known = set(ASSEMBLY_PROPERTIES) | {"type", "question", "followup", "tool", "arguments", "actions", "reason", *CONTRACT_SLOTS, *PROFILE_KEYS}
     return {"missing_fields":missing, "unexpected_known_fields":sorted(unexpected & known),
             "unexpected_other_count":len(unexpected - known)}
 

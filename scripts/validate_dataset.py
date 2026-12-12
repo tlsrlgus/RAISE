@@ -202,5 +202,18 @@ def audit(root=ROOT):
 
 if __name__ == "__main__":
     result = audit()
+    from rescue_build import AssemblyMarket
+    try:
+        assembly = AssemblyMarket(ROOT)
+        listing_counts = {kind: int(assembly.offers.kind.eq(kind).sum()) for kind in assembly.slots}
+        assembly_counts = {"version": assembly.version, "listings": listing_counts,
+                           "cpu_board_pairs": len(assembly.bios_support), "cpu_cooler_pairs": len(assembly.cooling_support)}
+        empty = [kind for kind, count in listing_counts.items() if not count]
+        if empty:
+            result["errors"].append(f"assembly: no listings for {', '.join(empty)}")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        result["errors"].append(f"assembly: {exc}")
+        assembly_counts = {}
+    result["assembly"] = assembly_counts
     print(json.dumps(result, ensure_ascii=False, indent=2))
     raise SystemExit(1 if result["errors"] else 0)

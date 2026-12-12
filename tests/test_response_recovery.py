@@ -14,7 +14,7 @@ from test_gemini_fast import event
 class RecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        cls.market = AssemblyMarket(legacy_bundles=True)
 
     def run_goal(self, q, **raw):
         return run_agent(self.market, Scripted(dict(type="goal", game_id="valorant", **raw)),

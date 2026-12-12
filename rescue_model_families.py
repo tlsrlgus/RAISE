@@ -11,8 +11,15 @@ GPU_PATTERN = (rf"(?:(?:GTX|RTX|GT|RX){SEP}\d{{3,4}}|Arc{SEP}[AB]{SEP}\d{{3}})"
 FAMILIES = re.compile(rf"(?<![a-z0-9])(?:{CPU_PATTERN}|{GPU_PATTERN})(?![a-z0-9])", re.I)
 
 
+def folded_label(text):
+    # NFKC expands the trademark sign to literal "TM", splitting otherwise
+    # identical model identifiers in publisher data and user input.
+    text = str(text).replace("™", "").replace("®", "")
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
 def norm(text):
-    value = unicodedata.normalize("NFKC", str(text)).casefold()
+    value = folded_label(text)
     return re.sub(r'[^a-z0-9가-힣+]', '', value).replace('라이젠', 'ryzen').replace('기가', 'gb')
 
 
@@ -21,7 +28,7 @@ def says_model(alias, text):
     key = norm(alias)
     if not key or key not in norm(text):
         return False
-    text = unicodedata.normalize("NFKC", text).casefold().replace('라이젠', 'ryzen').replace('기가', 'gb')
+    text = folded_label(text).replace('라이젠', 'ryzen').replace('기가', 'gb')
     # Escape each character, but don't let an alias span two separate list items.
     text = re.sub(r"[()]", " ", text)
     model = SEP.join(map(re.escape, key))

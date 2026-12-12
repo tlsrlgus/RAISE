@@ -2,7 +2,7 @@
 from html import escape
 from time import monotonic
 
-PARTS = {"gpu": "그래픽카드", "ram": "메모리", "storage": "저장장치", "bundle": "기본 부품 묶음",
+PARTS = {"cpu": "CPU", "board": "메인보드", "cooler": "냉각 장치", "gpu": "그래픽카드", "ram": "메모리", "storage": "저장장치", "bundle": "기본 부품 묶음",
          "case": "케이스", "psu": "전원 장치", "all": "전체 부품"}
 TOOLS = {
     "search_documents": ("자료 검색", "게임 사양과 부품 조건을 확인할 근거를 찾고 있어요."),
@@ -44,6 +44,8 @@ def observation(tool, data):
     if tool == "optimize_upgrade":
         status = {"INFEASIBLE":"조건에 맞는 구성이 없어요.", "VERIFIED":"후보 구성을 찾았어요.",
                   "NEEDS_INFO":"확인이 필요한 조건이 있어요."}.get(data["status"], "")
+        if data.get("has_build"):
+            status = "호환 검사를 통과한 후보가 있어요."
         return (f"직접 검사 {data['evaluated']:,}개 · 계산에서 미리 제외 {data['pruned']:,}개 · "
                 f"확인 필요 {data['unknown_count']:,}개. {status}")
     if tool == "check_compatibility":

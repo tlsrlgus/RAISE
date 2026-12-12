@@ -1,10 +1,10 @@
 {
-  "dataset_version": "3.2.0-simulation-expansion",
+  "dataset_version": "4.0.0-individual-listings",
   "rules": [
     {
       "rule_id": "RULE_ASM_BIOS",
       "source_id": "ASM_SIM",
-      "location": "시연용 설치 BIOS 조건 / 묶음별 제조사 CPU 지원 목록",
+      "location": "시연용 설치 BIOS 조건 / CPU·메인보드별 제조사 지원 목록",
       "subject": "CPU·메인보드·BIOS",
       "field": "installed_bios",
       "operator": "equal_fields",
@@ -19,7 +19,7 @@
     {
       "rule_id": "RULE_ASM_COOLER",
       "source_id": "ASM_U9S",
-      "location": "Height, AM4 mount / 묶음별 CPU 호환 목록",
+      "location": "Height, AM4 mount / CPU·쿨러별 호환 목록",
       "subject": "쿨러 장착·냉각·케이스",
       "field": "height_mm,cooler_height_limit_mm",
       "operator": "left_lte_right",

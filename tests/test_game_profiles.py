@@ -14,7 +14,7 @@ LIBRARY = GameLibrary(ROOT)
 class GameProfilesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        cls.market = AssemblyMarket(legacy_bundles=True)
 
     def parse(self, targets, **kw):
         return parse_assembly_goal(dict(type="goal", game_targets=targets, budget_krw=500000, **kw), self.market)
@@ -151,7 +151,7 @@ class GameProfilesTests(unittest.TestCase):
 
     def test_explicit_edition_not_overridden_by_short_alias(self):
         for text, expected in (("마크 베드락 레이트레이싱", "minecraft_bedrock"), ("마크 자바 쉐이더", "minecraft_java"),
-                               ("몬헌 와일즈는 실행만", "monster_hunter_wilds")):
+                               ("몬헌 와일즈는 실행만", "monster_hunter_wilds"), ("배틀그라운드용으로 맞추고 싶어", "pubg")):
             self.assertEqual(self.market.games.mentions(text), [{expected}])
         self.assertEqual(self.market.games.mentions("마크 가능?"), [{"minecraft_java", "minecraft_bedrock"}])
 

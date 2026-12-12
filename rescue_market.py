@@ -146,7 +146,10 @@ class Market:
         tokens = words(query)
         ranked = []
         applicable = self.required_rules(goal)[1]
+        pending = goal.get("_pending_rules")
         for title, body, ids, indexed in self.chunks:
+            if pending is not None and not pending.intersection(ids):
+                continue
             if (goal["game_id"] or goal.get("game_targets") or goal.get("pending_profile")) and not set(ids).issubset(applicable):
                 continue
             score = 3 * len(tokens & words(title)) + len(tokens & indexed)

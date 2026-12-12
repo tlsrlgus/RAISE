@@ -64,6 +64,9 @@ def compact_action(payload):
             details["hits"] = [dict(topic=h.get("topic"), passage=h.get("passage"),
                                    evidence=[{k: r[k] for k in ("rule_id", "value", "unit", "operator", "scope") if k in r}
                                              for r in h.get("evidence", [])]) for h in details.get("hits", [])]
+        elif item.get("tool") == "optimize_upgrade" and decisions:
+            # Unverified price floors are audit data, not affordable alternatives.
+            details["unknown"] = [{"reasons": row["reasons"]} for row in details.get("unknown", [])]
         elif item.get("tool") == "filter_hardware":
             # Final summaries and budget-filtered price previews need no raw offer details.
             if has_final_summary or price_comparison:

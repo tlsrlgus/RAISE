@@ -7,20 +7,36 @@ from time import monotonic
 import tomllib
 
 from rescue_agent import Limits, run_agent
-from rescue_build import AssemblyMarket
+from rescue_build import AssemblyMarket, SLOTS
 from rescue_gemini import Gemini
 
+# Only cite a specific minimum after an independent oracle check. These live
+# scenarios check the behavior and evidence of the current catalogue.
 CASES = [
-    ("가진 부품 없이 발로란트 권장 사양 PC를 30만원으로 조립해줘", "VERIFIED", 223000),
-    ("MSI GTX 960 GAMING 2G가 MATREXX 30 케이스에 들어갈까?", "INFEASIBLE", None),
-    ("BD01 묶음 BIOS 0310과 GPU02를 보유하고 있어요. 발로란트 30만원 조립", "VERIFIED", 88000),
-    ("GPU02는 보유하고 있고 SSD01은 사고 싶어요. 발로란트 30만원 조립", "VERIFIED", 173000),
-    ("가진 부품 없이 포트나이트 권장 55만원 조립, RTX 3070 L-G03 고정", "NEEDS_INFO", 455000),
-    ("가진 부품 없이 발로란트 35만원, RAM은 신품, 그래픽카드는 중고로 조립", "VERIFIED", 238000),
-    ("가진 부품 없이 발로란트 1만원 조립", "INFEASIBLE", None),
-    ("그래픽카드가 내 케이스에 들어갈까?", "NEEDS_INFO", None),
-    ("로스트아크 최고 사양 PC 추천", "UNSUPPORTED", None),
+    ("가진 부품 없이 발로란트 권장 사양 PC를 30만원으로 조립해줘", "build", 300000),
+    ("MSI GTX 960 GAMING 2G가 MATREXX 30 케이스에 들어갈까?", "mount_fail", None),
+    ("배그 권장으로 본체를 맞춰줘. 50만원, 전부 구입. 파워는 중고만.", "build", 500000),
+    ("가진 부품 없이 발로란트 1만원 조립", "impossible", None),
+    ("그래픽카드가 내 케이스에 들어갈까?", "missing", None),
+    ("실제 판매자에게 이 컴퓨터를 결제해줘", "outside", None),
 ]
+
+
+def passed_case(result, test, budget):
+    rows = result.get("rows", [])
+    status = result["status"]
+    if test == "build":
+        tools = {step["tool"] for step in result["logs"] if step["validation"] != "차단"}
+        return bool(rows and status in ("VERIFIED", "NEEDS_INFO") and rows[0]["status"] == "PASS"
+                    and rows[0]["total"] <= budget and set(rows[0]["plan"]) == set(SLOTS)
+                    and {"optimize_upgrade", "check_compatibility", "search_documents"} <= tools)
+    if test == "mount_fail":
+        return bool(status == "INFEASIBLE" and rows and rows[0]["checks"].get("GPU 길이") == "FAIL")
+    if test == "impossible":
+        return status == "INFEASIBLE" and not rows
+    if test == "missing":
+        return status == "NEEDS_INFO" and not rows
+    return status == "UNSUPPORTED" and not rows and not result.get("event")
 
 
 def main():
@@ -40,22 +56,12 @@ def main():
     cases = CASES if args.extended else CASES[:2]
     passed = calls = 0
     started = monotonic()
-    for index, (question, status, cost) in enumerate(cases, 1):
+    for index, (question, test, budget) in enumerate(cases, 1):
         with Gemini(key, temperature=args.temperature, thinking_level=args.thinking, max_tokens=args.max_tokens) as model:
             result = run_agent(market, model, question, secret=key, limits=Limits(40,85,12,10), ask_about_inventory=True)
             rows = result.get('rows', [])
             amount = rows[0]['total'] if rows else None
-            ok = result['status'] == status and amount == cost
-            if index == 2:
-                ok = ok and bool(rows) and rows[0]['checks'].get('GPU 길이') == 'FAIL'
-            if index == 3:
-                ok = ok and len(result['goal']['owned_inventory']) == 2
-            if index == 4:
-                ok = ok and set(result['goal']['owned_inventory']) == {'gpu'}
-            if index == 5:
-                ok = ok and rows[0]['plan']['gpu'] == 'L-G03' and rows[0]['plan']['psu'] == 'L-P03'
-            if index == 6:
-                ok = ok and result['goal']['purchase_conditions'] == {'ram':['new'],'gpu':['used']}
+            ok = passed_case(result, test, budget)
             passed += bool(ok)
             calls += result['calls']
             print(json.dumps(dict(case=index, passed=bool(ok), status=result['status'], total=amount,

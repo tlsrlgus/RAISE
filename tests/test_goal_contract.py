@@ -54,9 +54,10 @@ class GoalContractTests(unittest.TestCase):
         self.assertEqual(normalize(raw,prior),{'type':'goal'})
 
     def test_unknown_substantive_fields_not_silently_accepted(self):
-        raw={'type':'goal','owned_inventory':{'cpu':'CPU02'},'made_up_field':True}
+        raw={'type':'goal','owned_inventory':{'unknown_part':'CPU02'},'made_up_field':True}
         self.assertEqual(normalize(raw),raw)
-        self.assertNotIn('cpu', ASSEMBLY_PROPERTIES['owned_inventory']['properties'])
+        self.assertNotIn('unknown_part', ASSEMBLY_PROPERTIES['owned_inventory']['properties'])
+        self.assertIn('cpu', ASSEMBLY_PROPERTIES['owned_inventory']['properties'])
         self.assertFalse(ASSEMBLY_PROPERTIES['owned_inventory']['additionalProperties'])
 
     def test_invalid_quote_not_invented(self):
@@ -78,7 +79,7 @@ class RealHarnessTests(unittest.TestCase):
             from rescue_agent import run_agent
         except ModuleNotFoundError as exc:
             raise unittest.SkipTest('Requires full project: '+str(exc))
-        cls.market=AssemblyMarket()
+        cls.market=AssemblyMarket(legacy_bundles=True)
         cls.run_agent=staticmethod(run_agent)
 
     def test_goal_with_question_and_nulls_no_retry(self):

@@ -15,7 +15,7 @@ class PlannerTests(unittest.TestCase):
     def setUpClass(cls):
         from test_assembly import make_baseline_dir
         cls._tmp, base = make_baseline_dir()
-        cls.market = AssemblyMarket(base)
+        cls.market = AssemblyMarket(base, legacy_bundles=True)
 
     @classmethod
     def tearDownClass(cls):

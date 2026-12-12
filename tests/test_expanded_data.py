@@ -16,8 +16,8 @@ from rescue_model_families import generic_support, says_model
 class ModelRecognitionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from rescue_build import AssemblyMarket, SLOTS
-        cls.market = AssemblyMarket()
+        from rescue_build import AssemblyMarket, LEGACY_SLOTS as SLOTS
+        cls.market = AssemblyMarket(legacy_bundles=True)
         cls.catalog = {k: {pid: cls.market.product_name(k, pid) for pid in cls.market.products(k)}
                        for k in SLOTS}
 
@@ -151,7 +151,7 @@ class DataTests(unittest.TestCase):
         for r in t['game_hardware_support']:self.assertIn(r['part_id'],cp if r['part_type']=='cpu' else gpu)
         for r in bundle.values():
             self.assertEqual(cp[r['cpu_id']]['socket'],mb[r['board_id']]['socket']);self.assertEqual(cool[r['cooler_id']]['socket'],cp[r['cpu_id']]['socket']);self.assertEqual(r['supported_bios'],r['installed_bios'])
-        maps={'bundle':bundle,'gpu':gpu,'ram':ram,'storage':ssd,'psu':psu,'case':ac}
+        maps={'bundle':bundle,'cpu':cp,'board':mb,'cooler':cool,'gpu':gpu,'ram':ram,'storage':ssd,'psu':psu,'case':ac}
         for r in offer.values():self.assertIn(r['product_id'],maps[r['kind']]);self.assertIn(r['condition'],('new','used','unknown'))
         for r in ram.values():self.assertEqual(int(r['total_gb']),int(r['module_count'])*int(r['module_gb']))
         for pc in t['used_pcs']:

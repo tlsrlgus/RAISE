@@ -22,7 +22,7 @@ BASE_DEPS = {
     '운영체제': (), 'Windows 빌드': (), 'TPM 활성화': (), 'TPM 버전': (), '보안 부팅': (),
 }
 
-def search(domains, order, relation_checks, full_checks, price, identity, owned, budget, deadline, *, limit=35, base=0):
+def search(domains, order, relation_checks, full_checks, price, identity, owned, budget, deadline, *, limit=35, base=0, unary=None, forward=None, probe_budget=False):
     """Return exact cheapest verified rows and cheapest unresolved sample.
 
     Unknown rows more expensive than an established minimum may be pruned after the
@@ -30,37 +30,87 @@ def search(domains, order, relation_checks, full_checks, price, identity, owned,
     Counts describe Cartesian leaves, including mathematically pruned subtrees.
     """
     order=tuple(order)
-    groups=[sorted(domains[k],key=lambda x:(price(k,x), not owned(k,x),identity(k,x))) for k in order]
-    count=prod(map(len,groups)); suffix=[1]*(len(order)+1); mincost=[0]*(len(order)+1)
+    # Reject only conclusive single-part failures. Keep unresolved parts for
+    # the lower-price proof, but do not use them to bound the cheapest PASS.
+    count = prod(len(domains[k]) for k in order)
+    failure = Counter()
+    groups = []
+    verified_floor = [0] * (len(order) + 1)
+    remaining = count
+    blockers = []
+    for i, k in enumerate(order):
+        viable, known = [], []
+        unresolved, rejected = set(), set()
+        if remaining and monotonic() >= deadline:
+            raise TimeoutError
+        for item in domains[k]:
+            checks = unary(k, item) if unary and remaining else {}
+            bad = [name for name, state in checks.items() if state == "FAIL"]
+            if bad:
+                rejected.update(bad)
+                for name in bad:
+                    failure[name] += remaining // len(domains[k])
+                continue
+            viable.append(item)
+            if "UNKNOWN" not in checks.values():
+                known.append(price(k, item))
+            else:
+                unresolved.update(name for name, state in checks.items() if state == "UNKNOWN")
+        if remaining and viable and not known:
+            blockers.append(dict(slot=k, checks=sorted(unresolved), status="UNKNOWN"))
+        if remaining and not viable:
+            blockers.append(dict(slot=k, checks=sorted(rejected), status="FAIL"))
+        if remaining:
+            remaining = remaining // len(domains[k]) * len(viable)
+        groups.append(sorted(viable, key=lambda x: (price(k,x), not owned(k,x), identity(k,x))))
+        verified_floor[i] = min(known, default=float("inf"))
+    suffix=[1]*(len(order)+1); mincost=[0]*(len(order)+1)
     for i in range(len(order)-1,-1,-1):
         suffix[i]=suffix[i+1]*len(groups[i]);mincost[i]=mincost[i+1]+(price(order[i],groups[i][0]) if groups[i] else 0)
-    best=[]; unknown=[]; failure=Counter(); evaluated=pruned=tied=0; selection={}; best_min=None
+        verified_floor[i] += verified_floor[i+1]
+    best=[]; unknown=[]; evaluated=tied=0; pruned=count-remaining; selection={}; best_min=None
+    over_budget = comparison = None
     # Cached only on the fully bound inputs of a check. Bounded by queried pairs,
     # never by number of complete Cartesian combinations.
     cache={}; step=0
+    future = dict(zip(order, groups, strict=True))
+    dead_ends = {}
     def rank(total):return (total,sum(not owned(k,v) for k,v in selection.items()),tuple(identity(k,selection[k]) for k in domains))
     def add_result(target,key,values,checks,cap):
         # The tie breaker is a unique identity tuple, so dict values never compare.
         insort(target,(key,dict(values),dict(checks)))
         if len(target)>cap:target.pop()
-    def can_prune(cost,has_unknown):
-        if budget is not None and cost>budget:return True
-        if has_unknown:
-            if best_min is not None and cost>best_min:return True
-            return len(unknown)>=10 and cost>unknown[-1][0][0]
-        if len(best)>=limit and cost>best[-1][0][0] and best_min is not None and cost>best_min:return True
-        return False
+    def can_prune(i, total, has_unknown):
+        # Only discard a subtree when it cannot improve either result set.
+        # A fully checked over-budget cost is a comparison, never a quote.
+        lower = total + mincost[i]
+        if not has_unknown:
+            floor = total + verified_floor[i]
+            if floor != float("inf"):
+                if budget is None or floor <= budget:
+                    if len(best) < limit or floor <= best[-1][0][0]:
+                        return False
+                elif probe_budget and not best and (over_budget is None or floor < over_budget):
+                    return False
+        return ((budget is not None and lower > budget)
+                or (best_min is not None and lower > best_min)
+                or (len(unknown) >= 10 and lower > unknown[-1][0][0]))
     def visit(i,total,has_unknown):
-        nonlocal evaluated,pruned,tied,best_min,step
+        nonlocal evaluated,pruned,tied,best_min,step,over_budget,comparison
         step+=1
         if step%128==1 and monotonic()>=deadline:raise TimeoutError
-        lower=total+mincost[i]
-        if can_prune(lower,has_unknown):pruned+=suffix[i];return
+        if can_prune(i,total,has_unknown):pruned+=suffix[i];return
         if i==len(order):
             evaluated+=1; checks=full_checks(selection);vals=checks.values();key=rank(total)
             if 'FAIL' in vals:
                 for name,v in checks.items():
                     if v=='FAIL':failure[name]+=1
+                return
+            if budget is not None and total > budget:
+                failure["예산"] += 1
+                if probe_budget and 'UNKNOWN' not in vals and (over_budget is None or total < over_budget):
+                    over_budget = total
+                    comparison = dict(selection)
                 return
             if 'UNKNOWN' in vals:
                 if best_min is None or total<=best_min:add_result(unknown,key,selection,checks,10)
@@ -71,27 +121,35 @@ def search(domains, order, relation_checks, full_checks, price, identity, owned,
         slot=order[i]
         for j,item in enumerate(groups[i]):
             value=total+price(slot,item)
-            if can_prune(value+mincost[i+1],has_unknown):
+            if can_prune(i+1,value,has_unknown):
                 pruned+=(len(groups[i])-j)*suffix[i+1];break
             selection[slot]=item
             # Each group returned consists of checks whose dependencies have just
             # become bound. Reuse across different irrelevant selections.
             checks=relation_checks(slot,selection,cache)
             bad=[k for k,v in checks.items() if v=='FAIL']
+            if forward and not bad:
+                key = (slot, identity(slot, item))
+                if key not in dead_ends:
+                    dead_ends[key] = forward(slot, item, future)
+                bad = dead_ends[key]
             if bad:
                 pruned+=suffix[i+1]
                 for k in bad:failure[k]+=suffix[i+1]
             else:visit(i+1,value,has_unknown or 'UNKNOWN' in checks.values())
             del selection[slot]
-    if count:
+    if remaining:
         constant=relation_checks(None,{},cache)
+        for status in ("FAIL", "UNKNOWN"):
+            if topics := [k for k,v in constant.items() if v == status]:
+                blockers.append(dict(slot=None, checks=topics, status=status))
         bad=[k for k,v in constant.items() if v=='FAIL']
         if bad:
             pruned=count
-            for k in bad:failure[k]+=count
+            for k in bad:failure[k]+=remaining
         else:visit(0,base,'UNKNOWN' in constant.values())
     if evaluated+pruned!=count:raise AssertionError('search accounting mismatch')
-    return dict(best=best,unknown=unknown,failures=dict(failure),evaluated=evaluated,pruned=pruned,count=count,tied_count=tied)
+    return dict(best=best,unknown=unknown,blockers=blockers,comparison=None if best else comparison,failures=dict(failure),evaluated=evaluated,pruned=pruned,count=count,tied_count=tied)
 
 
 def relation_reader(deps, order, check, key_for):
@@ -113,9 +171,13 @@ def relation_reader(deps, order, check, key_for):
 
 
 def assembly_optimize(market, options, goal, rules, deadline, slots, labels, relations):
-    order = ('bundle', 'gpu', 'ram', 'storage', 'case', 'psu') if goal.get("game_targets") else (
-        'bundle', 'gpu', 'case', 'psu', 'ram', 'storage')
-    deps={name:tuple('bundle' if k in ('cpu','board') else k for k in fields)
+    core = ("bundle",) if "bundle" in slots else ("cpu", "board", "cooler")
+    # Bind the case and power constraints before expanding the large RAM/SSD ranges.
+    order = (*core, "gpu", "case", "psu", "ram", "storage")
+    def dependencies(fields):
+        return tuple("bundle" if "bundle" in slots and k in ("cpu", "board", "cooler") else k
+                     for k in fields)
+    deps={name:dependencies(fields)
           for name,fields in BASE_DEPS.items() if name not in ('가상 판매 상태','기본 구성 부팅 가정')}
     deps.update(relations)
     for target in goal.get("game_targets", []):
@@ -126,7 +188,7 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
                   if market.games.games[p["game_id"]].get("legacy") else PART_DEPS)
         if p.get("benchmark"):
             fields = {**fields, **BENCHMARK_DEPS}
-        deps.update({f"{label} · {name}": slots for name, slots in fields.items()})
+        deps.update({f"{label} · {name}": dependencies(parts) for name, parts in fields.items()})
         deps.update({f"{label} · {name}": () for name in p.get("remaining_checks", [])})
     if goal.get("game_targets"):
         deps["게임 합계 저장장치 용량"] = ("storage",)
@@ -135,16 +197,19 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     # keeping the conservative superset is safe. Per-option availability and price never improve later.
     deps.update({labels[k]+' 판매 상태':(k,) for k in slots})
     deps.update({labels[k]+' 구매 상태':(k,) for k in slots})
-    def check(selection):return market.build_checks(selection,goal,rules)
+    # search enforces the budget independently so it can also report the
+    # closest fully checked cost outside it. Report rows use the original goal.
+    unbounded = {**goal, "budget_krw": None}
+    def check(selection):return market.build_checks(selection,unbounded,rules)
     def ident(k,v):return v['ref']
     def cost(k,v):return v['price'] if v['price'] is not None else 0
     def is_owned(k,v):return v['owned']
     game_deps = {name: fields for name, fields in deps.items() if " · " in name or name.startswith("게임 합계")}
     hardware_deps = {name: fields for name, fields in deps.items() if name not in game_deps}
     def key_for(slot, row):
-        return row["product"], row["owned"], row["availability"], row["condition"]
+        return row["product"], row["owned"], row["availability"], row["condition"], row.get("installed_bios")
+    hardware_goal = {**unbounded, "game_id": None, "game_targets": []}
     if game_deps:
-        hardware_goal = {**goal, "game_id": None, "game_targets": []}
         hardware_reader = relation_reader(hardware_deps, order,
                                           lambda selection: market.build_checks(selection, hardware_goal, rules), key_for)
         game_reader = relation_reader(game_deps, order, lambda selection: market.assembly_game_checks(selection, goal, rules),
@@ -159,6 +224,34 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
         if slot is not None and selection[slot]["price"] is None:
             out["가격 확인"] = "UNKNOWN"
         return out
+    unary_reader = relation_reader({name: fields for name, fields in deps.items() if len(fields) == 1},
+                                   order, check, key_for)
+    unary_cache = {}
+    def unary(slot, row):
+        states = unary_reader(slot, {slot: row}, unary_cache)
+        if row["price"] is None:
+            states["가격 확인"] = "UNKNOWN"
+        return states
+
+    # A fixed part with no possible partner invalidates its entire branch.
+    # Look ahead across intervening slots, including when game requirements
+    # have already removed every matching RAM kit for a particular board.
+    pairs = {}
+    for label, fields in hardware_deps.items():
+        if len(set(fields)) == 2:
+            first, last = sorted(fields, key=order.index)
+            pairs.setdefault(first, {}).setdefault(last, []).append(label)
+
+    def forward(slot, item, future):
+        for other, names in pairs.get(slot, {}).items():
+            for partner in future[other]:
+                states = market.build_checks({slot: item, other: partner}, hardware_goal, rules)
+                if not any(states.get(name) == "FAIL" for name in names):
+                    break
+            else:
+                return [" / ".join(names)]
+        return []
+
     reference_floor = None
     if any(market.games.profiles[t["profile_id"]].get("benchmark") for t in goal.get("game_targets", ())):
         per_slot_min = []
@@ -166,20 +259,21 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
             reference_keys = {f"{market.games.label(t['profile_id'])} · {name}"
                               for t in goal.get("game_targets", ())
                               if market.games.profiles[t["profile_id"]].get("benchmark")
-                              for name, dependencies in BENCHMARK_DEPS.items() if dependencies == (slot,)}
+                              for name, parts in BENCHMARK_DEPS.items() if dependencies(parts) == (slot,)}
             prices = []
             for row in rows.values():
                 if not reference_keys:
                     prices.append(cost(slot, row))
                     continue
-                states = game_reader(slot, {slot: row}, game_cache)
+                states = unary(slot, row)
                 if all(states.get(k) != "FAIL" for k in reference_keys):
                     prices.append(cost(slot, row))
             if prices:
                 per_slot_min.append(min(prices))
         if len(per_slot_min) == len(slots):
             reference_floor = sum(per_slot_min)
-    result=search({k:list(options[k].values()) for k in slots},order,relation,check,cost,ident,is_owned,goal['budget_krw'],deadline)
+    result=search({k:list(options[k].values()) for k in slots},order,relation,check,cost,ident,is_owned,goal['budget_krw'],deadline,
+                  unary=unary, forward=forward, probe_budget=True)
     rows=[market.build_report({k:sel[k] for k in slots},goal,rules) for _,sel,_ in result['best']]
     unknown=[dict(pc_id=' · '.join(sel[k]['ref'] for k in slots),total=key[0],reasons=[k for k,v in checks.items() if v=='UNKNOWN']) for key,sel,checks in result['unknown'] if not rows or key[0]<=rows[0]['total']]
     cost_lower_bound = sum(min((v["price"] or 0) for v in options[k].values()) for k in slots) if all(
@@ -189,7 +283,15 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     os_basis=('시연에서는 Windows 10 22H2(64비트)가 설치된 것으로 가정했어요.' if runtime is None else '말씀하신 운영체제로 확인했어요. '+runtime.get('os','버전 미확인'))
     if goal.get("game_targets"):
         os_basis += " 신규 SSD는 표시 용량의 90%에서 시스템용 64GB를 뺀 공간을 시연에 적용했어요. 보유 SSD의 실제 남은 용량은 확인이 필요해요."
-    return dict(status=status,rows=rows,unknown=unknown,failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=os_basis,cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)
+    budget_comparison = None
+    if result["comparison"] is not None:
+        comparison = market.build_report(result["comparison"], unbounded, rules)
+        if comparison["status"] != "PASS" or comparison["total"] <= goal["budget_krw"]:
+            raise ValueError("Invalid budget comparison")
+        total = comparison["total"]
+        budget_comparison = dict(total=total, gap=total - goal["budget_krw"])
+    return dict(status=status,rows=rows,unknown=unknown,budget_comparison=budget_comparison,
+                blockers=result["blockers"], failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=os_basis,cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)
 
 
 def legacy_optimize(market,candidates,goal,rules,deadline,replace,parts):

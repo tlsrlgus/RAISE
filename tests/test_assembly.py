@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest
 import rescue_build
 from build_dataset import ROOT as DATASET_ROOT
 from rescue_agent import AssemblyRun, RequestError, parse_assembly_goal, run_agent
-from rescue_build import SLOTS
+from rescue_build import LEGACY_SLOTS as SLOTS
 
 
 def mock_action(tool, payload):
@@ -84,7 +84,7 @@ class AssemblyTests(unittest.TestCase):
     def setUpClass(cls):
         cls._tmp, base = make_baseline_dir()
         orig = rescue_build.AssemblyMarket
-        cls.market = orig(base)
+        cls.market = orig(base, legacy_bundles=True)
         cls._patch = patch.object(
             rescue_build,
             "AssemblyMarket",
@@ -436,20 +436,18 @@ class AssemblyTests(unittest.TestCase):
             self.assertTrue(all(p["seller"] for p in app.session_state.turns[0][1]["rows"][0]["parts"]))
             app.button(key="cheaper_0").click().run()
             self.assertFalse(app.exception)
-            self.assertIn("저렴하면서", app.session_state.turns[-1][1]["message"])
+            self.assertTrue(app.session_state.turns[-1][1]["price_limit_checked"])
             say("이거 좋은데?")
             next(b for b in app.button if b.label == '아니요').click().run()
             self.assertFalse(app.exception)
             self.assertNotIn("quote", app.session_state)
             say("이거 좋은데?")
-            next(b for b in app.button if b.label == '예, 견적에 담기').click().run()
+            next(b for b in app.button if b.label == '예, 견적서 확정').click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state.quote["total"], 223000)
             next(b for b in app.button if b.label == "내 PC 견적서").click().run()
-            self.assertEqual(len(app.text_area),6)
-            app.button(key="send_L-G01").click().run()
-            self.assertEqual(len(app.session_state.seller_chats["L-G01"]), 1)
-            self.assertEqual(app.text_area(key="draft_L-G01").value, "")
+            self.assertFalse(app.text_area)
+            self.assertTrue(any("시연 매물 번호 L-G01" in item.value for item in app.caption))
         st.cache_resource.clear()
 
     def test_upgrade_can_buy_only_one_gpu(self):
