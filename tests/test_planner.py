@@ -13,7 +13,13 @@ from test_assembly import choose, mock_action
 class PlannerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        from test_assembly import make_baseline_dir
+        cls._tmp, base = make_baseline_dir()
+        cls.market = AssemblyMarket(base)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
 
     def test_search_recovers_and_checks_alternative_before_minimum(self):
         seen = []

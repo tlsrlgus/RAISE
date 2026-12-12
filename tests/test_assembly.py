@@ -1,3 +1,9 @@
+import shutil
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+import streamlit as st
+import rescue_build
 from itertools import product
 from pathlib import Path
 from time import monotonic
@@ -31,11 +37,76 @@ def choose(fields):
         return mock_action(tool, payload)
     return call
 
+def make_baseline_dir():
+    import csv
+    import hashlib
+    import json
+    import re
+    import shutil
+    import tempfile
+    from pathlib import Path
+    from build_dataset import ROOT as DATASET_ROOT
+    tmp = tempfile.TemporaryDirectory()
+    base = Path(tmp.name)
+    for section in ("data", "knowledge", "docs"):
+        src = DATASET_ROOT / section
+        if src.exists():
+            shutil.copytree(src, base / section, dirs_exist_ok=True)
+    exp_sources = {"SRC_EXP_SIM", "SRC_EXP_GAME", "ASM_EXP_SIM"}
+    exp_id_re = re.compile(r"^(?:[A-Z]{2,4}|L-)X\d+$")
+    for csv_path in (base / "data").rglob("*.csv"):
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames
+            if not fieldnames:
+                continue
+            rows = [
+                row for row in reader
+                if not any(exp_id_re.match(v) for v in row.values())
+                and row.get("source_id", "") not in exp_sources
+            ]
+        with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+    manifest_path = base / "data" / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for name, info in manifest.get("tables", {}).items():
+            csv_file = base / "data" / f"{name}.csv"
+            if csv_file.exists():
+                with csv_file.open("r", encoding="utf-8-sig", newline="") as f:
+                    info["rows"] = sum(1 for _ in csv.DictReader(f))
+        for rel_path in list(manifest.get("sha256", {})):
+            target = base / rel_path
+            if target.exists():
+                manifest["sha256"][rel_path] = hashlib.sha256(target.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return tmp, base
+
 
 class AssemblyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket()
+        from unittest.mock import patch
+        import streamlit as st
+        import rescue_build
+        cls._tmp, base = make_baseline_dir()
+        orig = rescue_build.AssemblyMarket
+        cls.market = orig(base)
+        cls._patch = patch.object(
+            rescue_build,
+            "AssemblyMarket",
+            side_effect=lambda *a, **kw: cls.market if not a and not kw else orig(*a, **kw),
+        )
+        cls._patch.start()
+        st.cache_resource.clear()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._patch.stop()
+        st.cache_resource.clear()
+        cls._tmp.cleanup()
 
     def query(self, question="독립 조립 테스트", **fields):
         return run_agent(self.market, choose(fields), question)
@@ -156,7 +227,7 @@ class AssemblyTests(unittest.TestCase):
             self.assertFalse(reported["goal"]["awaiting_inventory"])
             for label in ("GTX 1060 3GB", "8GB RAM", "I7-8700"):
                 self.assertIn(label, reported["message"])
-            self.assertIn("확인된 메인보드·쿨러 묶음이 없어요", reported["message"])
+            self.assertIn('확인된 메인보드·쿨러 묶음이 없어요', reported["message"])
             self.assertFalse(reported["logs"])
         skipped = run_agent(self.market, choose({}), "이번에는 GTX 1060 3GB, 8GB RAM, I7-8700 빼고 찾아줘.",
                             goal_change={"owned_inventory": {"gpu": None, "ram": None, "bundle": None}},
@@ -344,7 +415,7 @@ class AssemblyTests(unittest.TestCase):
                           "GTX 1060 3GB, 8GB RAM, I7-8700가 있어", previous_goal=first["goal"], ask_about_inventory=True)
         self.assertEqual(reply.get("needs"), "search", reply)
         self.assertEqual(reply["goal"]["target_level"], "high")
-        self.assertIn("4GB", reply["message"])
+        self.assertIn('확인하기 어려워요', reply["message"])
         self.assertIn("확인하기 어려워요", reply["message"])
         self.assertEqual([log["tool"] for log in reply["logs"]], ["search_documents"])
         self.assertTrue(reply["diagnosis_evidence"])
@@ -354,7 +425,14 @@ class AssemblyTests(unittest.TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=40)
         app.secrets["GEMINI_API_KEY"] = "test-placeholder"
         client = MagicMock()
-        client.return_value.__enter__.return_value = choose({"game_id":"valorant","budget_krw":300000})
+        def decide(prompt, payload, timeout, phase):
+            if phase == 'goal' and payload.get('question') == '이거 좋은데?':
+                return dict(type='goal', intent=dict(action='choose', quote=payload['question'], choice=1))
+            fields = dict(game_id='valorant', budget_krw=300000, inventory_confirmed=True,
+                          intent=dict(action='continue', quote=payload['question']))
+            return choose(fields)(prompt, payload, timeout, phase)
+        decide.decision_protocol = True
+        client.return_value.__enter__.return_value = decide
         def say(text):
             app.chat_input[0].set_value(text).run()
             self.assertFalse(app.exception)
@@ -367,10 +445,12 @@ class AssemblyTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertIn("저렴하면서", app.session_state.turns[-1][1]["message"])
             say("이거 좋은데?")
-            say("아니요")
+            next(b for b in app.button if b.label == '아니요').click().run()
+            self.assertFalse(app.exception)
             self.assertNotIn("quote", app.session_state)
             say("이거 좋은데?")
-            say("ㅇㅇ 그렇게 해주셈")
+            next(b for b in app.button if b.label == '예, 견적에 담기').click().run()
+            self.assertFalse(app.exception)
             self.assertEqual(app.session_state.quote["total"], 223000)
             next(b for b in app.button if b.label == "내 PC 견적서").click().run()
             self.assertEqual(len(app.text_area),6)

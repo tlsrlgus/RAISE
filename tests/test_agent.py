@@ -35,7 +35,13 @@ def model_for(target):
 class AgentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = Market()
+        from test_assembly import make_baseline_dir
+        cls._tmp, base = make_baseline_dir()
+        cls.market = Market(base)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
 
     def result(self, target):
         return run_agent(self.market, model_for(target), "테스트 요청")
