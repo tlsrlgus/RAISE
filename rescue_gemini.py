@@ -1,50 +1,84 @@
-"""Gemini Developer API adapter. The application executes all tools itself."""
+"""Gemini 3.5 Flash-Lite: bounded structured decisions, no provider-side tools."""
 import json
+from rescue_large_context import compact_large_catalog
+from time import monotonic
 
 import httpx
 from google import genai
 from google.genai import errors, types
 
 from rescue_agent import ProviderError, retry_delay
+from rescue_context import compact_goal, compact_action
+from rescue_dialogue import PROPOSAL_NEEDS, PROPOSAL_PROMPT
+from rescue_goal_contract import ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
-
 STRING = {"type": "string"}
+INTEGER = {"type": "integer"}
 STRINGS = {"type": "array", "items": STRING}
+NULLABLE_TEXT = {"type": ["string", "null"]}
 GOAL_PROPERTIES = {
     "mode": {"type": "string", "enum": ["optimize", "price_compare", "compatibility"]},
-    "game_id": {"type": ["string", "null"]},
-    "target_level": {"type": ["string", "null"]},
-    "budget_krw": {"type": ["integer", "null"]},
-    "unlimited_budget": {"type": "boolean"},
+    "game_id": NULLABLE_TEXT, "target_level": NULLABLE_TEXT,
+    "budget_krw": {"type": ["integer", "null"]}, "unlimited_budget": {"type": "boolean"},
     "pc_ids": STRINGS, "excluded_parts": STRINGS,
-    "upgrade_plan": {"type": "object", "additionalProperties": STRING},
-    "top_n": {"type": "integer"},
+    "upgrade_plan": {"type": "object", "additionalProperties": STRING}, "top_n": INTEGER,
 }
-NULLABLE_TEXT = {"type": ["string", "null"]}
-ASSEMBLY_PROPERTIES = {
-    **{k: v for k, v in GOAL_PROPERTIES.items() if k not in ("pc_ids", "excluded_parts", "upgrade_plan")},
-    "owned_inventory": {"type": "object", "additionalProperties": NULLABLE_TEXT},
-    "locked_options": {"type": "object", "additionalProperties": NULLABLE_TEXT},
-    "purchase_conditions": {"type": "object", "additionalProperties": {"type": ["array", "null"], "items": STRING}},
-    "compatibility_plan": {"type": "object", "additionalProperties": STRING},
-    "runtime_profile": {"type": ["object", "null"], "additionalProperties": STRING},
-    "owned_bios": NULLABLE_TEXT,
-    "consulting": {"type":"boolean"},
-    "ownership_quotes": {"type":"object","additionalProperties":STRING},
-    "change_quotes": {"type":"object","additionalProperties":STRING},
-    "game_id": {"type": "string", "enum": ["valorant", "fortnite"]},
-    "target_level": {"type": "string", "enum": ["minimum", "recommended", "high"]},
-    "price_kind": {"type": "string", "enum": ["bundle", "gpu", "ram", "storage", "psu", "case"]},
-}
+
+
+
+def obj(properties, required=("type",)):
+    return {"type": "object", "properties": properties, "required": list(required), "additionalProperties": False}
+
+
+def enum(*items):
+    return {"type": "string", "enum": list(items)}
+
+
+
+def schema_for(payload, phase):
+    if phase == "dialogue":
+        return obj({"type": enum("dialogue"), "message": STRING}, ("type", "message"))
+    if phase == "goal":
+        properties = ASSEMBLY_PROPERTIES if payload.get("task") == "assembly" else GOAL_PROPERTIES
+        fields = {"type": enum("goal", "clarify", "unsupported"), "question": STRING, **properties}
+        if payload.get("task") == "assembly":
+            fields["followup"] = obj({"need": enum(*PROPOSAL_NEEDS), "message": STRING}, ("need", "message"))
+        return obj(fields)
+    if payload["final_ready"]:
+        return obj({"type": enum("final")})
+    allowed = list(dict.fromkeys(payload["available_tools"]))
+    if not allowed:
+        return obj({"type": enum("clarify"), "question": STRING}, ("type", "question"))
+    if "tool_schemas" not in payload:
+        return obj({"type": enum("tool", "clarify"), "tool": enum(*allowed), "question": STRING})
+    possible = {"query": STRING, "top_k": INTEGER, "focus": STRING, "target": INTEGER, "top_n": INTEGER}
+    names = {k for name in allowed for k in payload["tool_schemas"][name]}
+    args = obj({k: v for k, v in possible.items() if k in names}, ())
+    single = {"tool": enum(*allowed), "arguments": args, "reason": STRING}
+    item = obj({"type": enum("tool"), **single}, ("type", "tool", "arguments", "reason"))
+    fields = {"type": enum("tool", "clarify", "batch") if len(allowed) > 1 else enum("tool", "clarify"),
+              **single, "question": STRING}
+    if len(allowed) > 1:
+        fields["actions"] = {"type": "array", "items": item, "minItems": 2, "maxItems": 3}
+    return obj(fields)
 
 
 class Gemini:
-    def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2):
-        self.temperature = temperature
+    supports_dialogue = True
+
+    def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2, max_tokens=2048, thinking_level="minimal"):
+        if model.removeprefix("models/") != DEFAULT_MODEL:
+            raise ValueError("This adapter only uses Gemini 3.5 Flash-Lite")
+        if thinking_level not in ("minimal", "low", "medium", "high") or not 256 <= max_tokens <= 8192:
+            raise ValueError("Invalid Gemini settings")
+        self.model = DEFAULT_MODEL
+        self.temperature, self.max_tokens, self.thinking_level = temperature, max_tokens, thinking_level
         self.metrics = []
+        self.progress = None
         self.client = genai.Client(api_key=api_key, vertexai=False)
-        self.model = model.removeprefix("models/")
+        self.last_key = None
+        self.last_failed = False
 
     def __enter__(self):
         return self
@@ -52,71 +86,108 @@ class Gemini:
     def __exit__(self, *exc):
         self.client.close()
 
+    def notify(self, phase, event):
+        if self.progress:
+            self.progress(len(self.metrics), phase, event)
+
     def __call__(self, instructions, payload, timeout, phase):
+        data = compact_goal(payload) if phase == "goal" else (dict(payload) if phase == "dialogue" else compact_action(payload))
+        if phase == "goal" and data.get("goal_repair"):
+            # Repair has access to the complete catalog even for initially simple requests.
+            data = dict(payload)
+        schema = schema_for(data, phase)
+        if phase == "goal" and data.get("task") == "assembly":
+            instructions += "\n" + GOAL_CONTRACT_PROMPT + "\n" + PROPOSAL_PROMPT
         if phase == "goal":
-            types_allowed = ["goal", "clarify", "unsupported"]
-            properties = {"question": STRING, **(ASSEMBLY_PROPERTIES if payload.get("task") == "assembly"
-                                                else GOAL_PROPERTIES)}
-        elif payload.get("tool_schemas") and not payload["final_ready"]:
-            types_allowed = ["tool", "clarify"]
-            properties = {"question": STRING, "reason": STRING,
-                          "tool": {"type": "string", "enum": payload["available_tools"]},
-                          "arguments": {"type": "object", "properties": {
-                              "query": STRING, "top_k": {"type":"integer"}, "focus": STRING,
-                              "target": {"type":"integer"}, "top_n": {"type":"integer"}}}}
-        elif payload["final_ready"]:
-            types_allowed = ["final"]
-            properties = {}
-        else:
-            tools_allowed = payload["available_tools"]
-            types_allowed = ["tool", "clarify"]
-            properties = {"question": STRING, "tool": {"type": "string", "enum": tools_allowed}}
-        schema = {"type": "object", "required": ["type"], "additionalProperties": False,
-                  "properties": {"type": {"type": "string", "enum": types_allowed}, **properties}}
-        if phase == "action" and payload.get("tool_schemas") and not payload["final_ready"]:
-            schema["required"] += ["reason", "arguments"]
-            properties["arguments"]["additionalProperties"] = False
+            data = compact_large_catalog(data)
+        body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        key = (phase, instructions, body)
+        recovery = bool(data.get("goal_repair")) or (self.last_failed and self.last_key == key) or (phase == "action" and
+            bool(data.get("observations")) and data["observations"][-1].get("ok") is False)
+        level = "low" if recovery and self.thinking_level == "minimal" else self.thinking_level
+        cap = min(8192, self.max_tokens * (2 if recovery else 1))
+        if phase == "dialogue":
+            cap, level = min(cap, 512), "minimal"
+        self.last_key, self.last_failed = key, True
         config = types.GenerateContentConfig(
             system_instruction=instructions,
-            response_mime_type="application/json",
-            response_json_schema=schema,
-            temperature=getattr(self, "temperature", 0.2),
-            max_output_tokens=8192,
+            response_mime_type="application/json", response_json_schema=schema,
+            temperature=self.temperature, max_output_tokens=cap,
+            thinking_config=types.ThinkingConfig(thinking_level=level.upper()),
             http_options=types.HttpOptions(timeout=max(1, int(timeout * 1000)),
                                           retry_options=types.HttpRetryOptions(attempts=1)),
         )
-        if self.model.startswith("gemini-2.5"):
-            config.thinking_config = types.ThinkingConfig(thinking_budget=0)
+        metric = dict(phase=phase, thinking_level=level, request_chars=len(body), system_chars=len(instructions),
+                      input=None, output=None, reasoning=None, first_text_seconds=None, first_chunk_seconds=None)
+        self.metrics.append(metric)
+        started = monotonic()
+        self.notify(phase, "waiting")
+        chunks = []
+        finish = None
+        stream = None
         try:
-            response = self.client.models.generate_content(
-                model=self.model, contents=json.dumps(payload, ensure_ascii=False), config=config)
+            stream = self.client.models.generate_content_stream(model=self.model, contents=body, config=config)
+            for chunk in stream:
+                elapsed = monotonic() - started
+                if elapsed >= timeout:
+                    raise TimeoutError
+                if metric["first_chunk_seconds"] is None:
+                    metric["first_chunk_seconds"] = round(elapsed, 3)
+                    self.notify(phase, "receiving")
+                usage = getattr(chunk, "usage_metadata", None)
+                if usage is not None:
+                    for field, attr in (("input", "prompt_token_count"), ("output", "candidates_token_count"), ("reasoning", "thoughts_token_count")):
+                        val = getattr(usage, attr, None)
+                        if val is not None:
+                            metric[field] = val
+                for candidate in (getattr(chunk, "candidates", None) or [])[:1]:
+                    reason = getattr(candidate, "finish_reason", None)
+                    if reason is not None:
+                        finish = getattr(reason, "value", reason)
+                    for part in (getattr(getattr(candidate, "content", None), "parts", None) or []):
+                        text = getattr(part, "text", None)
+                        if text and not getattr(part, "thought", False):
+                            if metric["first_text_seconds"] is None:
+                                metric["first_text_seconds"] = round(elapsed, 3)
+                            chunks.append(text)
+            if monotonic() - started >= timeout:
+                raise TimeoutError
+            if finish == "MAX_TOKENS":
+                raise ProviderError("Gemini 출력 한도에 도달했습니다.", retryable=True, delay=0)
+            if finish != "STOP":
+                raise ProviderError("Gemini 응답이 정상 종료되지 않았습니다.")
+            answer = json.loads("".join(chunks))
+            if not isinstance(answer, dict):
+                raise ValueError("not an object")
+            # Only fix absent optional clarify fields, never invent tool arguments.
+            if phase == "action" and "tool_schemas" in data and answer.get("type") == "clarify":
+                answer.setdefault("arguments", {})
+                answer.setdefault("reason", "필요한 사용자 조건 확인")
+            self.last_failed = False
+            return answer
         except errors.APIError as exc:
             code = exc.code
+            metric["http_status"] = code
             if code == 429:
-                headers = getattr(getattr(exc, "response", None), "headers", {})
+                headers = getattr(getattr(exc, "response", None), "headers", {}) or {}
                 daily = "perday" in str(exc).replace("_", "").lower()
-                raise ProviderError("Gemini API 사용 한도에 도달했습니다. AI Studio에서 할당량을 확인해 주세요.",
-                                    retryable=not daily, delay=retry_delay(headers)) from None
-            if code in (401, 403):
-                raise ProviderError("Gemini API 키 또는 프로젝트 권한을 확인해 주세요.") from None
-            if code == 404:
-                raise ProviderError("현재 프로젝트에서 이 모델에 접근할 수 없습니다. GEMINI_MODEL 설정을 확인해 주세요.") from None
-            if code == 503:
-                raise ProviderError("Gemini 서비스가 일시적으로 응답하지 않습니다 (HTTP 503).",
-                                    retryable=True) from None
+                raise ProviderError("Gemini API 사용 한도에 도달했습니다. AI Studio 할당량을 확인해 주세요.", retryable=not daily, delay=retry_delay(headers)) from None
+            if code in (401, 403, 404):
+                raise ProviderError("Gemini API 키 또는 모델 접근 권한을 확인해 주세요.") from None
             if code == 400:
-                raise ProviderError("Gemini가 요청을 거절했습니다. API 키와 모델 설정을 확인해 주세요.") from None
-            raise ProviderError("Gemini API 응답 오류가 발생했습니다.", retryable=code in (408, 500, 502, 503, 504)) from None
-        except (httpx.RequestError, TimeoutError):
-            raise ProviderError("Gemini API 연결에 실패했거나 응답 시간이 초과됐습니다.", retryable=True) from None
-        try:
-            if hasattr(self, "metrics"):
-                usage = response.usage_metadata
-                self.metrics.append(dict(input=getattr(usage, "prompt_token_count", None),
-                                         output=getattr(usage, "candidates_token_count", None),
-                                         reasoning=getattr(usage, "thoughts_token_count", None)))
-            if response.candidates and response.candidates[0].finish_reason == "MAX_TOKENS":
-                raise ProviderError("Gemini 출력 한도에 도달했습니다.")
-            return json.loads(response.text or "")
+                raise ProviderError("Gemini 요청 또는 설정이 거절되었습니다 (HTTP 400).") from None
+            raise ProviderError(f"Gemini 서비스 응답 오류 (HTTP {code}).", retryable=code in (500, 502, 503, 504)) from None
+        except (httpx.TimeoutException, TimeoutError):
+            raise ProviderError("Gemini 응답 시간이 초과되었습니다.") from None
+        except httpx.RequestError:
+            raise ProviderError("Gemini 연결에 실패했습니다.", retryable=True) from None
         except (ValueError, TypeError):
-            raise ProviderError("Gemini가 완전한 응답을 반환하지 않았습니다.", retryable=True) from None
+            raise ProviderError("Gemini JSON 응답이 완전하지 않습니다.", retryable=True, delay=0) from None
+        finally:
+            close = getattr(stream, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass  # cleanup must not hide the original result/error
+            metric["seconds"] = round(monotonic() - started, 3)

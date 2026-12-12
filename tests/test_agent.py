@@ -149,8 +149,9 @@ class AgentTests(unittest.TestCase):
         with httpx.Client(transport=httpx.MockTransport(denied)) as transport:
             with genai.Client(api_key="local-test-placeholder", vertexai=False,
                               http_options=types.HttpOptions(httpx_client=transport)) as sdk:
-                adapter = Gemini.__new__(Gemini)
-                adapter.client, adapter.model = sdk, "gemini-3.5-flash-lite"
+                adapter = Gemini("local-test-placeholder")
+                adapter.client.close()
+                adapter.client = sdk
                 result = run_agent(self.market, adapter, "테스트 질문")
         self.assertEqual(result["status"], "ERROR")
         self.assertEqual(result["calls"], 1)
@@ -159,18 +160,21 @@ class AgentTests(unittest.TestCase):
 
     def test_sdk_json_message_transport(self):
         def respond(request):
-            self.assertIn("models/gemini-3.5-flash-lite:generateContent", str(request.url))
+            self.assertIn("models/gemini-3.5-flash-lite:streamGenerateContent", str(request.url))
             body = json.loads(request.content)
             self.assertEqual(body["generationConfig"]["responseMimeType"], "application/json")
             self.assertNotIn("local-test-placeholder", request.content.decode())
             message = {"type": "clarify", "question": "총예산을 알려주세요."}
-            return httpx.Response(200, json={"candidates":[{"content":{"role":"model",
-                                  "parts":[{"text":json.dumps(message, ensure_ascii=False)}]}}]})
+            event = {"candidates":[{"content":{"role":"model",
+                     "parts":[{"text":json.dumps(message, ensure_ascii=False)}]}, "finishReason":"STOP"}]}
+            return httpx.Response(200, headers={"content-type":"text/event-stream"},
+                                  text="data: " + json.dumps(event, ensure_ascii=False) + "\n\n")
         with httpx.Client(transport=httpx.MockTransport(respond)) as transport:
             with genai.Client(api_key="local-test-placeholder", vertexai=False,
                               http_options=types.HttpOptions(httpx_client=transport)) as sdk:
-                adapter = Gemini.__new__(Gemini)
-                adapter.client, adapter.model = sdk, "gemini-3.5-flash-lite"
+                adapter = Gemini("local-test-placeholder")
+                adapter.client.close()
+                adapter.client = sdk
                 result = run_agent(self.market, adapter, "발로란트 PC 맞춰줘")
         self.assertEqual(result["status"], "NEEDS_INFO")
         self.assertEqual(result["message"], "총예산을 알려주세요.")

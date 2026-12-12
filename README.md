@@ -134,7 +134,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 | Layer | Technology |
 | :--- | :--- |
 | Language | Python |
-| LLM | Gemini 공식 SDK 또는 개인용 K-EXAONE HTTP API |
+| LLM | Gemini 공식 SDK (Gemini 3.5 Flash-Lite) |
 | Agent | Custom Python agent loop & harness |
 | Retrieval | 문서 청크·키워드 색인·검토된 규칙 검색 |
 | Data | Pandas, NumPy, CSV |
@@ -171,18 +171,16 @@ python -m streamlit run app.py
 
 “30만원으로 발로란트 권장 사양 PC를 조립해줘”라고 입력해 보세요. 결과에서 비용 차트, 부품 목록, 검증 근거를 확인할 수 있습니다. 기본 모델은 Gemini 3.5 Flash-Lite이며 계정별 접근과 할당량은 AI Studio에서 확인할 수 있습니다. [Gemini Developer API 요금표](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
 
-개인 개발에서는 `APP_ENV="private"`, `LLM_PROVIDER="exaone"`, `EXAONE_API_KEY`를 환경 변수나 로컬 Secrets에 지정하고 아래처럼 실행합니다. 직접 시연에는 본인만 접근할 수 있는 기기를 사용합니다. 입력은 공개 가능한 부품·게임 정보로 한정합니다. [EXAONE 약관](https://docs.exaone.ai/ko/terms/terms-of-service)
+개인·공개 시연은 Gemini 3.5 Flash-Lite만 사용합니다. 무료 할당량과 이용 조건을 확인하고 개인정보·비공개 정보는 입력하지 마세요.
 
-```powershell
-python -m streamlit run app.py --server.address 127.0.0.1
-python -X utf8 -m scripts.check_agent exaone --probe
-python -X utf8 -m scripts.check_agent exaone --temperature 0.2
-python -X utf8 -m scripts.check_agent gemini --temperature 0.2
+```bash
+python -X utf8 -m scripts.check_agent gemini
+python -X utf8 -m scripts.check_agent gemini --extended
 ```
 
-검증 명령은 실제 호출을 사용합니다. 기본 두 목표, `--extended`는 아홉 입력입니다. `--probe`는 네이티브 도구와 구조화 출력 요청을 각 한 번 확인합니다. 한도 헤더, 호출 수, 응답 시간과 토큰을 출력합니다. EXAONE 기본은 k-exaone, max, 32768, temperature 1.0, top_p 0.95입니다. 추론 이력은 한 실행의 메모리에만 유지합니다. [모델 설정](https://docs.exaone.ai/ko/docs/k-exaone) · [헤더](https://docs.exaone.ai/ko/docs/rate-limits)
+기본 추론 minimal, 최대 생성 2048토큰이며 실제 측정은 첫 스트림 이벤트, 첫 JSON 텍스트, 전체 시간, 입력·출력·추론 토큰과 성공 여부를 기록합니다. 검증 오류나 동일 요청 재시도에서만 제한적으로 추론/한도를 올립니다. 실제 속도 향상은 실계정으로 검증해야 합니다.
 
-공개 시연은 EXAONE을 차단하고 Gemini를 기본 후보로 둡니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 전체 저장소에는 학교 PDF가 있어 배포용 파일만 별도로 준비합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
+공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 전체 저장소에는 학교 PDF가 있어 배포용 파일만 별도로 준비합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
 
 공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 

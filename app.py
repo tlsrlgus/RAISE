@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from rescue_agent import Limits, ProviderError, run_agent, safe_text
-from rescue_exaone import Exaone
+from rescue_context import private_text, recent_history
 from rescue_build import AssemblyMarket, SLOTS, SLOT_LABELS
 from rescue_gemini import DEFAULT_MODEL, Gemini
 
@@ -113,24 +113,16 @@ def setting(name, default=""):
 
 
 def settings():
-    provider = str(setting("LLM_PROVIDER", "gemini")).strip().lower()
-    public = setting("APP_ENV", "public") != "private"
-    if provider not in ("exaone", "gemini"):
-        raise ValueError("지원하지 않는 모델 제공자입니다.")
-    if provider == "exaone" and (public or st.get_option("server.address") not in ("127.0.0.1", "::1")):
-        raise ValueError("EXAONE은 개인 시연용입니다. APP_ENV=private 및 로컬 서버 주소를 확인해 주세요.")
-    key = str(setting(provider.upper() + "_API_KEY")).strip()
-    defaults = Limits(40, 85, 12, 10) if public else Limits()
+    # The application never selects a different provider or paid model automatically.
+    key = str(setting("GEMINI_API_KEY")).strip()
+    defaults = Limits(40, 85, 12, 10)
     limits = Limits(int(setting("LLM_TIMEOUT_SECONDS", defaults.call_seconds)),
                     int(setting("AGENT_TIMEOUT_SECONDS", defaults.total_seconds)),
                     int(setting("AGENT_MAX_LLM_CALLS", defaults.calls)),
                     int(setting("AGENT_MAX_TOOL_CALLS", defaults.tools)))
-    if provider == "exaone":
-        model = str(setting("EXAONE_MODEL", "k-exaone"))
-        options = dict(effort=setting("EXAONE_REASONING_EFFORT", "max"),
-                       max_tokens=int(setting("EXAONE_MAX_TOKENS", 32768)))
-        return Exaone, key, model, options, limits
-    return Gemini, key, str(setting("GEMINI_MODEL", DEFAULT_MODEL)), {}, limits
+    options = dict(thinking_level=str(setting("GEMINI_THINKING_LEVEL", "minimal")).lower(),
+                   max_tokens=int(setting("GEMINI_MAX_TOKENS", 2048)))
+    return Gemini, key, DEFAULT_MODEL, options, limits
 
 
 def chart(rows, budget, key):
@@ -348,8 +340,14 @@ def render_reply(result, index, latest, enabled):
     message = result.get("message")
     best = rows[0] if rows else None
 
+    # Generated text is presentation only; always render verified facts below.
+    if result.get("narration") and status != "ERROR":
+        st.write(result["narration"])
+    if result.get("verified_note"):
+        st.write(result["verified_note"])
+
     if status == "ERROR":
-        st.write(message if message and message.startswith(("EXAONE", "Gemini")) else STATUS[status])
+        st.write(message if message and message.startswith("Gemini") else STATUS[status])
     elif message:
         st.write(message)
         if result.get("diagnosis_evidence"):
@@ -591,7 +589,7 @@ def main():
     try:
         adapter, api_key, model_name, options, limits = settings()
     except (ValueError, TypeError):
-        st.error("제공자와 실행 한도를 확인해 주세요. EXAONE은 개인용 로컬 서버에서만 사용할 수 있어요.")
+        st.error("Gemini 실행 설정과 한도를 확인해 주세요.")
         return
     if st.session_state.get("active_model", model_name) != model_name:
         st.info(f"모델이 {model_name}으로 변경됐어요. 앞서 알려주신 조건으로 계속할게요.")
@@ -617,8 +615,7 @@ def main():
         with st.container(key="quote_page"):
             quote_page()
         return
-    if adapter is Exaone:
-        st.caption("개인 시연용 K-EXAONE · 게임과 부품 정보만 입력해 주세요. 개인정보와 비공개 정보는 제외해 주세요.")
+    st.caption("Gemini 3.5 Flash-Lite · 게임과 부품 정보만 입력해 주세요. 개인정보와 비공개 정보는 제외해 주세요.")
     if not enabled:
         st.warning("지금은 채팅에 연결할 수 없어요. 시연 담당자에게 연결 상태를 확인해 달라고 해주세요.")
 
@@ -685,15 +682,14 @@ def main():
                     controls.button("아니요", on_click=follow_up, args=("아니요", None))
                 prompt = st.chat_input(CHAT_HINTS.get(need, "메시지를 입력하세요"), key="chat_message",
                                        max_chars=1000, disabled=not enabled)
-    st.html('<p class="app-footnote">시연용 매물과 가격을 사용해요. 배송비·조립비·Windows 비용은 별도이며 AI 답변에는 오류가 있을 수 있어요.</p>')
+    st.html('<p class="app-footnote">시연용 매물·가격 및 증강 가상 하드웨어 사양·성능 분류를 사용해요. 실제 제품 사양과 장착 여부는 별도 확인이 필요합니다. 배송비·조립비·Windows 비용은 별도입니다.</p>')
     message = st.session_state.pop("pending", "") or prompt
     goal_change = st.session_state.pop("goal_change", None)
     if not message or not message.strip() or not enabled:
         return
 
     question = safe_text(message.strip(), 1000, api_key)
-    if adapter is Exaone and ("[가림]" in question or re.search(
-            r"개인정보|비공개|기밀|인증번호|주민등록|팀원|비밀키|토큰|연락처|학교명|학생증|학과|계좌|https?://|[A-Za-z0-9_-]{32,}", question)):
+    if private_text(question):
         st.warning("개인정보나 비공개 내용을 빼고 부품과 게임 조건만 입력해 주세요.")
         return
     local, change = shopping_action(question, turns)
@@ -703,14 +699,7 @@ def main():
         st.rerun()
     if change is not None:
         goal_change = change
-    history = [
-        {
-            "user": user if adapter is not Exaone else "이전 목표",
-            "assistant": (reply.get("message") if adapter is not Exaone else None) or STATUS[reply["status"]],
-            "best_options": reply["rows"][0]["plan"] if reply.get("rows") and "plan" in reply["rows"][0] else None,
-        }
-        for user, reply in turns[-6:]
-    ]
+    history = recent_history(turns, STATUS, safe_text, api_key)
     with conversation:
         user_message(question)
     with conversation.chat_message("assistant"):
@@ -722,7 +711,7 @@ def main():
             nonlocal call_started
             if event == "waiting":
                 call_started = monotonic()
-            task = "질문과 조건 확인" if phase == "goal" else "부품 자료와 검사 결과 검토"
+            task = {"goal": "질문과 조건 확인", "dialogue": "상담 답변 작성"}.get(phase, "부품 자료와 검사 결과 검토")
             status = "응답을 받고 있어요" if event == "receiving" else "응답을 기다리고 있어요"
             stage.caption(f"{task} · 모델 호출 {call}회째 · {status} ({monotonic()-call_started:.0f}초)")
 
@@ -730,7 +719,7 @@ def main():
             try:
                 market = load_market()
                 with adapter(api_key, model_name, **options) as client:
-                    if adapter is Exaone:
+                    if hasattr(client, "progress"):
                         client.progress = update_stage
                     result = run_agent(
                         market, client, question, history, st.session_state.goal, limits=limits,

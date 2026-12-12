@@ -1,0 +1,33 @@
+PC RESCUE — Gemini 3.5 Flash-Lite 전환 패키지
+기준: tlsrlgus/RAISE main 1dcf61d6da44f3f92b89c501cc7bf66bf86d930f
+
+적용: 압축을 RAISE 외부 폴더에 풀고, 기존 RAISE 폴더에서 다음 명령을 실행합니다.
+  python "압축해제경로\apply_gemini_update.py" --root .
+스크립트가 기존 파일의 수정 위치를 검증한 뒤 백업하고 변경합니다.
+이미 압축을 RAISE 루트에 풀었다면 python apply_gemini_update.py --root . 으로 실행합니다.
+이 경우 적용 후 apply_gemini_update.py 및 UPDATE.txt는 커밋에서 제외하세요.
+실제 .streamlit/secrets.toml 또는 환경 변수에 GEMINI_API_KEY를 설정합니다. 실제 키 파일은 건드리지 않습니다.
+기존 EXAONE 설정은 실행 경로에서 무시됩니다. 이전 EXAONE 어댑터와 기존 관련 테스트는 회귀 참고용으로 남습니다.
+
+테스트 및 실행:
+  python -m pip install -r requirements.txt
+  python -m unittest discover -s tests -p "test_*.py" -v
+  python -m scripts.check_agent gemini
+  python -m streamlit run app.py
+
+변경 사항:
+- 앱 및 실측 스크립트에서 Gemini 3.5 Flash-Lite만 사용, 자동 모델 전환 금지.
+- 기본 minimal 추론 / 생성 한도 2048. 실패 시 동일 모델에서만 제한적으로 상향.
+- 최초 단순 게임/예산 요청에는 짧은 시스템 프롬프트, 축소 JSON 스키마, 카탈로그 미전송.
+- 제품 식별이 필요한 입력에는 원본 ID/모델 및 매물 정보 유지.
+- 최근 6개 대화와 확정 목표 및 이전 추천 유지; 현재 작업의 관찰 및 검증 실패 유지.
+- 일괄 도구 선택을 Gemini 구조화 출력에 연결. 완료된 조회의 불필요한 재실행 제한.
+- 모델의 자율적인 도구 선택, RAG, 검증 하네스, 기존 가격·호환성 계산 및 최종 확인 유지.
+- 스트림 첫 이벤트, 첫 실제 JSON 텍스트, 전체 지연, 토큰, 호출 수 계측.
+
+검증 범위:
+- 새 파이썬 파일 컴파일, 신규 테스트 9건(로컬 SDK/서버 모의 객체) 통과.
+- GitHub 원본의 수정 앵커를 확인했으나 네트워크 제한으로 원본 전체를 작업 폴더에 복제하지 못했습니다.
+- 실제 Google SDK 통신, 전체 프로젝트 회귀 테스트, API 속도 및 무료 할당량 실측은 사용자 환경에서 검증해야 합니다.
+- 목표 속도를 보장하지 않습니다. Google 무료 API에 실제 개인정보/비공개 데이터를 전송하지 마세요.
+- 공식 추론 설정: https://ai.google.dev/gemini-api/docs/thinking

@@ -1,13 +1,170 @@
-﻿gpu_id,exact_model,manufacturer,sku,gpu_chip,vram_gb,length_mm,height_mm,thickness_mm,pcie_generation,required_system_w,connector_6pin_count,connector_8pin_count,directx_major,price_krw,spec_kind,source_id,connector_source_id
-GPU01,MSI GeForce GT 1030 2G LP OC,MSI,GeForce-GT-1030-2G-LP-OC,GeForce GT 1030,2,159,69,19,3,300,0,0,12,30000,manufacturer_spec,SRC_GPU01,SRC_GPU01_POWER
-GPU02,MSI GeForce GTX 1050 Ti GAMING X 4G,MSI,GeForce-GTX-1050-Ti-GAMING-X-4G,GeForce GTX 1050 Ti,4,229,131,39,3,300,1,0,12,50000,manufacturer_spec,SRC_GPU02,SRC_GPU02
-GPU03,MSI GeForce GTX 1650 D6 VENTUS XS OCV1,MSI,GeForce-GTX-1650-D6-VENTUS-XS-OCV1,GeForce GTX 1650,4,179,115,42,3,300,1,0,12,55000,manufacturer_spec,SRC_GPU03,SRC_GPU03
-GPU04,MSI GeForce GTX 1660 SUPER VENTUS XS OC,MSI,GeForce-GTX-1660-SUPER-VENTUS-XS-OC,GeForce GTX 1660 SUPER,6,204,128,42,3,450,0,1,12,60000,manufacturer_spec,SRC_GPU04,SRC_GPU04
-GPU05,MSI Radeon RX 6600 MECH 2X 8G,MSI,Radeon-RX-6600-MECH-2X-8G,Radeon RX 6600,8,235,125,46,4,500,0,1,12,110000,manufacturer_spec,SRC_GPU05,SRC_GPU05
-GPU06,MSI GeForce RTX 2060 VENTUS 6G OC,MSI,GeForce-RTX-2060-VENTUS-6G-OC,GeForce RTX 2060,6,226,128,41,3,500,0,1,12,120000,manufacturer_spec,SRC_GPU06,SRC_GPU06
-GPU07,MSI GeForce RTX 3060 VENTUS 2X 12G OC,MSI,GeForce-RTX-3060-VENTUS-2X-12G-OC,GeForce RTX 3060,12,235,124,42,4,550,0,1,12,140000,manufacturer_spec,SRC_GPU07,SRC_GPU07
-GPU08,MSI GeForce RTX 3060 Ti VENTUS 2X OC,MSI,GeForce-RTX-3060-Ti-VENTUS-2X-OC,GeForce RTX 3060 Ti,8,232,124,52,4,600,0,2,12,180000,manufacturer_spec,SRC_GPU08,SRC_GPU08
-GPU09,MSI Radeon RX 6700 XT MECH 2X 12G OC,MSI,Radeon-RX-6700-XT-MECH-2X-12G-OC,Radeon RX 6700 XT,12,247,131,51,4,650,0,2,12,210000,manufacturer_spec,SRC_GPU09,SRC_GPU09
-GPU10,MSI GeForce RTX 4060 VENTUS 2X BLACK 8G OC,MSI,GeForce-RTX-4060-VENTUS-2X-BLACK-8G-OC,GeForce RTX 4060,8,199,120,41,4,550,0,1,12,250000,manufacturer_spec,SRC_GPU10,SRC_GPU10
-GPU11,MSI GTX 960 GAMING 2G,MSI,GTX-960-GAMING-2G,GeForce GTX 960,2,267,139,36,3,400,0,1,12,45000,manufacturer_spec,SRC_GPU11,SRC_GPU11
-GPU12,MSI GeForce RTX 3070 VENTUS 2X OC,MSI,GeForce-RTX-3070-VENTUS-2X-OC,GeForce RTX 3070,8,232,124,52,4,650,0,2,12,220000,manufacturer_spec,SRC_GPU12,SRC_GPU12
+﻿gpu_id,exact_model,manufacturer,sku,gpu_chip,vram_gb,length_mm,height_mm,thickness_mm,pcie_generation,required_system_w,connector_6pin_count,connector_8pin_count,directx_major,price_krw,spec_kind,source_id,connector_source_id,connector_16pin_count
+GPU01,MSI GeForce GT 1030 2G LP OC,MSI,GeForce-GT-1030-2G-LP-OC,GeForce GT 1030,2,159,69,19,3,300,0,0,12,30000,manufacturer_spec,SRC_GPU01,SRC_GPU01_POWER,0
+GPU02,MSI GeForce GTX 1050 Ti GAMING X 4G,MSI,GeForce-GTX-1050-Ti-GAMING-X-4G,GeForce GTX 1050 Ti,4,229,131,39,3,300,1,0,12,50000,manufacturer_spec,SRC_GPU02,SRC_GPU02,0
+GPU03,MSI GeForce GTX 1650 D6 VENTUS XS OCV1,MSI,GeForce-GTX-1650-D6-VENTUS-XS-OCV1,GeForce GTX 1650,4,179,115,42,3,300,1,0,12,55000,manufacturer_spec,SRC_GPU03,SRC_GPU03,0
+GPU04,MSI GeForce GTX 1660 SUPER VENTUS XS OC,MSI,GeForce-GTX-1660-SUPER-VENTUS-XS-OC,GeForce GTX 1660 SUPER,6,204,128,42,3,450,0,1,12,60000,manufacturer_spec,SRC_GPU04,SRC_GPU04,0
+GPU05,MSI Radeon RX 6600 MECH 2X 8G,MSI,Radeon-RX-6600-MECH-2X-8G,Radeon RX 6600,8,235,125,46,4,500,0,1,12,110000,manufacturer_spec,SRC_GPU05,SRC_GPU05,0
+GPU06,MSI GeForce RTX 2060 VENTUS 6G OC,MSI,GeForce-RTX-2060-VENTUS-6G-OC,GeForce RTX 2060,6,226,128,41,3,500,0,1,12,120000,manufacturer_spec,SRC_GPU06,SRC_GPU06,0
+GPU07,MSI GeForce RTX 3060 VENTUS 2X 12G OC,MSI,GeForce-RTX-3060-VENTUS-2X-12G-OC,GeForce RTX 3060,12,235,124,42,4,550,0,1,12,140000,manufacturer_spec,SRC_GPU07,SRC_GPU07,0
+GPU08,MSI GeForce RTX 3060 Ti VENTUS 2X OC,MSI,GeForce-RTX-3060-Ti-VENTUS-2X-OC,GeForce RTX 3060 Ti,8,232,124,52,4,600,0,2,12,180000,manufacturer_spec,SRC_GPU08,SRC_GPU08,0
+GPU09,MSI Radeon RX 6700 XT MECH 2X 12G OC,MSI,Radeon-RX-6700-XT-MECH-2X-12G-OC,Radeon RX 6700 XT,12,247,131,51,4,650,0,2,12,210000,manufacturer_spec,SRC_GPU09,SRC_GPU09,0
+GPU10,MSI GeForce RTX 4060 VENTUS 2X BLACK 8G OC,MSI,GeForce-RTX-4060-VENTUS-2X-BLACK-8G-OC,GeForce RTX 4060,8,199,120,41,4,550,0,1,12,250000,manufacturer_spec,SRC_GPU10,SRC_GPU10,0
+GPU11,MSI GTX 960 GAMING 2G,MSI,GTX-960-GAMING-2G,GeForce GTX 960,2,267,139,36,3,400,0,1,12,45000,manufacturer_spec,SRC_GPU11,SRC_GPU11,0
+GPU12,MSI GeForce RTX 3070 VENTUS 2X OC,MSI,GeForce-RTX-3070-VENTUS-2X-OC,GeForce RTX 3070,8,232,124,52,4,650,0,2,12,220000,manufacturer_spec,SRC_GPU12,SRC_GPU12,0
+GPUX0001,GeForce 8400 GS 1GB (가상 장착 프로필),가상 프로필,GeForce 8400 GS 1GB,GeForce 8400 GS,1,170,110,36,2,250,0,0,10,5000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0002,GeForce 9500 GT 1GB (가상 장착 프로필),가상 프로필,GeForce 9500 GT 1GB,GeForce 9500 GT,1,170,110,36,2,250,0,0,10,5000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0003,GeForce GT 210 1GB (가상 장착 프로필),가상 프로필,GeForce GT 210 1GB,GeForce GT 210,1,170,110,36,2,250,0,0,10,5000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0004,GeForce GT 220 1GB (가상 장착 프로필),가상 프로필,GeForce GT 220 1GB,GeForce GT 220,1,170,110,36,2,250,0,0,10,5000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0005,GeForce GT 240 1GB (가상 장착 프로필),가상 프로필,GeForce GT 240 1GB,GeForce GT 240,1,170,110,36,2,250,0,0,10,5000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0006,GeForce GT 430 1GB (가상 장착 프로필),가상 프로필,GeForce GT 430 1GB,GeForce GT 430,1,170,110,36,2,300,0,0,11,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0007,GeForce GT 520 1GB (가상 장착 프로필),가상 프로필,GeForce GT 520 1GB,GeForce GT 520,1,170,110,36,2,300,0,0,11,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0008,GeForce GT 610 1GB (가상 장착 프로필),가상 프로필,GeForce GT 610 1GB,GeForce GT 610,1,170,110,36,2,300,0,0,11,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0009,GeForce GT 620 1GB (가상 장착 프로필),가상 프로필,GeForce GT 620 1GB,GeForce GT 620,1,170,110,36,2,300,0,0,11,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0010,GeForce GT 630 2GB (가상 장착 프로필),가상 프로필,GeForce GT 630 2GB,GeForce GT 630,2,170,110,36,2,300,0,0,11,12000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0011,GeForce GT 710 2GB (가상 장착 프로필),가상 프로필,GeForce GT 710 2GB,GeForce GT 710,2,170,110,36,2,300,0,0,11,12000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0012,GeForce GT 730 2GB (가상 장착 프로필),가상 프로필,GeForce GT 730 2GB,GeForce GT 730,2,170,110,36,2,300,0,0,11,12000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0013,GeForce GTS 450 1GB (가상 장착 프로필),가상 프로필,GeForce GTS 450 1GB,GeForce GTS 450,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0014,GeForce GTX 460 1GB (가상 장착 프로필),가상 프로필,GeForce GTX 460 1GB,GeForce GTX 460,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0015,GeForce GTX 550 Ti 1GB (가상 장착 프로필),가상 프로필,GeForce GTX 550 Ti 1GB,GeForce GTX 550 Ti,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0016,GeForce GTX 560 1GB (가상 장착 프로필),가상 프로필,GeForce GTX 560 1GB,GeForce GTX 560,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0017,GeForce GTX 650 1GB (가상 장착 프로필),가상 프로필,GeForce GTX 650 1GB,GeForce GTX 650,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0018,GeForce GTX 650 Ti 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 650 Ti 2GB,GeForce GTX 650 Ti,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0019,GeForce GTX 750 1GB (가상 장착 프로필),가상 프로필,GeForce GTX 750 1GB,GeForce GTX 750,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0020,GeForce GTX 750 Ti 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 750 Ti 2GB,GeForce GTX 750 Ti,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0021,GeForce GTX 660 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 660 2GB,GeForce GTX 660,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0022,GeForce GTX 660 Ti 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 660 Ti 2GB,GeForce GTX 660 Ti,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0023,GeForce GTX 670 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 670 2GB,GeForce GTX 670,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0024,GeForce GTX 680 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 680 2GB,GeForce GTX 680,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0025,GeForce GTX 760 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 760 2GB,GeForce GTX 760,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0026,GeForce GTX 770 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 770 2GB,GeForce GTX 770,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0027,GeForce GTX 780 3GB (가상 장착 프로필),가상 프로필,GeForce GTX 780 3GB,GeForce GTX 780,3,245,125,42,3,500,1,1,12,92000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0028,GeForce GTX 780 Ti 3GB (가상 장착 프로필),가상 프로필,GeForce GTX 780 Ti 3GB,GeForce GTX 780 Ti,3,245,125,42,3,500,1,1,12,92000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0029,GeForce GTX 950 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 950 2GB,GeForce GTX 950,2,245,125,42,3,500,1,1,12,87000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0030,GeForce GTX 960 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 960 4GB,GeForce GTX 960,4,245,125,42,3,500,1,1,12,96000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0031,GeForce GTX 970 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 970 4GB,GeForce GTX 970,4,245,125,42,3,500,1,1,12,96000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0032,GeForce GTX 980 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 980 4GB,GeForce GTX 980,4,245,125,42,3,500,1,1,12,96000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0033,GeForce GTX 980 Ti 6GB (가상 장착 프로필),가상 프로필,GeForce GTX 980 Ti 6GB,GeForce GTX 980 Ti,6,245,125,42,3,500,1,1,12,105000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0034,GeForce GT 1030 2GB (가상 장착 프로필),가상 프로필,GeForce GT 1030 2GB,GeForce GT 1030,2,170,110,36,3,300,0,0,12,27000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0035,GeForce GTX 1050 2GB (가상 장착 프로필),가상 프로필,GeForce GTX 1050 2GB,GeForce GTX 1050,2,170,110,36,3,300,0,0,12,27000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0036,GeForce GTX 1630 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 1630 4GB,GeForce GTX 1630,4,170,110,36,3,300,0,0,12,36000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0037,GeForce GTX 1060 3GB (가상 장착 프로필),가상 프로필,GeForce GTX 1060 3GB,GeForce GTX 1060,3,245,125,42,3,450,0,1,12,163000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0038,GeForce GTX 1060 6GB (가상 장착 프로필),가상 프로필,GeForce GTX 1060 6GB,GeForce GTX 1060,6,245,125,42,3,450,0,1,12,177000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0039,GeForce GTX 1070 8GB (가상 장착 프로필),가상 프로필,GeForce GTX 1070 8GB,GeForce GTX 1070,8,245,125,42,3,450,0,1,12,186000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0040,GeForce GTX 1070 Ti 8GB (가상 장착 프로필),가상 프로필,GeForce GTX 1070 Ti 8GB,GeForce GTX 1070 Ti,8,245,125,42,3,450,0,1,12,186000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0041,GeForce GTX 1080 8GB (가상 장착 프로필),가상 프로필,GeForce GTX 1080 8GB,GeForce GTX 1080,8,245,125,42,3,450,0,1,12,186000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0042,GeForce GTX 1080 Ti 11GB (가상 장착 프로필),가상 프로필,GeForce GTX 1080 Ti 11GB,GeForce GTX 1080 Ti,11,245,125,42,3,450,0,1,12,199000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0043,GeForce GTX 1650 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 1650 4GB,GeForce GTX 1650,4,245,125,42,3,450,0,1,12,168000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0044,GeForce GTX 1650 SUPER 4GB (가상 장착 프로필),가상 프로필,GeForce GTX 1650 SUPER 4GB,GeForce GTX 1650 SUPER,4,245,125,42,3,450,0,1,12,168000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0045,GeForce GTX 1660 6GB (가상 장착 프로필),가상 프로필,GeForce GTX 1660 6GB,GeForce GTX 1660,6,245,125,42,3,450,0,1,12,177000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0046,GeForce GTX 1660 SUPER 6GB (가상 장착 프로필),가상 프로필,GeForce GTX 1660 SUPER 6GB,GeForce GTX 1660 SUPER,6,245,125,42,3,450,0,1,12,177000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0047,GeForce GTX 1660 Ti 6GB (가상 장착 프로필),가상 프로필,GeForce GTX 1660 Ti 6GB,GeForce GTX 1660 Ti,6,245,125,42,3,450,0,1,12,177000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0048,GeForce RTX 2060 6GB (가상 장착 프로필),가상 프로필,GeForce RTX 2060 6GB,GeForce RTX 2060,6,245,125,42,3,550,0,1,12,184000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0049,GeForce RTX 2060 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 2060 12GB,GeForce RTX 2060,12,245,125,42,3,550,0,1,12,211000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0050,GeForce RTX 2060 SUPER 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 2060 SUPER 8GB,GeForce RTX 2060 SUPER,8,245,125,42,3,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0051,GeForce RTX 2070 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 2070 8GB,GeForce RTX 2070,8,245,125,42,3,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0052,GeForce RTX 2070 SUPER 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 2070 SUPER 8GB,GeForce RTX 2070 SUPER,8,245,125,42,3,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0053,GeForce RTX 2080 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 2080 8GB,GeForce RTX 2080,8,245,125,42,3,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0054,GeForce RTX 2080 SUPER 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 2080 SUPER 8GB,GeForce RTX 2080 SUPER,8,245,125,42,3,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0055,GeForce RTX 2080 Ti 11GB (가상 장착 프로필),가상 프로필,GeForce RTX 2080 Ti 11GB,GeForce RTX 2080 Ti,11,245,125,42,3,550,0,1,12,207000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0056,GeForce RTX 3050 6GB (가상 장착 프로필),가상 프로필,GeForce RTX 3050 6GB,GeForce RTX 3050,6,245,125,42,4,550,0,1,12,184000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0057,GeForce RTX 3050 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 3050 8GB,GeForce RTX 3050,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0058,GeForce RTX 3060 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 3060 8GB,GeForce RTX 3060,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0059,GeForce RTX 3060 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 3060 12GB,GeForce RTX 3060,12,245,125,42,4,550,0,1,12,211000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0060,GeForce RTX 3060 Ti 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 3060 Ti 8GB,GeForce RTX 3060 Ti,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0061,GeForce RTX 3070 Ti 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 3070 Ti 8GB,GeForce RTX 3070 Ti,8,300,140,58,4,750,0,2,12,313000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0062,GeForce RTX 3080 10GB (가상 장착 프로필),가상 프로필,GeForce RTX 3080 10GB,GeForce RTX 3080,10,300,140,58,4,750,0,2,12,322000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0063,GeForce RTX 3080 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 3080 12GB,GeForce RTX 3080,12,300,140,58,4,750,0,2,12,331000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0064,GeForce RTX 3080 Ti 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 3080 Ti 12GB,GeForce RTX 3080 Ti,12,300,140,58,4,750,0,2,12,331000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0065,GeForce RTX 3090 24GB (가상 장착 프로필),가상 프로필,GeForce RTX 3090 24GB,GeForce RTX 3090,24,300,140,58,4,750,0,2,12,385000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0066,GeForce RTX 3090 Ti 24GB (가상 장착 프로필),가상 프로필,GeForce RTX 3090 Ti 24GB,GeForce RTX 3090 Ti,24,300,140,58,4,750,0,2,12,385000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0067,GeForce RTX 4060 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 4060 8GB,GeForce RTX 4060,8,245,125,42,4,550,0,1,12,298000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0068,GeForce RTX 4060 Ti 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 4060 Ti 8GB,GeForce RTX 4060 Ti,8,245,125,42,4,550,0,1,12,298000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0069,GeForce RTX 4060 Ti 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 4060 Ti 16GB,GeForce RTX 4060 Ti,16,245,125,42,4,550,0,1,12,334000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0070,GeForce RTX 4070 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 4070 12GB,GeForce RTX 4070,12,300,140,58,4,750,0,0,12,481000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0071,GeForce RTX 4070 SUPER 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 4070 SUPER 12GB,GeForce RTX 4070 SUPER,12,300,140,58,4,750,0,0,12,481000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0072,GeForce RTX 4070 Ti 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 4070 Ti 12GB,GeForce RTX 4070 Ti,12,300,140,58,4,750,0,0,12,481000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0073,GeForce RTX 4070 Ti SUPER 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 4070 Ti SUPER 16GB,GeForce RTX 4070 Ti SUPER,16,300,140,58,4,750,0,0,12,499000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0074,GeForce RTX 4080 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 4080 16GB,GeForce RTX 4080,16,300,140,58,4,750,0,0,12,499000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0075,GeForce RTX 4080 SUPER 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 4080 SUPER 16GB,GeForce RTX 4080 SUPER,16,300,140,58,4,750,0,0,12,499000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0076,GeForce RTX 4090 24GB (가상 장착 프로필),가상 프로필,GeForce RTX 4090 24GB,GeForce RTX 4090,24,335,150,70,4,850,0,0,12,1900000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0077,GeForce RTX 5050 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 5050 8GB,GeForce RTX 5050,8,300,140,58,5,650,0,0,12,456000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0078,GeForce RTX 5060 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 5060 8GB,GeForce RTX 5060,8,300,140,58,5,650,0,0,12,456000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0079,GeForce RTX 5060 Ti 8GB (가상 장착 프로필),가상 프로필,GeForce RTX 5060 Ti 8GB,GeForce RTX 5060 Ti,8,300,140,58,5,650,0,0,12,456000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0080,GeForce RTX 5060 Ti 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 5060 Ti 16GB,GeForce RTX 5060 Ti,16,300,140,58,5,650,0,0,12,492000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0081,GeForce RTX 5070 12GB (가상 장착 프로필),가상 프로필,GeForce RTX 5070 12GB,GeForce RTX 5070,12,300,140,58,5,650,0,0,12,474000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0082,GeForce RTX 5070 Ti 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 5070 Ti 16GB,GeForce RTX 5070 Ti,16,335,150,70,5,850,0,0,12,507000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0083,GeForce RTX 5080 16GB (가상 장착 프로필),가상 프로필,GeForce RTX 5080 16GB,GeForce RTX 5080,16,335,150,70,5,850,0,0,12,1450000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0084,GeForce RTX 5090 32GB (가상 장착 프로필),가상 프로필,GeForce RTX 5090 32GB,GeForce RTX 5090,32,335,150,70,5,1000,0,0,12,2800000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,1
+GPUX0085,Radeon HD 3450 1GB (가상 장착 프로필),가상 프로필,Radeon HD 3450 1GB,Radeon HD 3450,1,170,110,36,2,300,0,0,10,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0086,Radeon HD 4350 1GB (가상 장착 프로필),가상 프로필,Radeon HD 4350 1GB,Radeon HD 4350,1,170,110,36,2,300,0,0,10,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0087,Radeon HD 4670 1GB (가상 장착 프로필),가상 프로필,Radeon HD 4670 1GB,Radeon HD 4670,1,170,110,36,2,300,0,0,10,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0088,Radeon HD 5450 1GB (가상 장착 프로필),가상 프로필,Radeon HD 5450 1GB,Radeon HD 5450,1,170,110,36,2,300,0,0,10,8000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0089,Radeon HD 5670 1GB (가상 장착 프로필),가상 프로필,Radeon HD 5670 1GB,Radeon HD 5670,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0090,Radeon HD 5770 1GB (가상 장착 프로필),가상 프로필,Radeon HD 5770 1GB,Radeon HD 5770,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0091,Radeon HD 6850 1GB (가상 장착 프로필),가상 프로필,Radeon HD 6850 1GB,Radeon HD 6850,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0092,Radeon HD 6870 1GB (가상 장착 프로필),가상 프로필,Radeon HD 6870 1GB,Radeon HD 6870,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0093,Radeon HD 7750 1GB (가상 장착 프로필),가상 프로필,Radeon HD 7750 1GB,Radeon HD 7750,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0094,Radeon HD 7770 1GB (가상 장착 프로필),가상 프로필,Radeon HD 7770 1GB,Radeon HD 7770,1,245,125,42,2,400,1,0,11,30000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0095,Radeon HD 7850 2GB (가상 장착 프로필),가상 프로필,Radeon HD 7850 2GB,Radeon HD 7850,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0096,Radeon HD 7870 2GB (가상 장착 프로필),가상 프로필,Radeon HD 7870 2GB,Radeon HD 7870,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0097,Radeon HD 7950 3GB (가상 장착 프로필),가상 프로필,Radeon HD 7950 3GB,Radeon HD 7950,3,245,125,42,2,400,1,0,11,39000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0098,Radeon HD 7970 3GB (가상 장착 프로필),가상 프로필,Radeon HD 7970 3GB,Radeon HD 7970,3,245,125,42,2,400,1,0,11,39000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0099,Radeon R7 240 2GB (가상 장착 프로필),가상 프로필,Radeon R7 240 2GB,Radeon R7 240,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0100,Radeon R7 250 2GB (가상 장착 프로필),가상 프로필,Radeon R7 250 2GB,Radeon R7 250,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0101,Radeon R7 260X 2GB (가상 장착 프로필),가상 프로필,Radeon R7 260X 2GB,Radeon R7 260X,2,245,125,42,2,400,1,0,11,35000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0102,Radeon R9 270 2GB (가상 장착 프로필),가상 프로필,Radeon R9 270 2GB,Radeon R9 270,2,245,125,42,3,550,1,1,12,91000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0103,Radeon R9 270X 2GB (가상 장착 프로필),가상 프로필,Radeon R9 270X 2GB,Radeon R9 270X,2,245,125,42,3,550,1,1,12,91000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0104,Radeon R9 280 3GB (가상 장착 프로필),가상 프로필,Radeon R9 280 3GB,Radeon R9 280,3,245,125,42,3,550,1,1,12,96000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0105,Radeon R9 280X 3GB (가상 장착 프로필),가상 프로필,Radeon R9 280X 3GB,Radeon R9 280X,3,245,125,42,3,550,1,1,12,96000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0106,Radeon R9 290 4GB (가상 장착 프로필),가상 프로필,Radeon R9 290 4GB,Radeon R9 290,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0107,Radeon R9 380 4GB (가상 장착 프로필),가상 프로필,Radeon R9 380 4GB,Radeon R9 380,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0108,Radeon R9 390 8GB (가상 장착 프로필),가상 프로필,Radeon R9 390 8GB,Radeon R9 390,8,245,125,42,3,550,1,1,12,118000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0109,Radeon R9 Fury X 4GB (가상 장착 프로필),가상 프로필,Radeon R9 Fury X 4GB,Radeon R9 Fury X,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0110,Radeon RX 460 2GB (가상 장착 프로필),가상 프로필,Radeon RX 460 2GB,Radeon RX 460,2,245,125,42,3,550,1,1,12,91000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0111,Radeon RX 470 4GB (가상 장착 프로필),가상 프로필,Radeon RX 470 4GB,Radeon RX 470,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0112,Radeon RX 480 8GB (가상 장착 프로필),가상 프로필,Radeon RX 480 8GB,Radeon RX 480,8,245,125,42,3,550,1,1,12,118000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0113,Radeon RX 550 4GB (가상 장착 프로필),가상 프로필,Radeon RX 550 4GB,Radeon RX 550,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0114,Radeon RX 560 4GB (가상 장착 프로필),가상 프로필,Radeon RX 560 4GB,Radeon RX 560,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0115,Radeon RX 570 4GB (가상 장착 프로필),가상 프로필,Radeon RX 570 4GB,Radeon RX 570,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0116,Radeon RX 570 8GB (가상 장착 프로필),가상 프로필,Radeon RX 570 8GB,Radeon RX 570,8,245,125,42,3,550,1,1,12,118000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0117,Radeon RX 580 4GB (가상 장착 프로필),가상 프로필,Radeon RX 580 4GB,Radeon RX 580,4,245,125,42,3,550,1,1,12,100000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0118,Radeon RX 580 8GB (가상 장착 프로필),가상 프로필,Radeon RX 580 8GB,Radeon RX 580,8,245,125,42,3,550,1,1,12,118000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0119,Radeon RX 590 8GB (가상 장착 프로필),가상 프로필,Radeon RX 590 8GB,Radeon RX 590,8,245,125,42,3,550,1,1,12,118000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0120,Radeon RX Vega 56 8GB (가상 장착 프로필),가상 프로필,Radeon RX Vega 56 8GB,Radeon RX Vega 56,8,300,140,58,3,650,0,2,12,201000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0121,Radeon RX Vega 64 8GB (가상 장착 프로필),가상 프로필,Radeon RX Vega 64 8GB,Radeon RX Vega 64,8,300,140,58,3,650,0,2,12,201000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0122,Radeon VII 16GB (가상 장착 프로필),가상 프로필,Radeon VII 16GB,Radeon VII,16,300,140,58,3,650,0,2,12,237000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0123,Radeon RX 5500 XT 4GB (가상 장착 프로필),가상 프로필,Radeon RX 5500 XT 4GB,Radeon RX 5500 XT,4,245,125,42,4,550,0,1,12,175000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0124,Radeon RX 5500 XT 8GB (가상 장착 프로필),가상 프로필,Radeon RX 5500 XT 8GB,Radeon RX 5500 XT,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0125,Radeon RX 5600 XT 6GB (가상 장착 프로필),가상 프로필,Radeon RX 5600 XT 6GB,Radeon RX 5600 XT,6,245,125,42,4,550,0,1,12,184000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0126,Radeon RX 5700 8GB (가상 장착 프로필),가상 프로필,Radeon RX 5700 8GB,Radeon RX 5700,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0127,Radeon RX 5700 XT 8GB (가상 장착 프로필),가상 프로필,Radeon RX 5700 XT 8GB,Radeon RX 5700 XT,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0128,Radeon RX 6400 4GB (가상 장착 프로필),가상 프로필,Radeon RX 6400 4GB,Radeon RX 6400,4,245,125,42,4,550,0,1,12,175000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0129,Radeon RX 6500 XT 4GB (가상 장착 프로필),가상 프로필,Radeon RX 6500 XT 4GB,Radeon RX 6500 XT,4,245,125,42,4,550,0,1,12,175000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0130,Radeon RX 6600 8GB (가상 장착 프로필),가상 프로필,Radeon RX 6600 8GB,Radeon RX 6600,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0131,Radeon RX 6600 XT 8GB (가상 장착 프로필),가상 프로필,Radeon RX 6600 XT 8GB,Radeon RX 6600 XT,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0132,Radeon RX 6650 XT 8GB (가상 장착 프로필),가상 프로필,Radeon RX 6650 XT 8GB,Radeon RX 6650 XT,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0133,Radeon RX 6700 10GB (가상 장착 프로필),가상 프로필,Radeon RX 6700 10GB,Radeon RX 6700,10,245,125,42,4,550,0,1,12,202000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0134,Radeon RX 6750 XT 12GB (가상 장착 프로필),가상 프로필,Radeon RX 6750 XT 12GB,Radeon RX 6750 XT,12,300,140,58,4,750,0,2,12,331000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0135,Radeon RX 6800 16GB (가상 장착 프로필),가상 프로필,Radeon RX 6800 16GB,Radeon RX 6800,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0136,Radeon RX 6800 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 6800 XT 16GB,Radeon RX 6800 XT,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0137,Radeon RX 6900 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 6900 XT 16GB,Radeon RX 6900 XT,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0138,Radeon RX 6950 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 6950 XT 16GB,Radeon RX 6950 XT,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0139,Radeon RX 7700 XT 12GB (가상 장착 프로필),가상 프로필,Radeon RX 7700 XT 12GB,Radeon RX 7700 XT,12,300,140,58,4,750,0,2,12,331000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0140,Radeon RX 7800 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 7800 XT 16GB,Radeon RX 7800 XT,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0141,Radeon RX 7900 GRE 16GB (가상 장착 프로필),가상 프로필,Radeon RX 7900 GRE 16GB,Radeon RX 7900 GRE,16,300,140,58,4,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0142,Radeon RX 7900 XT 20GB (가상 장착 프로필),가상 프로필,Radeon RX 7900 XT 20GB,Radeon RX 7900 XT,20,300,140,58,4,750,0,2,12,367000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0143,Radeon RX 7900 XTX 24GB (가상 장착 프로필),가상 프로필,Radeon RX 7900 XTX 24GB,Radeon RX 7900 XTX,24,300,140,58,4,750,0,2,12,385000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0144,Radeon RX 7600 8GB (가상 장착 프로필),가상 프로필,Radeon RX 7600 8GB,Radeon RX 7600,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0145,Radeon RX 7600 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 7600 XT 16GB,Radeon RX 7600 XT,16,245,125,42,4,550,0,1,12,229000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0146,Radeon RX 9060 XT 8GB (가상 장착 프로필),가상 프로필,Radeon RX 9060 XT 8GB,Radeon RX 9060 XT,8,245,125,42,5,550,0,1,12,298000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0147,Radeon RX 9060 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 9060 XT 16GB,Radeon RX 9060 XT,16,245,125,42,5,550,0,1,12,334000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0148,Radeon RX 9070 16GB (가상 장착 프로필),가상 프로필,Radeon RX 9070 16GB,Radeon RX 9070,16,300,140,58,5,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0149,Radeon RX 9070 XT 16GB (가상 장착 프로필),가상 프로필,Radeon RX 9070 XT 16GB,Radeon RX 9070 XT,16,300,140,58,5,750,0,2,12,349000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0150,Arc A310 4GB (가상 장착 프로필),가상 프로필,Arc A310 4GB,Arc A310,4,170,110,36,4,350,0,1,12,85000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0151,Arc A380 6GB (가상 장착 프로필),가상 프로필,Arc A380 6GB,Arc A380,6,170,110,36,4,350,0,1,12,94000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0152,Arc A580 8GB (가상 장착 프로필),가상 프로필,Arc A580 8GB,Arc A580,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0153,Arc A750 8GB (가상 장착 프로필),가상 프로필,Arc A750 8GB,Arc A750,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0154,Arc A770 8GB (가상 장착 프로필),가상 프로필,Arc A770 8GB,Arc A770,8,245,125,42,4,550,0,1,12,193000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0155,Arc A770 16GB (가상 장착 프로필),가상 프로필,Arc A770 16GB,Arc A770,16,245,125,42,4,550,0,1,12,229000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0156,Arc B570 10GB (가상 장착 프로필),가상 프로필,Arc B570 10GB,Arc B570,10,245,125,42,4,550,0,1,12,202000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0
+GPUX0157,Arc B580 12GB (가상 장착 프로필),가상 프로필,Arc B580 12GB,Arc B580,12,245,125,42,4,550,0,1,12,211000,synthetic_profile,SRC_EXP_SIM,SRC_EXP_SIM,0

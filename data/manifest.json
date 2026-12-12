@@ -1,12 +1,12 @@
 {
-  "dataset_version": "2.0.0",
-  "generated_date": "2026-12-11",
-  "seed": 20261211,
+  "dataset_version": "3.2.0-simulation-expansion",
+  "generated_date": "2026-12-12",
+  "seed": 20261212,
   "synthetic_prices": true,
-  "scope": "teaching_simulation_not_real_purchase_advice",
+  "scope": "teaching_simulation_with_synthetic_hardware_profiles_not_real_purchase_advice",
   "tables": {
     "cpus": {
-      "rows": 7,
+      "rows": 167,
       "primary_key": "cpu_id",
       "columns": [
         "cpu_id",
@@ -18,7 +18,7 @@
       ]
     },
     "gpus": {
-      "rows": 12,
+      "rows": 169,
       "primary_key": "gpu_id",
       "columns": [
         "gpu_id",
@@ -38,11 +38,12 @@
         "price_krw",
         "spec_kind",
         "source_id",
-        "connector_source_id"
+        "connector_source_id",
+        "connector_16pin_count"
       ]
     },
     "ram": {
-      "rows": 8,
+      "rows": 176,
       "primary_key": "ram_id",
       "columns": [
         "ram_id",
@@ -59,7 +60,7 @@
       ]
     },
     "storage": {
-      "rows": 6,
+      "rows": 96,
       "primary_key": "storage_id",
       "columns": [
         "storage_id",
@@ -72,7 +73,7 @@
       ]
     },
     "psus": {
-      "rows": 7,
+      "rows": 94,
       "primary_key": "psu_id",
       "columns": [
         "psu_id",
@@ -89,11 +90,12 @@
         "price_krw",
         "spec_kind",
         "upgrade_available",
-        "source_id"
+        "source_id",
+        "pcie_16pin_count"
       ]
     },
     "motherboards": {
-      "rows": 4,
+      "rows": 56,
       "primary_key": "board_id",
       "columns": [
         "board_id",
@@ -112,7 +114,7 @@
       ]
     },
     "cases": {
-      "rows": 4,
+      "rows": 58,
       "primary_key": "case_id",
       "columns": [
         "case_id",
@@ -131,7 +133,7 @@
       ]
     },
     "used_pcs": {
-      "rows": 35,
+      "rows": 455,
       "primary_key": "pc_id",
       "columns": [
         "pc_id",
@@ -159,7 +161,7 @@
       ]
     },
     "game_hardware_support": {
-      "rows": 114,
+      "rows": 2016,
       "primary_key": "support_id",
       "columns": [
         "support_id",
@@ -174,7 +176,7 @@
       ]
     },
     "sources": {
-      "rows": 37,
+      "rows": 39,
       "primary_key": "source_id",
       "columns": [
         "source_id",
@@ -189,16 +191,16 @@
     }
   },
   "sha256": {
-    "data/cases.csv": "9d3a4ccff387417968e0bf814cc86de8becf5bc8c7ac7d0be063dc7cfbba629f",
-    "data/cpus.csv": "72c8d239481eac255a27782345035046ba3c62d8a3fae8d8f0eae8c80fc8f651",
-    "data/game_hardware_support.csv": "e637a8f4e32231e35b6c71c286b3848e44b1b64e88fb71c069800da6a63cb766",
-    "data/gpus.csv": "942f8a49f4bcdf39c54c135d816c0a4cec8723441712a1a373777d205221e915",
-    "data/motherboards.csv": "2841aae21d5271cfc20fcd8c290f3b857df2b5187263fedfaf0aa0724f14e049",
-    "data/psus.csv": "fb876c7d92ece5736fde1065ae4f8eb91193fba7a5c222776a57979bbf22ea75",
-    "data/ram.csv": "49ac441cff1d8508e17675a28be69f739ab609aa424849acf80a27a23d6e94ac",
-    "data/sources.csv": "d8d21b5da8dba8fa7cb116c7d42370453e49aa94e2e1b4f0432632c40f88ddcd",
-    "data/storage.csv": "8427f5911a93e94dcfb73030675d0c91f616e819ba25e996c5ea67d636c08ca3",
-    "data/used_pcs.csv": "4792974ee4ad6cc2ec23e2a6b4ea66d0887e3584416ad2619ecd029b6e4988da",
+    "data/cases.csv": "c1b6abdd39075908803f31a2010bc2329ca396951df974015c97f7b0d48fa375",
+    "data/cpus.csv": "b7bd807348c9d03f575639a482a81ab9bc6bf9dcb3a9ae227406212d1e63847b",
+    "data/game_hardware_support.csv": "4e0c6010ce41667ac11f1c007768809820977b976b710fd8679c374c8454eb1f",
+    "data/gpus.csv": "cb607645930a92fbf094e658981e3790d1f7c28322f8a51e4d4c6ae05805fc58",
+    "data/motherboards.csv": "3b98ff1e84b9a9fafeb2b806e52e6b1441aa9f8146b997df40ca0a3b5ae62bbe",
+    "data/psus.csv": "6b4bde6a94348bc7e8253763a3f6bf4e91ac0319d9c24ca740af7070a96c2cee",
+    "data/ram.csv": "0ab7eb699b8cb8e1dfdb4326ed5a5a36783902005d35b763f43d5cefdcdaab4f",
+    "data/sources.csv": "f8efffa6a51fae7024df64f00a3bcb3277d54b41e1e77ae88c16d6b989672230",
+    "data/storage.csv": "b6706f47e1c016516c1282fdacf84f3f5f33852a58da974334590ba656255eb2",
+    "data/used_pcs.csv": "3e8dc15b4680d97ad44e79f394b3eb729145f7d296363cfc471a68ee7377d0ea",
     "knowledge/rules.json": "fadee3ad08e64553d8bc08c61596b044801bb1be1a49c3a20399664e7ee39431"
   }
 }

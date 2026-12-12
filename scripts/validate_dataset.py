@@ -24,10 +24,11 @@ def load_tables(root=ROOT):
 
 
 def allocate_connectors(gpu, psu):
-    """A 6+2 plug can serve one socket, never both a 6-pin and an 8-pin socket."""
+    """Allocate 6+2 and virtual 16-pin connectors independently, once each."""
     missing6 = max(0, int(gpu["connector_6pin_count"]) - int(psu["pcie_6pin_count"]))
     missing8 = max(0, int(gpu["connector_8pin_count"]) - int(psu["pcie_8pin_count"]))
-    return missing6 + missing8 <= int(psu["pcie_6plus2pin_count"])
+    return (missing6 + missing8 <= int(psu["pcie_6plus2pin_count"])
+            and int(gpu.get("connector_16pin_count", 0)) <= int(psu.get("pcie_16pin_count", 0)))
 
 
 def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budget=None, excluded=()):

@@ -1,0 +1,88 @@
+"""Offline dialogue and model-produced goal repair tests (no live API)."""
+import unittest
+from rescue_dialogue import accepted_proposal, context_for, response_text
+
+
+class DialogueTests(unittest.TestCase):
+    def test_proposal_must_match_validated_need(self):
+        proposal = {'need':'budget', 'message':'예산은 얼마까지 생각하세요?'}
+        self.assertIsNone(accepted_proposal(proposal, 'inventory'))
+        self.assertEqual(accepted_proposal(proposal, 'budget'), proposal['message'])
+
+    def test_unsafe_or_invalid_proposal(self):
+        for text in ('https://example.com', '비밀키 sk-test-secret', '{"bad":true}', ' '):
+            self.assertIsNone(response_text({'type':'dialogue','message':text}, 'budget'))
+
+    def test_context_does_not_forget_known_parts(self):
+        goal = {'mode':'optimize','game_id':'valorant','budget_krw':300000,
+                'owned_inventory':{'gpu':'GPU02'},'reported_inventory':{'gpu':'GTX 1060'}}
+        data = context_for('CPU도 바꿔야 해?', [{'user':'GTX 1060 보유'}], goal, 'NEEDS_INFO', {}, 'remaining_inventory')
+        self.assertEqual(data['known_parts']['gpu'], 'GTX 1060')
+        self.assertNotIn('gpu', data['missing_parts'])
+        self.assertEqual(data['goal']['budget_krw'], 300000)
+        self.assertEqual(data['recent_turns'][0]['user'], 'GTX 1060 보유')
+
+    def test_result_keeps_verified_facts(self):
+        data = context_for('견적 알려줘', [], {}, 'NEEDS_INFO',
+                           {'rows':[{'total':223000,'status':'UNKNOWN','checks':{'GPU':'UNKNOWN'}}]})
+        self.assertEqual(data['result']['best']['total'],223000)
+        self.assertEqual(data['result']['best']['checks']['GPU'],'UNKNOWN')
+
+
+class IntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from rescue_build import AssemblyMarket
+            from rescue_agent import run_agent
+        except ModuleNotFoundError as exc:
+            raise unittest.SkipTest('Requires the complete RAISE project: '+str(exc))
+        cls.market = AssemblyMarket()
+        cls.run = staticmethod(run_agent)
+
+    def test_bad_model_json_is_repaired_not_blamed_on_user(self):
+        seen = []
+        class Model:
+            supports_dialogue = True
+            def __call__(self, prompt, payload, timeout, phase):
+                seen.append((phase,payload))
+                if phase == 'dialogue':
+                    return {'type':'dialogue','message':'예산은 얼마까지 생각하고 계세요?'}
+                if payload.get('goal_repair'):
+                    return {'type':'goal','game_id':'valorant',
+                            'followup':{'need':'budget','message':'발로란트용이군요. 예산은 얼마인가요?'}}
+                return {'type':'goal','game_id':'valorant','budget_krw':'bad'}
+        result = self.run(self.market, Model(), '발로란트용 컴퓨터 맞춰줘')
+        self.assertEqual(result['status'],'NEEDS_INFO')
+        self.assertEqual(result['needs'],'budget')
+        self.assertEqual(result['calls'],2)
+        self.assertEqual(seen[1][1]['goal_repair']['code'],'INVALID_NUMBER')
+        self.assertIn('예산',result['message'])
+        self.assertEqual(result['goal']['game_id'],'valorant')
+
+    def test_repair_is_bounded(self):
+        class Model:
+            supports_dialogue=True
+            def __call__(self,*args):
+                return {'type':'goal','game_id':'valorant','budget_krw':'bad'}
+        result=self.run(self.market, Model(),'발로란트 컴퓨터 맞춰줘')
+        self.assertEqual(result['status'],'ERROR')
+        self.assertEqual(result['calls'],2)
+        self.assertIn('Gemini',result['message'])
+
+    def test_question_generated_in_same_goal_call(self):
+        class Model:
+            supports_dialogue=True
+            def __call__(self,prompt,payload,timeout,phase):
+                if phase != 'goal':
+                    raise AssertionError('unnecessary extra call')
+                return {'type':'goal','game_id':'valorant','budget_krw':300000,
+                        'followup':{'need':'inventory','message':'30만원 예산이군요. 이미 가지고 있는 부품이 있나요?'}}
+        result=self.run(self.market, Model(),'발로란트 30만원',ask_about_inventory=True)
+        self.assertEqual(result['status'],'NEEDS_INFO')
+        self.assertEqual(result['calls'],1)
+        self.assertIn('30만원',result['message'])
+
+
+if __name__=='__main__':
+    unittest.main()

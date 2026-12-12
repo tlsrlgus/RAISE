@@ -2,6 +2,7 @@
 import json
 import re
 from itertools import product
+from rescue_scale import legacy_optimize
 from time import monotonic
 
 import numpy as np
@@ -166,6 +167,8 @@ class Market:
         source_ids = {v for kind, pid in ids.items() for k, v in self.catalog[kind].get(pid, {}).items()
                       if k.endswith("source_id")}
         source_ids.add(pc["scenario_source_id"])
+        if goal.get("game_id") and "SRC_EXP_SIM" in source_ids:
+            source_ids.add("SRC_EXP_GAME")
         return dict(pc_id=pc_id, total=total, base=int(pc["price_krw"]), plan=changes, costs=costs,
                     checks=checks, status=verdict(checks),
                     parts=[dict(part=LABELS[k], before=self.model(k, pc[k + "_id"]),
@@ -196,7 +199,8 @@ class Market:
             checks["기본 구성 부팅 가정"] = ("PASS" if pc["initial_boot_status"] ==
                                        rules["RULE_HW_CPU_BOOT"]["value"] else "UNKNOWN")
         connector_fields = [(gpu, "connector_6pin_count"), (gpu, "connector_8pin_count"),
-                            (psu, "pcie_6pin_count"), (psu, "pcie_8pin_count"), (psu, "pcie_6plus2pin_count")]
+                            (psu, "pcie_6pin_count"), (psu, "pcie_8pin_count"), (psu, "pcie_6plus2pin_count"),
+                            (gpu, "connector_16pin_count"), (psu, "pcie_16pin_count")]
         checks["GPU 전원 커넥터"] = ("UNKNOWN" if any(missing(p.get(k)) for p,k in connector_fields)
                                  else "PASS" if allocate_connectors(gpu, psu) else "FAIL")
         interface = ssd.get("interface")
@@ -256,48 +260,4 @@ class Market:
         return judge(compare, actual, rule["value"])
 
     def optimize(self, candidates, goal, rules, deadline):
-        catalog = self.replacements(goal)
-        best, unknown, failures = [], [], []
-        evaluated = pruned = 0
-        for candidate in candidates:
-            pc_id = candidate["pc_id"]
-            pc = self.pcs[pc_id]
-            alternatives = [sorted(set(catalog.get(k, {})) | {pc[k + "_id"]}) for k in REPLACE]
-            combinations = list(product(*alternatives))
-            costs = np.asarray([[self.cost(pc, k, pid) for k, pid in zip(REPLACE, combo)]
-                                for combo in combinations], dtype=np.int64)
-            totals = costs.sum(axis=1) + candidate["base"]
-            changed = np.count_nonzero(np.asarray(combinations) != [pc[k + "_id"] for k in REPLACE], axis=1)
-            priority = np.lexsort((np.arange(len(totals)), changed, totals))
-            winner = unresolved = failed = None
-            for offset, index in enumerate(priority):
-                if monotonic() >= deadline:
-                    raise TimeoutError
-                total = int(totals[index])
-                if (goal["budget_krw"] is not None and total > goal["budget_krw"]) or (winner and total > winner["total"]):
-                    pruned += len(priority) - offset
-                    break
-                ids = {kind: pc[kind + "_id"] for kind in PARTS}
-                ids.update(zip(REPLACE, combinations[index]))
-                checks = self.checks(pc, ids, goal, rules)
-                status = verdict(checks)
-                evaluated += 1
-                plan = {k: ids[k] for k in REPLACE if ids[k] != pc[k + "_id"]}
-                if status == "PASS" and winner is None:
-                    winner = self.report(pc_id, plan, goal, rules)
-                elif status == "UNKNOWN" and unresolved is None:
-                    unresolved = dict(pc_id=pc_id, total=total, reasons=[k for k,v in checks.items() if v=="UNKNOWN"])
-                elif status == "FAIL" and failed is None:
-                    failed = dict(pc_id=pc_id, reasons=[k for k,v in checks.items() if v=="FAIL"])
-            if winner:
-                best.append(winner)
-            if unresolved:
-                unknown.append(unresolved)
-            if failed and not winner:
-                failures.append(failed)
-        best.sort(key=lambda row: (row["total"], len(row["plan"]), row["pc_id"]))
-        unknown.sort(key=lambda row: (row["total"], row["pc_id"]))
-        pending = bool(unknown and (not best or unknown[0]["total"] <= best[0]["total"]))
-        status = "NEEDS_INFO" if pending else "VERIFIED" if best else "INFEASIBLE"
-        return dict(status=status, rows=best, unknown=unknown, failures=failures,
-                    evaluated=evaluated, pruned=pruned, count=len(candidates), complete=True)
+        return legacy_optimize(self, candidates, goal, rules, deadline, REPLACE, PARTS)

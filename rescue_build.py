@@ -1,5 +1,6 @@
 """Assembly market using the existing product catalog, RAG and hardware checks."""
 from itertools import product
+from rescue_scale import assembly_optimize
 from time import monotonic
 import json
 import re
@@ -118,7 +119,7 @@ class AssemblyMarket(Market):
         if kind == "case":
             return {key: item for key, item in self.catalog[kind].items() if "cooler_height_limit_mm" in item}
         if kind == "psu":
-            return {key: item for key, item in self.catalog[kind].items() if item["spec_kind"] == "manufacturer_spec"}
+            return {key: item for key, item in self.catalog[kind].items() if item["spec_kind"] == "manufacturer_spec" or (item.get("source_id") == "SRC_EXP_SIM" and item.get("upgrade_available") == "yes")}
         return self.catalog[kind]
 
     def product_name(self, kind, pid):
@@ -254,6 +255,8 @@ class AssemblyMarket(Market):
                       if field.endswith("source_id")}
         source_ids.update(v for key,v in bundle.items() if key.endswith("source_id"))
         source_ids.update(row["source"] for row in selection.values() if row["source"])
+        if goal.get("game_id") and "SRC_EXP_SIM" in source_ids:
+            source_ids.add("SRC_EXP_GAME")
         costs = {kind: row["price"] for kind, row in selection.items()}
         total = None if partial or None in costs.values() else int(np.sum(list(costs.values()), dtype=np.int64))
         return dict(pc_id=" · ".join(plan.values()), total=total, base=0, plan=plan, costs=costs, parts=parts,
@@ -262,45 +265,4 @@ class AssemblyMarket(Market):
                     partial=partial)
 
     def optimize_builds(self, options, goal, rules, deadline):
-        groups = [list(options[k].values()) for k in SLOTS]
-        empty = [SLOT_LABELS[k] for k in SLOTS if not options[k]]
-        combinations = list(product(*groups))
-        # Unknown prices contribute only to a conservative lower bound. Reported totals stay unknown.
-        lower = np.array([[row["price"] if row["price"] is not None else 0 for row in combo]
-                          for combo in combinations], dtype=np.int64).reshape(-1, len(SLOTS)).sum(axis=1)
-        bought = np.array([sum(not row["owned"] for row in combo) for combo in combinations])
-        order = np.lexsort((np.arange(len(combinations)), bought, lower))
-        # Input grouping is sorted by stable option ID by the caller.
-        verified, unknown, failures = [], [], {}
-        evaluated = pruned = 0
-        for offset, i in enumerate(order):
-            if monotonic() >= deadline:
-                raise TimeoutError
-            selection = dict(zip(SLOTS, combinations[i], strict=True))
-            bound = int(lower[i])
-            if goal["budget_krw"] is not None and bound > goal["budget_krw"]:
-                pruned = len(order) - offset
-                break
-            checks = self.build_checks(selection, goal, rules)
-            outcome = verdict(checks)
-            evaluated += 1
-            if outcome == "PASS":
-                verified.append(selection)
-            elif outcome == "UNKNOWN" and len(unknown) < 10:
-                unknown.append(dict(pc_id=" · ".join(row["ref"] for row in selection.values()), total=bound,
-                                    reasons=[key for key,state in checks.items() if state == "UNKNOWN"]))
-            elif outcome == "FAIL":
-                for key, state in checks.items():
-                    if state == "FAIL":
-                        failures[key] = failures.get(key, 0) + 1
-        rows = [self.build_report(selection, goal, rules) for selection in verified[:35]]
-        unresolved = bool(unknown and (not rows or unknown[0]["total"] <= rows[0]["total"]))
-        status = "NEEDS_INFO" if unresolved else "VERIFIED" if rows else "INFEASIBLE"
-        tied = sum(sum(row["price"] for row in selection.values()) == rows[0]["total"]
-                   for selection in verified) if rows else 0
-        runtime = goal.get("runtime_profile")
-        os_basis = ("시연에서는 Windows 10 22H2(64비트)가 설치된 것으로 가정했어요." if runtime is None
-                    else "말씀하신 운영체제로 확인했어요. " + runtime.get("os", "버전 미확인"))
-        return dict(status=status, rows=rows, unknown=unknown, failure_counts=failures, missing_slots=empty,
-                    count=len(combinations), evaluated=evaluated, pruned=pruned, complete=True,
-                    tied_count=tied, os_scenario=os_basis)
+        return assembly_optimize(self, options, goal, rules, deadline, SLOTS, SLOT_LABELS, RELATIONS)

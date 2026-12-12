@@ -1,8 +1,95 @@
-﻿psu_id,exact_model,display_name,rated_w,form_factor,depth_mm,pcie_6pin_count,pcie_8pin_count,pcie_6plus2pin_count,eps_8pin_count,sata_power_count,price_krw,spec_kind,upgrade_available,source_id
-PSU01,unknown,가상 ATX 350W·GPU 보조전원 없음,350,ATX,140,0,0,0,1,5,20000,synthetic_profile,no,SRC_SCENARIO
-PSU02,MSI MAG A500DN,MSI MAG A500DN,500,ATX,150,0,0,2,1,5,35000,manufacturer_spec,yes,SRC_PSU02
-PSU03,MSI MAG A550BN,MSI MAG A550BN,550,ATX,140,0,0,2,1,5,45000,manufacturer_spec,yes,SRC_PSU03
-PSU04,MSI MAG A650BN,MSI MAG A650BN,650,ATX,140,0,0,2,1,5,50000,manufacturer_spec,yes,SRC_PSU04
-PSU05,MSI MAG A750BN PCIE5,MSI MAG A750BN PCIE5,750,ATX,140,0,0,2,2,5,60000,manufacturer_spec,yes,SRC_PSU05
-PSU06,Corsair CV450 CP-9020209-NA,Corsair CV450 CP-9020209-NA,450,ATX,125,0,0,2,1,6,42000,manufacturer_spec,yes,SRC_PSU06
-PSU07,unknown,가상 TFX 300W·GPU 보조전원 없음,300,TFX,175,0,0,0,1,5,25000,synthetic_profile,no,SRC_SCENARIO
+﻿psu_id,exact_model,display_name,rated_w,form_factor,depth_mm,pcie_6pin_count,pcie_8pin_count,pcie_6plus2pin_count,eps_8pin_count,sata_power_count,price_krw,spec_kind,upgrade_available,source_id,pcie_16pin_count
+PSU01,unknown,가상 ATX 350W·GPU 보조전원 없음,350,ATX,140,0,0,0,1,5,20000,synthetic_profile,no,SRC_SCENARIO,0
+PSU02,MSI MAG A500DN,MSI MAG A500DN,500,ATX,150,0,0,2,1,5,35000,manufacturer_spec,yes,SRC_PSU02,0
+PSU03,MSI MAG A550BN,MSI MAG A550BN,550,ATX,140,0,0,2,1,5,45000,manufacturer_spec,yes,SRC_PSU03,0
+PSU04,MSI MAG A650BN,MSI MAG A650BN,650,ATX,140,0,0,2,1,5,50000,manufacturer_spec,yes,SRC_PSU04,0
+PSU05,MSI MAG A750BN PCIE5,MSI MAG A750BN PCIE5,750,ATX,140,0,0,2,2,5,60000,manufacturer_spec,yes,SRC_PSU05,0
+PSU06,Corsair CV450 CP-9020209-NA,Corsair CV450 CP-9020209-NA,450,ATX,125,0,0,2,1,6,42000,manufacturer_spec,yes,SRC_PSU06,0
+PSU07,unknown,가상 TFX 300W·GPU 보조전원 없음,300,TFX,175,0,0,0,1,5,25000,synthetic_profile,no,SRC_SCENARIO,0
+PSUX0001,가상 ATX 250W 기본,가상 ATX 250W 기본,250,ATX,140,0,0,0,1,5,22000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0002,가상 ATX 250W 고커넥터,가상 ATX 250W 고커넥터,250,ATX,140,0,0,1,1,5,29000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0003,가상 ATX 300W 기본,가상 ATX 300W 기본,300,ATX,140,0,0,0,1,5,26000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0004,가상 ATX 300W 고커넥터,가상 ATX 300W 고커넥터,300,ATX,140,0,0,1,1,5,33000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0005,가상 ATX 350W 기본,가상 ATX 350W 기본,350,ATX,140,0,0,0,1,5,29000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0006,가상 ATX 350W 고커넥터,가상 ATX 350W 고커넥터,350,ATX,140,0,0,1,1,5,36000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0007,가상 ATX 400W 기본,가상 ATX 400W 기본,400,ATX,140,0,0,1,1,5,33000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0008,가상 ATX 400W 고커넥터,가상 ATX 400W 고커넥터,400,ATX,140,0,0,2,1,5,40000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0009,가상 ATX 450W 기본,가상 ATX 450W 기본,450,ATX,140,0,0,1,1,5,36000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0010,가상 ATX 450W 고커넥터,가상 ATX 450W 고커넥터,450,ATX,140,0,0,2,1,5,43000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0011,가상 ATX 500W 기본,가상 ATX 500W 기본,500,ATX,140,0,0,1,1,5,40000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0012,가상 ATX 500W 고커넥터,가상 ATX 500W 고커넥터,500,ATX,140,0,0,2,1,5,47000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0013,가상 ATX 550W 기본,가상 ATX 550W 기본,550,ATX,140,0,0,2,1,5,43000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0014,가상 ATX 550W 고커넥터,가상 ATX 550W 고커넥터,550,ATX,140,0,0,3,1,5,50000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0015,가상 ATX 550W 16핀,가상 ATX 550W 16핀,550,ATX,140,0,0,2,1,5,61000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0016,가상 ATX 600W 기본,가상 ATX 600W 기본,600,ATX,140,0,0,2,1,5,47000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0017,가상 ATX 600W 고커넥터,가상 ATX 600W 고커넥터,600,ATX,140,0,0,3,1,5,54000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0018,가상 ATX 600W 16핀,가상 ATX 600W 16핀,600,ATX,140,0,0,2,1,5,65000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0019,가상 ATX 650W 기본,가상 ATX 650W 기본,650,ATX,140,0,0,2,1,5,50000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0020,가상 ATX 650W 고커넥터,가상 ATX 650W 고커넥터,650,ATX,140,0,0,3,1,5,57000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0021,가상 ATX 650W 16핀,가상 ATX 650W 16핀,650,ATX,140,0,0,2,1,5,68000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0022,가상 ATX 700W 기본,가상 ATX 700W 기본,700,ATX,140,0,0,3,1,5,54000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0023,가상 ATX 700W 고커넥터,가상 ATX 700W 고커넥터,700,ATX,140,0,0,4,1,5,61000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0024,가상 ATX 700W 16핀,가상 ATX 700W 16핀,700,ATX,140,0,0,3,1,5,72000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0025,가상 ATX 750W 기본,가상 ATX 750W 기본,750,ATX,140,0,0,3,2,5,57000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0026,가상 ATX 750W 고커넥터,가상 ATX 750W 고커넥터,750,ATX,140,0,0,4,2,5,64000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0027,가상 ATX 750W 16핀,가상 ATX 750W 16핀,750,ATX,140,0,0,3,2,5,75000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0028,가상 ATX 800W 기본,가상 ATX 800W 기본,800,ATX,160,0,0,3,2,5,61000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0029,가상 ATX 800W 고커넥터,가상 ATX 800W 고커넥터,800,ATX,160,0,0,4,2,5,68000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0030,가상 ATX 800W 16핀,가상 ATX 800W 16핀,800,ATX,160,0,0,3,2,5,79000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0031,가상 ATX 850W 기본,가상 ATX 850W 기본,850,ATX,160,0,0,4,2,5,64000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0032,가상 ATX 850W 고커넥터,가상 ATX 850W 고커넥터,850,ATX,160,0,0,5,2,5,71000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0033,가상 ATX 850W 16핀,가상 ATX 850W 16핀,850,ATX,160,0,0,4,2,5,82000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0034,가상 ATX 900W 기본,가상 ATX 900W 기본,900,ATX,160,0,0,4,2,5,68000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0035,가상 ATX 900W 고커넥터,가상 ATX 900W 고커넥터,900,ATX,160,0,0,5,2,5,75000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0036,가상 ATX 900W 16핀,가상 ATX 900W 16핀,900,ATX,160,0,0,4,2,5,86000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0037,가상 ATX 1000W 기본,가상 ATX 1000W 기본,1000,ATX,160,0,0,5,2,5,75000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0038,가상 ATX 1000W 고커넥터,가상 ATX 1000W 고커넥터,1000,ATX,160,0,0,6,2,5,82000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0039,가상 ATX 1000W 16핀,가상 ATX 1000W 16핀,1000,ATX,160,0,0,5,2,5,93000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0040,가상 ATX 1200W 기본,가상 ATX 1200W 기본,1200,ATX,160,0,0,6,2,5,89000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0041,가상 ATX 1200W 고커넥터,가상 ATX 1200W 고커넥터,1200,ATX,160,0,0,6,2,5,96000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0042,가상 ATX 1200W 16핀,가상 ATX 1200W 16핀,1200,ATX,160,0,0,6,2,5,107000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0043,가상 ATX 1300W 기본,가상 ATX 1300W 기본,1300,ATX,160,0,0,6,2,5,96000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0044,가상 ATX 1300W 고커넥터,가상 ATX 1300W 고커넥터,1300,ATX,160,0,0,6,2,5,103000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0045,가상 ATX 1300W 16핀,가상 ATX 1300W 16핀,1300,ATX,160,0,0,6,2,5,114000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0046,가상 ATX 1500W 기본,가상 ATX 1500W 기본,1500,ATX,160,0,0,6,2,5,110000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0047,가상 ATX 1500W 고커넥터,가상 ATX 1500W 고커넥터,1500,ATX,160,0,0,6,2,5,117000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0048,가상 ATX 1500W 16핀,가상 ATX 1500W 16핀,1500,ATX,160,0,0,6,2,5,128000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0049,가상 ATX 1600W 기본,가상 ATX 1600W 기본,1600,ATX,160,0,0,6,2,5,117000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0050,가상 ATX 1600W 고커넥터,가상 ATX 1600W 고커넥터,1600,ATX,160,0,0,6,2,5,124000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0051,가상 ATX 1600W 16핀,가상 ATX 1600W 16핀,1600,ATX,160,0,0,6,2,5,135000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0052,가상 SFX 300W 기본,가상 SFX 300W 기본,300,SFX,100,0,0,0,1,3,26000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0053,가상 SFX 300W 고커넥터,가상 SFX 300W 고커넥터,300,SFX,100,0,0,1,1,3,33000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0054,가상 SFX 450W 기본,가상 SFX 450W 기본,450,SFX,100,0,0,1,1,3,36000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0055,가상 SFX 450W 고커넥터,가상 SFX 450W 고커넥터,450,SFX,100,0,0,2,1,3,43000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0056,가상 SFX 500W 기본,가상 SFX 500W 기본,500,SFX,100,0,0,1,1,3,40000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0057,가상 SFX 500W 고커넥터,가상 SFX 500W 고커넥터,500,SFX,100,0,0,2,1,3,47000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0058,가상 SFX 550W 기본,가상 SFX 550W 기본,550,SFX,100,0,0,2,1,3,43000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0059,가상 SFX 550W 고커넥터,가상 SFX 550W 고커넥터,550,SFX,100,0,0,3,1,3,50000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0060,가상 SFX 550W 16핀,가상 SFX 550W 16핀,550,SFX,100,0,0,2,1,3,61000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0061,가상 SFX 600W 기본,가상 SFX 600W 기본,600,SFX,100,0,0,2,1,3,47000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0062,가상 SFX 600W 고커넥터,가상 SFX 600W 고커넥터,600,SFX,100,0,0,3,1,3,54000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0063,가상 SFX 600W 16핀,가상 SFX 600W 16핀,600,SFX,100,0,0,2,1,3,65000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0064,가상 SFX 650W 기본,가상 SFX 650W 기본,650,SFX,100,0,0,2,1,3,50000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0065,가상 SFX 650W 고커넥터,가상 SFX 650W 고커넥터,650,SFX,100,0,0,3,1,3,57000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0066,가상 SFX 650W 16핀,가상 SFX 650W 16핀,650,SFX,100,0,0,2,1,3,68000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0067,가상 SFX 750W 기본,가상 SFX 750W 기본,750,SFX,100,0,0,3,2,3,57000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0068,가상 SFX 750W 고커넥터,가상 SFX 750W 고커넥터,750,SFX,100,0,0,4,2,3,64000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0069,가상 SFX 750W 16핀,가상 SFX 750W 16핀,750,SFX,100,0,0,3,2,3,75000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0070,가상 SFX 850W 기본,가상 SFX 850W 기본,850,SFX,100,0,0,4,2,3,64000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0071,가상 SFX 850W 고커넥터,가상 SFX 850W 고커넥터,850,SFX,100,0,0,5,2,3,71000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0072,가상 SFX 850W 16핀,가상 SFX 850W 16핀,850,SFX,100,0,0,4,2,3,82000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0073,가상 SFX 1000W 기본,가상 SFX 1000W 기본,1000,SFX,100,0,0,5,2,3,75000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0074,가상 SFX 1000W 고커넥터,가상 SFX 1000W 고커넥터,1000,SFX,100,0,0,6,2,3,82000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0075,가상 SFX 1000W 16핀,가상 SFX 1000W 16핀,1000,SFX,100,0,0,5,2,3,93000,synthetic_profile,yes,SRC_EXP_SIM,1
+PSUX0076,가상 TFX 250W 기본,가상 TFX 250W 기본,250,TFX,175,0,0,0,1,3,22000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0077,가상 TFX 250W 고커넥터,가상 TFX 250W 고커넥터,250,TFX,175,0,0,1,1,3,29000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0078,가상 TFX 300W 기본,가상 TFX 300W 기본,300,TFX,175,0,0,0,1,3,26000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0079,가상 TFX 300W 고커넥터,가상 TFX 300W 고커넥터,300,TFX,175,0,0,1,1,3,33000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0080,가상 TFX 350W 기본,가상 TFX 350W 기본,350,TFX,175,0,0,0,1,3,29000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0081,가상 TFX 350W 고커넥터,가상 TFX 350W 고커넥터,350,TFX,175,0,0,1,1,3,36000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0082,가상 TFX 400W 기본,가상 TFX 400W 기본,400,TFX,175,0,0,1,1,3,33000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0083,가상 TFX 400W 고커넥터,가상 TFX 400W 고커넥터,400,TFX,175,0,0,2,1,3,40000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0084,가상 TFX 450W 기본,가상 TFX 450W 기본,450,TFX,175,0,0,1,1,3,36000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0085,가상 TFX 450W 고커넥터,가상 TFX 450W 고커넥터,450,TFX,175,0,0,2,1,3,43000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0086,가상 TFX 500W 기본,가상 TFX 500W 기본,500,TFX,175,0,0,1,1,3,40000,synthetic_profile,yes,SRC_EXP_SIM,0
+PSUX0087,가상 TFX 500W 고커넥터,가상 TFX 500W 고커넥터,500,TFX,175,0,0,2,1,3,47000,synthetic_profile,yes,SRC_EXP_SIM,0
