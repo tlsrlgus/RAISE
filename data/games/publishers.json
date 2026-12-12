@@ -1,0 +1,904 @@
+[
+  {
+    "id": "valorant",
+    "name": "VALORANT",
+    "ko": "발로란트",
+    "aliases": [
+      "발로"
+    ],
+    "legacy": true,
+    "publisher": [
+      "Riot Games"
+    ],
+    "source": {
+      "url": "https://playvalorant.com/en-gb/specs/",
+      "location": "PC Specs",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "fps": 30,
+        "id": "valorant.minimum",
+        "remaining_checks": []
+      },
+      {
+        "level": "recommended",
+        "fps": 60,
+        "id": "valorant.recommended",
+        "remaining_checks": []
+      },
+      {
+        "level": "high",
+        "fps": 144,
+        "id": "valorant.high",
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "fortnite",
+    "name": "Fortnite",
+    "ko": "포트나이트",
+    "aliases": [
+      "포나"
+    ],
+    "legacy": true,
+    "publisher": [
+      "Epic Games"
+    ],
+    "source": {
+      "url": "https://www.epicgames.com/help/c-34254770/c-38015632/a16548002?lang=de",
+      "location": "System Requirements",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "preset": null,
+        "id": "fortnite.minimum",
+        "remaining_checks": []
+      },
+      {
+        "level": "recommended",
+        "preset": null,
+        "id": "fortnite.recommended",
+        "remaining_checks": []
+      },
+      {
+        "level": "high",
+        "preset": "epic",
+        "id": "fortnite.high",
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "league_of_legends",
+    "name": "League of Legends",
+    "ko": "리그 오브 레전드",
+    "aliases": [
+      "LOL",
+      "롤"
+    ],
+    "legacy": false,
+    "publisher": [
+      "Riot Games"
+    ],
+    "source": {
+      "url": "https://support.riotgames.com/en-us/league-of-legends/performance/minimum-and-recommended-system-requirements-league-of-legends",
+      "location": "Windows System Requirements",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "cpu": [
+          "Core i3-530",
+          "FX-4100"
+        ],
+        "gpu": [
+          "GeForce 400 Series",
+          "Radeon HD 6570",
+          "Intel HD 4600"
+        ],
+        "ram_gb": 2,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "win10_build": 19041,
+        "tpm_windows11": true,
+        "isa_any": [
+          "SSE4.2"
+        ],
+        "directx": 11,
+        "vram_gb": 1,
+        "storage_gb": 16,
+        "resolution": [
+          1024,
+          768
+        ],
+        "preset": "low",
+        "remaining_checks": [
+          "DirectX Feature Level 11_0"
+        ],
+        "id": "league_of_legends.minimum"
+      },
+      {
+        "level": "recommended",
+        "cpu": [
+          "Core i5-8250",
+          "Ryzen 3 1200"
+        ],
+        "gpu": [
+          "GeForce GTX 560",
+          "Radeon HD 6950",
+          "Intel UHD 630"
+        ],
+        "ram_gb": 4,
+        "arch": "x64",
+        "os_names": [
+          "Windows 11"
+        ],
+        "tpm_windows11": true,
+        "isa_any": [
+          "SSE4.2"
+        ],
+        "directx": 11,
+        "vram_gb": 2,
+        "storage_gb": 16,
+        "storage_type": "SSD",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "high",
+        "remaining_checks": [
+          "DirectX Feature Level 11_0"
+        ],
+        "id": "league_of_legends.recommended"
+      }
+    ]
+  },
+  {
+    "id": "minecraft_java",
+    "name": "Minecraft Java Edition",
+    "ko": "마인크래프트 자바",
+    "aliases": [
+      "마크",
+      "마인크래프트",
+      "Minecraft",
+      "마크 자바"
+    ],
+    "legacy": false,
+    "publisher": [
+      "Mojang"
+    ],
+    "source": {
+      "url": "https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc",
+      "location": "Java System Requirements",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "cpu": [
+          "Core i3-10100",
+          "Ryzen 3 3100"
+        ],
+        "gpu": [
+          "GTX 950",
+          "RX 460",
+          "Arc A310"
+        ],
+        "ram_gb": 8,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "fps": 30,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "fast",
+        "storage_gb": 2,
+        "vram_gb": 2,
+        "win10_build": null,
+        "remaining_checks": [
+          "Vulkan 1.3 및 CPU 물리 코어 4개"
+        ],
+        "id": "minecraft_java.minimum"
+      },
+      {
+        "level": "recommended",
+        "cpu": [
+          "Core i5-12400",
+          "Ryzen 5 5600"
+        ],
+        "gpu": [
+          "RTX 2060",
+          "RX 5600 XT",
+          "Arc A580"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "os_names": [
+          "Windows 11"
+        ],
+        "fps": 60,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "fancy",
+        "storage_gb": 4,
+        "vram_gb": 6,
+        "win10_build": null,
+        "id": "minecraft_java.recommended",
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "minecraft_bedrock",
+    "name": "Minecraft Bedrock Edition",
+    "ko": "마인크래프트 베드락",
+    "aliases": [
+      "마크",
+      "마인크래프트",
+      "Minecraft",
+      "마크 베드락"
+    ],
+    "legacy": false,
+    "publisher": [
+      "Mojang"
+    ],
+    "source": {
+      "url": "https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc",
+      "location": "Bedrock System Requirements",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "cpu": [
+          "Celeron J4105",
+          "FX-4100"
+        ],
+        "gpu": [
+          "Intel HD Graphics 4000",
+          "Radeon R5 220"
+        ],
+        "ram_gb": 4,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "fps": 30,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "fast",
+        "storage_gb": 4,
+        "vram_gb": null,
+        "win10_build": 19041,
+        "remaining_checks": [
+          "Shader Model 5.0"
+        ],
+        "id": "minecraft_bedrock.minimum"
+      },
+      {
+        "level": "recommended",
+        "cpu": [
+          "Core i7-6500U",
+          "A8-6600K"
+        ],
+        "gpu": [
+          "GeForce 940M",
+          "Radeon HD 8570D"
+        ],
+        "ram_gb": 8,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "fps": 60,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "fancy",
+        "storage_gb": 8,
+        "vram_gb": null,
+        "win10_build": 19041,
+        "id": "minecraft_bedrock.recommended",
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "cyberpunk_2077",
+    "name": "Cyberpunk 2077",
+    "ko": "사이버펑크 2077",
+    "aliases": [
+      "사펑",
+      "사이버펑크",
+      "Cyberpunk"
+    ],
+    "legacy": false,
+    "publisher": [
+      "CD PROJEKT RED"
+    ],
+    "source": {
+      "url": "https://www.cyberpunk.net/en/news/48271/update-to-pc-system-requirements",
+      "location": "PC requirements table / Update 2.0",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "level": "minimum",
+        "cpu": [
+          "Core i7-6700",
+          "Ryzen 5 1600"
+        ],
+        "gpu": [
+          "GTX 1060 6GB",
+          "RX 580 8GB",
+          "Arc A380"
+        ],
+        "ram_gb": 12,
+        "arch": "x64",
+        "vram_gb": 6,
+        "storage_gb": 70,
+        "storage_type": "SSD",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 30,
+        "fps_metric": "average",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "low",
+        "ray_tracing": false,
+        "path_tracing": false,
+        "frame_generation": null,
+        "id": "cyberpunk_2077.minimum",
+        "remaining_checks": []
+      },
+      {
+        "level": "recommended",
+        "cpu": [
+          "Core i7-12700",
+          "Ryzen 7 7800X3D"
+        ],
+        "gpu": [
+          "RTX 2060 Super",
+          "RX 5700 XT",
+          "Arc A770"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "vram_gb": 8,
+        "storage_gb": 70,
+        "storage_type": "SSD",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 60,
+        "fps_metric": "average",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "high",
+        "ray_tracing": false,
+        "path_tracing": false,
+        "frame_generation": null,
+        "id": "cyberpunk_2077.recommended",
+        "remaining_checks": []
+      },
+      {
+        "level": "high",
+        "cpu": [
+          "Core i9-12900",
+          "Ryzen 9 7900X"
+        ],
+        "gpu": [
+          "RTX 3080",
+          "RX 7900 XTX"
+        ],
+        "ram_gb": 20,
+        "arch": "x64",
+        "vram_gb": 12,
+        "storage_gb": 70,
+        "storage_type": "NVMe",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 60,
+        "fps_metric": "average",
+        "resolution": [
+          3840,
+          2160
+        ],
+        "preset": "ultra",
+        "ray_tracing": false,
+        "path_tracing": false,
+        "frame_generation": null,
+        "id": "cyberpunk_2077.high",
+        "remaining_checks": []
+      },
+      {
+        "level": "rt_low",
+        "cpu": [
+          "Core i7-9700",
+          "Ryzen 5 5600"
+        ],
+        "gpu": [
+          "RTX 2060",
+          "RX 6800 XT",
+          "Arc A750"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "vram_gb": 8,
+        "storage_gb": 70,
+        "storage_type": "SSD",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 30,
+        "fps_metric": "average",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "low",
+        "ray_tracing": true,
+        "path_tracing": false,
+        "frame_generation": null,
+        "id": "cyberpunk_2077.rt_low",
+        "remaining_checks": []
+      },
+      {
+        "level": "rt_ultra",
+        "cpu": [
+          "Core i9-12900",
+          "Ryzen 9 7900X"
+        ],
+        "gpu": [
+          "RTX 3080 Ti",
+          "RX 7900 XTX"
+        ],
+        "ram_gb": 20,
+        "arch": "x64",
+        "vram_gb": 12,
+        "storage_gb": 70,
+        "storage_type": "NVMe",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 60,
+        "fps_metric": "average",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "ultra",
+        "ray_tracing": true,
+        "path_tracing": false,
+        "frame_generation": null,
+        "id": "cyberpunk_2077.rt_ultra",
+        "remaining_checks": []
+      },
+      {
+        "level": "overdrive",
+        "cpu": [
+          "Core i9-12900",
+          "Ryzen 9 7900X"
+        ],
+        "gpu": [
+          "RTX 4080"
+        ],
+        "ram_gb": 24,
+        "arch": "x64",
+        "vram_gb": 16,
+        "storage_gb": 70,
+        "storage_type": "NVMe",
+        "os_names": [
+          "Windows 10"
+        ],
+        "fps": 60,
+        "fps_metric": "average",
+        "resolution": [
+          3840,
+          2160
+        ],
+        "preset": "overdrive",
+        "ray_tracing": true,
+        "path_tracing": true,
+        "frame_generation": "dlss",
+        "id": "cyberpunk_2077.overdrive",
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "lost_ark",
+    "name": "Lost Ark (Steam)",
+    "ko": "로스트아크 글로벌판",
+    "aliases": [
+      "로아",
+      "로스트아크",
+      "Lost Ark"
+    ],
+    "publisher": [
+      "Amazon Games"
+    ],
+    "source": {
+      "url": "https://help.playlostark.com/hc/en-us/articles/37759814798107-Lost-Ark-System-Requirements",
+      "location": "Minimum and Recommended System Requirements / Steam 글로벌판",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "id": "lost_ark.minimum",
+        "level": "minimum",
+        "cpu": [
+          "Intel Core i3",
+          "AMD Ryzen 3"
+        ],
+        "gpu": [
+          "GTX 460"
+        ],
+        "ram_gb": 8,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10"
+        ],
+        "storage_gb": 100,
+        "directx": 11,
+        "resolution": null,
+        "preset": null,
+        "limitations": "공식 지원 문서는 60GB 이상, 공식 FAQ는 100GB 및 권장 SSD를 안내하므로 구매 계획에서 두 문서 모두 충족하는 쪽을 적용. 글로벌판 기준.",
+        "additional_source": "https://www.playlostark.com/en-us/game/faq?language-picker=true",
+        "storage_type": null,
+        "remaining_checks": [
+          "CPU 세대별 성능"
+        ]
+      },
+      {
+        "id": "lost_ark.recommended",
+        "level": "recommended",
+        "cpu": [
+          "Intel Core i5",
+          "AMD Ryzen 5"
+        ],
+        "gpu": [
+          "GTX 1050",
+          "RX 560 2GB"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10"
+        ],
+        "storage_gb": 100,
+        "directx": 11,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": null,
+        "limitations": "공식 지원 문서는 60GB 이상, 공식 FAQ는 100GB 및 권장 SSD를 안내하므로 구매 계획에서 두 문서 모두 충족하는 쪽을 적용. 글로벌판 기준.",
+        "additional_source": "https://www.playlostark.com/en-us/game/faq?language-picker=true",
+        "storage_type": "SSD",
+        "remaining_checks": [
+          "CPU 세대별 성능"
+        ]
+      },
+      {
+        "id": "lost_ark.qhd",
+        "level": "qhd",
+        "cpu": [
+          "Intel Core i5",
+          "AMD Ryzen 5"
+        ],
+        "gpu": [
+          "RTX 2070",
+          "RX 5700 XT"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10"
+        ],
+        "storage_gb": 100,
+        "directx": 11,
+        "resolution": [
+          2560,
+          1440
+        ],
+        "preset": null,
+        "limitations": "공식 지원 문서는 60GB 이상, 공식 FAQ는 100GB 및 권장 SSD를 안내하므로 구매 계획에서 두 문서 모두 충족하는 쪽을 적용. 글로벌판 기준.",
+        "additional_source": "https://www.playlostark.com/en-us/game/faq?language-picker=true",
+        "storage_type": "SSD",
+        "remaining_checks": [
+          "CPU 세대별 성능"
+        ]
+      },
+      {
+        "id": "lost_ark.high",
+        "level": "high",
+        "cpu": [
+          "Intel Core i5",
+          "AMD Ryzen 5"
+        ],
+        "gpu": [
+          "RTX 2080",
+          "RX 6800"
+        ],
+        "ram_gb": 16,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10"
+        ],
+        "storage_gb": 100,
+        "directx": 11,
+        "resolution": [
+          3840,
+          2160
+        ],
+        "preset": "ultra",
+        "limitations": "공식 지원 문서는 60GB 이상, 공식 FAQ는 100GB 및 권장 SSD를 안내하므로 구매 계획에서 두 문서 모두 충족하는 쪽을 적용. 글로벌판 기준.",
+        "additional_source": "https://www.playlostark.com/en-us/game/faq?language-picker=true",
+        "storage_type": "SSD",
+        "remaining_checks": [
+          "CPU 세대별 성능"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maplestory_kr",
+    "name": "MapleStory (Korea)",
+    "ko": "메이플스토리",
+    "aliases": [
+      "메이플"
+    ],
+    "publisher": [
+      "Nexon"
+    ],
+    "source": {
+      "url": "https://maplestory.nexon.com/News/Notice/All/137008?page=118",
+      "location": "권장 사양 표",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "id": "maplestory_kr.recommended",
+        "level": "recommended",
+        "cpu": [
+          "Pentium Dual Core"
+        ],
+        "gpu": [
+          "GeForce 9600 GT",
+          "Radeon HD 5670"
+        ],
+        "ram_gb": 4,
+        "storage_gb": 20,
+        "directx": 9,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "remaining_checks": [
+          "Shader Model 3.0",
+          "현재 설치 여유 공간 확인"
+        ],
+        "additional_source": "https://maplestory.nexon.com/News/Notice/All/144135?page=2",
+        "limitations": "2022년 권장 하드웨어 표와 2024년 Windows 10 미만 지원 중단 공지를 결합. 현재 설치 크기는 별도 확인."
+      }
+    ]
+  },
+  {
+    "id": "monster_hunter_wilds",
+    "name": "Monster Hunter Wilds",
+    "ko": "몬스터 헌터 와일즈",
+    "aliases": [
+      "몬헌 와일즈",
+      "몬헌",
+      "몬스터헌터"
+    ],
+    "publisher": [
+      "CAPCOM"
+    ],
+    "source": {
+      "url": "https://store.steampowered.com/app/2246340/",
+      "location": "Windows System Requirements / Capcom",
+      "kind": "official_store",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "id": "monster_hunter_wilds.minimum",
+        "level": "minimum",
+        "cpu": [
+          "Core i5-10400",
+          "Core i3-12100",
+          "Ryzen 5 3600"
+        ],
+        "gpu": [
+          "GTX 1660 6GB",
+          "RX 5500 XT 8GB"
+        ],
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "arch": "x64",
+        "ram_gb": 16,
+        "storage_gb": 75,
+        "storage_type": "SSD",
+        "directx": 12,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "fps": 30,
+        "preset": "lowest",
+        "frame_generation": false,
+        "upscaling_mode": "720p to 1080p",
+        "remaining_checks": []
+      },
+      {
+        "id": "monster_hunter_wilds.recommended",
+        "level": "recommended",
+        "cpu": [
+          "Core i5-10400",
+          "Core i3-12100",
+          "Ryzen 5 3600"
+        ],
+        "gpu": [
+          "RTX 2060 Super 8GB",
+          "RX 6600 8GB"
+        ],
+        "os_names": [
+          "Windows 10",
+          "Windows 11"
+        ],
+        "arch": "x64",
+        "ram_gb": 16,
+        "storage_gb": 75,
+        "storage_type": "SSD",
+        "directx": 12,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "fps": 60,
+        "preset": "medium",
+        "frame_generation": true,
+        "upscaling_mode": null,
+        "remaining_checks": []
+      }
+    ]
+  },
+  {
+    "id": "pubg",
+    "name": "PUBG: BATTLEGROUNDS",
+    "ko": "배틀그라운드",
+    "aliases": [
+      "배그",
+      "PUBG"
+    ],
+    "developer": [
+      "PUBG Corporation"
+    ],
+    "publisher": [
+      "KRAFTON, Inc."
+    ],
+    "release": "Dec 21, 2017",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Massively Multiplayer",
+      "Free To Play"
+    ],
+    "source": {
+      "url": "https://support.pubg.com/hc/en-us/articles/115002108373-What-are-the-minimum-and-recommended-requirements-to-play-PUBG",
+      "location": "Minimum, Recommended and Competitive requirements",
+      "kind": "official_publisher",
+      "checked": "2026-12-12"
+    },
+    "profiles": [
+      {
+        "id": "pubg.minimum",
+        "level": "minimum",
+        "cpu": [
+          "Intel Core i5-4430",
+          "AMD FX-6300"
+        ],
+        "gpu": [
+          "NVIDIA GeForce GTX 960 2GB",
+          "AMD Radeon R7 370 2GB"
+        ],
+        "remaining_checks": [],
+        "ram_gb": 8.0,
+        "storage_gb": 40.0,
+        "directx": 11,
+        "os_names": [
+          "Windows 10"
+        ],
+        "arch": "x64",
+        "storage_type": null,
+        "fps": null,
+        "resolution": null,
+        "preset": null
+      },
+      {
+        "id": "pubg.recommended",
+        "level": "recommended",
+        "cpu": [
+          "Intel Core i5-6600K",
+          "AMD Ryzen 5 1600"
+        ],
+        "gpu": [
+          "NVIDIA GeForce GTX 1060 3GB",
+          "AMD Radeon RX 580 4GB"
+        ],
+        "remaining_checks": [],
+        "ram_gb": 16.0,
+        "storage_gb": 50.0,
+        "directx": 11,
+        "os_names": [
+          "Windows 10"
+        ],
+        "arch": "x64",
+        "storage_type": null,
+        "fps": null,
+        "resolution": null,
+        "preset": null
+      },
+      {
+        "id": "pubg.competitive",
+        "level": "competitive",
+        "cpu": [
+          "Core i9-9900K",
+          "Ryzen 7 3800X"
+        ],
+        "gpu": [
+          "RTX 2060 Super",
+          "RX 5700"
+        ],
+        "ram_gb": 32,
+        "storage_gb": 50,
+        "arch": "x64",
+        "os_names": [
+          "Windows 10"
+        ],
+        "directx": 11,
+        "remaining_checks": [],
+        "limitations": "고주사율 모니터를 사용하는 경쟁 플레이 권장 사양입니다. 그래픽 설정·해상도·하위 프레임 기준은 공개하지 않았어요."
+      }
+    ]
+  }
+]

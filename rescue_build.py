@@ -199,6 +199,27 @@ class AssemblyMarket(Market):
                                        availability="unknown", source=None, owned=False)
         return selection
 
+    def build_context(self, selection, goal, rules):
+        bundle = self.bundles.get(selection.get("bundle", {}).get("product"), {})
+        runtime = goal.get("runtime_profile")
+        if runtime is None:
+            runtime = rules["RULE_ASM_OS_SCENARIO"]["value"]
+        pc = {key: runtime.get(key, "unknown") for key in
+              ("os", "os_build", "os_arch", "tpm_enabled", "tpm_version", "secure_boot")}
+        pc["availability"] = "available"
+        drive = selection.get("storage", {})
+        capacity = self.catalog["storage"].get(drive.get("product"), {}).get("capacity_gb")
+        if goal.get("game_targets") and drive and not drive["owned"] and type(capacity) is int:
+            # Conservative space budget for the demo's single freshly installed system drive.
+            pc["scenario_free_gb"] = max(0, capacity * 9 // 10 - 64)
+        ids = {kind: selection.get(kind, {}).get("product", "unknown") for kind in SLOTS if kind != "bundle"}
+        ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
+        return pc, ids
+
+    def assembly_game_checks(self, selection, goal, rules):
+        pc, ids = self.build_context(selection, goal, rules)
+        return self.game_checks(pc, ids, goal, rules)
+
     def build_checks(self, selection, goal, rules, *, partial=False):
         missing_slots = set(SLOTS) - selection.keys()
         core = selection.get("bundle", {})
@@ -207,15 +228,8 @@ class AssemblyMarket(Market):
         case = self.catalog["case"].get(selection.get("case", {}).get("product"), {})
         cpu = self.catalog["cpu"].get(bundle.get("cpu_id"), {})
         paid = [row["price"] for row in selection.values()]
-        runtime = goal.get("runtime_profile")
-        if runtime is None:
-            runtime = rules["RULE_ASM_OS_SCENARIO"]["value"]
-        pc = {key: runtime.get(key, "unknown") for key in
-              ("os", "os_build", "os_arch", "tpm_enabled", "tpm_version", "secure_boot")}
-        pc["availability"] = "available"
-        ids = {kind: selection.get(kind, {}).get("product", "unknown") for kind in SLOTS if kind != "bundle"}
-        ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
-        checks = super().checks(pc, ids, goal if not partial else {**goal, "game_id": None}, rules, assembly=True)
+        pc, ids = self.build_context(selection, goal, rules)
+        checks = super().checks(pc, ids, goal if not partial else {**goal, "game_id": None, "game_targets": []}, rules, assembly=True)
         checks.pop("가상 판매 상태")
         supported_field = rules["RULE_ASM_BIOS"]["value"]
         installed = goal.get("owned_bios") if core.get("owned") else bundle.get("installed_bios")

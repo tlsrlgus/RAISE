@@ -7,6 +7,8 @@ from time import monotonic
 
 import numpy as np
 
+from rescue_games import GameLibrary, ProfileChecks, anchor_keys, threshold
+
 from scripts.validate_dataset import PARTS, ROOT, allocate_connectors, audit, load_tables
 
 REPLACE = ("gpu", "ram", "storage", "psu")
@@ -57,7 +59,13 @@ class Market:
                         for row in tables["game_hardware_support"].itertuples()}
         self.rules = {r["rule_id"]: r for r in json.loads((root / "knowledge/rules.json")
                       .read_text(encoding="utf-8"))["rules"] if r["review_status"] == "source_checked"}
+        self.games = GameLibrary(root)
+        self.profile_checks = ProfileChecks(self.games, self.catalog)
         self.chunks = self.build_index(root)
+        for srcid, source, rid, rule, chunk in self.games.index(words):
+            self.sources[srcid] = source
+            self.rules[rid] = rule
+            self.chunks.append(chunk)
 
     def build_index(self, root):
         game_doc = (root / "docs/game_requirements.md").read_text(encoding="utf-8")
@@ -84,6 +92,27 @@ class Market:
         return chunks
 
     def required_rules(self, goal):
+        targets = goal.get("game_targets")
+        if not targets:
+            return self.legacy_rules(goal)
+        applicable = {}
+        for target in targets:
+            p = self.games.profiles[target["profile_id"]]
+            if self.games.games[p["game_id"]].get("legacy"):
+                _, scoped = self.legacy_rules(dict(game_id=p["game_id"], target_level=p["level"]))
+            else:
+                _, scoped = self.legacy_rules(dict(game_id=None, target_level=None))
+                rid = self.games.rule_id(p["id"])
+                scoped[rid] = self.rules[rid]
+                if p.get("benchmark"):
+                    base_rule = self.games.rule_id(p["game_id"] + ".recommended")
+                    scoped[base_rule] = self.rules[base_rule]
+                if rid + "_ADDITIONAL" in self.rules:
+                    scoped[rid + "_ADDITIONAL"] = self.rules[rid + "_ADDITIONAL"]
+            applicable.update(scoped)
+        return list(applicable), applicable
+
+    def legacy_rules(self, goal):
         applicable = {}
         game = goal["game_id"]
         level = goal["target_level"]
@@ -112,7 +141,7 @@ class Market:
         ranked = []
         applicable = self.required_rules(goal)[1]
         for title, body, ids, indexed in self.chunks:
-            if goal["game_id"] and not set(ids).issubset(applicable):
+            if (goal["game_id"] or goal.get("game_targets")) and not set(ids).issubset(applicable):
                 continue
             score = 3 * len(tokens & words(title)) + len(tokens & indexed)
             if score:
@@ -125,6 +154,14 @@ class Market:
                      url=self.sources[r["source_id"]]["url"], location=r["location"],
                      value=r["value"], unit=r["unit"], topic=r["subject"])
                 for rid in ids if (r := self.rules.get(rid))]
+
+    def benchmark_context(self, profile_id, label):
+        """Independent raster benchmarks inform diagnosis without changing a verdict."""
+        goal_anchors = self.profile_checks.anchors[profile_id]["gpu"]
+        for row in self.games.comparisons:
+            kind = row["kind"]
+            if anchor_keys(row["reference"], kind) & goal_anchors and anchor_keys(row["part"], kind) & anchor_keys(label, kind):
+                yield row
 
     def candidates(self, goal):
         rows = self.listings
@@ -214,9 +251,43 @@ class Market:
         else:
             checks["SSD 인터페이스"] = "UNKNOWN"
 
+        return {**checks, **self.game_checks(pc, ids, goal, rules)}
+
+    def game_checks(self, pc, ids, goal, rules):
+        targets = goal.get("game_targets")
+        if not targets:
+            return self.legacy_game_checks(pc, ids, goal, rules)
+        checks = {}
+        space = []
+        for target in targets:
+            p = self.games.profiles[target["profile_id"]]
+            if self.games.games[p["game_id"]].get("legacy"):
+                legacy = dict(game_id=p["game_id"], target_level=p["level"])
+                scope = self.legacy_rules(legacy)[1]
+                scoped = self.legacy_game_checks(pc, ids, legacy, {k: rules[k] for k in scope if k in rules})
+            else:
+                rid = self.games.rule_id(p["id"])
+                if rules.get(rid) != self.rules[rid]:
+                    raise ValueError("MISSING_EVIDENCE")
+                scoped = self.profile_checks.check(p["id"], ids, pc, free_gb=pc.get("scenario_free_gb"), target=target)
+                if p.get("storage_gb"):
+                    space.append(p["storage_gb"])
+            label = self.games.label(p["id"])
+            checks.update({f"{label} · {key}": value for key, value in scoped.items()})
+        if len(space) > 1:
+            disk = self.catalog["storage"].get(ids.get("storage"), {})
+            checks["게임 합계 저장장치 용량"] = threshold(disk.get("capacity_gb"), sum(space))
+            checks["게임 합계 설치 여유 공간"] = threshold(pc.get("scenario_free_gb"), sum(space))
+        return checks
+
+    def legacy_game_checks(self, pc, ids, goal, rules):
         game, level = goal["game_id"], goal["target_level"]
         if not game:
-            return checks
+            return {}
+        checks = {}
+        cpu, gpu, ram, ssd = (self.catalog[k].get(ids[k], {}) for k in ("cpu", "gpu", "ram", "storage"))
+        interface = ssd.get("interface")
+        eq = lambda a, b: a == b
         prefix = f"RULE_{game.upper()}_{level.upper()}_"
         checks.update({f"게임 {kind.upper()} 근거": self.support.get((game, level, ids[kind]), "UNKNOWN")
                        for kind in ("cpu", "gpu")})

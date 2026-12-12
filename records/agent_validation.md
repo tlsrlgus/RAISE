@@ -229,3 +229,82 @@ python -X utf8 -m scripts.check_agent exaone --probe 실행 시 EXAONE_API_KEY m
 - rescue_agent.py와 rescue_exaone.py에서 독립 요청 묶음 검증과 새 관찰 전달을 구현하고 app.py에서 호출 경과를 표시했다. 로컬 low, 읽기 대기 60초, 호출 150초, 전체 420초. 공식 설정은 https://docs.exaone.ai/ko/docs/k-exaone 참고.
 - 동일 입력 실호출은 검색 2회, 후보 조회 2회, 최적화·검증·차트 각 1회, 모델 7회로 VERIFIED 223,000원. 모델 시간 합계 240.525초로 시연 3분 목표 미달. 측정 도중 다음 실행용 매물 요약에 가격·장터·상태를 보존하도록 수정했다. 이 미세 변경 이후 별도 실호출은 미실행이다.
 - tests/test_planner.py에 독립 행동 묶음 회귀를 추가했다. 모의 모델에서 4회 호출로 도구 5개와 223,000원 검증. python -X utf8 -m unittest discover -s tests 58/58 통과.
+
+## 2026-12-12 게임 사양 증강 및 복수 게임 검증
+
+### 작업 범위와 자료
+
+조립·재사용, Pandas 매물 조회, NumPy 집계, RAG를 포함한 다섯 도구, 하네스, Gemini 3.5 Flash-Lite와 Streamlit을 재사용했다. 변경 영역은 게임 자료와 수집 스크립트, 목표 계약, RAG·판정·탐색, 채팅의 게임 선택과 설명, 데이터 검증 및 관련 문서다. 직전 부품명 인식 수정이 작업 트리에 함께 남아 있다.
+
+| 항목 | 변경 전 | 변경 후 |
+| --- | ---: | ---: |
+| 사양 자료가 등록된 게임 | 2 | 188 |
+| 가상 매물에서 검증 가능한 조립 예시 발견 | 2 | 37 |
+| 공식 최소 / 권장 프로필 | 2 / 2 | 187 / 162 |
+| 공식 고사양 및 추가 설정 프로필 | 2 | 8 |
+| 명시적 FPS·해상도·프리셋 값이 있는 프로필 | 기존에 정형 데이터 없음 | 21 |
+| 게임 요구 사양용 공식 URL | 2 | 189 |
+| 게임명·별칭 색인 키 | 고정 목록 | 442 |
+| 기존 CPU/GPU 판정표 | 2,016 | 2,016 |
+| 새 프로필에서 근거 모델과 연결된 CPU/GPU 행 | 0 / 0 | 275 / 599 |
+| 독립 비교 자료 / 추가 가상 추정 프로필 | 0 / 0 | 1 / 0 |
+
+조립 예시는 scripts.check_game_coverage의 기본 Windows 10 시연 조건과 구매 매물로 세었다. 예산 제한을 두지 않은 존재 확인이다. 3초 한도로 중단된 게임은 0개다. 37개 예시가 실제 사용자 PC에서 설정별 FPS를 보장하지 않는다. 나머지는 공식 자료 기반의 부분 상담이 가능하며 미확인 조합을 추천으로 확정하지 않는다. 완전한 조립 예시 기준 100개 목표는 미달이다.
+
+Steam의 Windows 요구 사양 구조를 일괄 변환했고, 우선 게임의 공식 문서는 별도로 대조했다. 오래된 Windows 사양, 일반적인 CPU 계열만 기재한 경우, 추가 기능과 에디션 차이 때문에 일부 조건을 확인할 수 없다. Steam의 로스트아크 자료는 글로벌판이다. Maplestory 국내판은 2022년 사양표와 2024년 Windows 지원 공지를 함께 보며 최신 설치 용량은 판단을 보류한다.
+
+### RAG 원문 대조
+
+- PUBG Steam Windows 최소 사양의 메모리 8GB와 여유 공간 40GB를 프로필에 적용했다. 4GB 메모리를 판정에서 제외했다. [공식 판매 페이지](https://store.steampowered.com/app/578080/)
+- Cyberpunk 2077 Update 2.0 공식 최소 사양의 12GB RAM, 6GB VRAM과 70GB SSD를 대조했다. GTX 1060 3GB 구성에서 VRAM이 FAIL이었고, 공식 예시인 GTX 1060 6GB와 RX 580 8GB는 각각 독립적인 GPU 대체 조건으로 인식했다. [CD PROJEKT RED PC 사양](https://www.cyberpunk.net/en/news/48271/update-to-pc-system-requirements)
+- League of Legends Windows 최소 사양 문서에서 SSE4.2, DX11 Feature Level 11_0, Windows 10 Build 19041과 Windows 11 TPM 조건을 확인했다. 동일 채팅에서 PUBG를 요청해도 두 게임의 검색 규칙이 섞이지 않았고 Cyberpunk 규칙은 검색 대상에서 제외됐다. [Riot Windows 요구 사양](https://support.riotgames.com/en-us/league-of-legends/performance/minimum-and-recommended-system-requirements-league-of-legends)
+- Minecraft 공식 스토어에서 Java와 Bedrock의 프로필을 따로 확인했다. ‘마크’는 에디션 확인 대상이다. [Mojang PC 판](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
+
+### 실행 기록
+
+- python -X utf8 -m scripts.validate_dataset 결과 오류 0건.
+- python -X utf8 -m scripts.check_game_coverage 결과는 위 표와 같다.
+- 초기 신규 검증에서 괄호·발음 구별 기호가 들어간 게임 제목과 한국어 조사 ‘로’가 누락됐다. 제목 구두점 및 조사 처리 수정 후 다시 검사했다.
+- PUBG 소형 시장의 독립 산술은 44,000 + 45,000 + 12,200 + 17,000 + 33,000 + 20,000 = 171,200원이다. 12조합에서 4GB RAM, 350W 파워, 220mm 케이스를 각각 공식 게임·물리 조건으로 제외했다. 전체 가상 시장에도 171,200원 확인 후보가 있으나 더 싼 후보 중 미확인 조건이 남아 NEEDS_INFO다.
+- 실제 Gemini 응답에서 한 번 복수 목표가 누락됐다. 복수 게임 지시문을 명시하고 누락을 검증 오류로 처리해 제한적으로 재해석하도록 수정했다. 이후 배그·사이버펑크 최소 사양 1만원 요청에서 두 게임을 등록하고 INFEASIBLE을 반환했다. 모델 6회, 16.299초, 도구 0.061초다.
+- 발로란트 240FPS는 해당 프로필이 없어 NEEDS_INFO, 모델 1회, 12.726초였다. 배그 최소 55만원은 모델 8회, 6.023초, 도구 4.453초로 확인 후보 171,200원과 NEEDS_INFO를 반환했다.
+- Gemini 실호출 3개 시나리오를 점검했다. 첨부의 예시 26건은 게임명과 에디션 인식 회귀에서 사용했다. 모두 실호출로 검증하지는 않았다.
+- 기술 구현과 위 검증은 과제의 데이터 처리·시각화·RAG·에이전트·하네스 범위에 대응한다. 공개 배포, 비로그인 접속, 휴대전화 및 최종 시연 검증은 미실행이다.
+
+### 탐색 성능과 최종 재검증
+
+예산 55만원 및 표시 구성 1건으로 고정했다. 비용 하한과 호환성 가지치기를 포함한 대상은 각 7,558,233,342,264개였으며 전체 조합을 메모리에 만들지 않았다. 다음 시간 및 메모리는 API를 제외한 Python 구간을 tracemalloc으로 관측한 1회 결과다.
+
+| 목표 | 기존 또는 첫 통합 | 개선 후 | 평가 / 제외 |
+| --- | --- | --- | ---: |
+| VALORANT 최소 기존 경로 | 2.123초 / 2.83MB | 1.727초 / 2.83MB | 1,530 / 7,558,233,340,734 |
+| PUBG 최소 | 첫 통합 21.685초 / 10.07MB | 8.083초 / 6.18MB | 3,112 / 7,558,233,339,152 |
+| PUBG 최소 + Cyberpunk 최소 | 첫 통합 32초 한도에서 중단 / 19.01MB | 7.086초 / 9.41MB | 460 / 7,558,233,341,804 |
+
+마지막 Gemini 3건은 설정 근거 보류, 복수 게임과 예산 불가 처리, 가능 후보 표시가 각각 기대대로 나왔다. 복수 게임 1만원은 모델 6회 16.336초, 도구 0.042초였다. VALORANT 240FPS는 모델 1회 12.362초였다. PUBG 최소 55만원은 모델 7회 5.063초, 도구 1.752초, 확인 후보 171,200원이었다.
+
+완료 기준의 미달 항목은 100개 게임의 완전한 조립 예시, 전 게임의 고사양·세부 성능 근거, 기기별 성능 비교 폭, 첨부 자연어 입력 전부의 실호출, 공개 배포 확인이다. 기존 가상 사양 범위 밖의 내장 그래픽 구성과 노트북 물리 호환성은 상담 시 한계로 남는다.
+
+### 변경 파일
+
+- 사양·근거 자료 및 갱신 도구 — data/games/publishers.json, data/games/steam.json, data/games/README.md, data/hardware_comparisons.json, scripts/import_steam_requirements.py
+- 데이터 검증·재현 및 범위 측정 — build_dataset.py, scripts/validate_dataset.py, scripts/check_game_coverage.py
+- 목표와 판정 — rescue_games.py, rescue_agent.py, rescue_goal_contract.py, rescue_dialogue.py, rescue_market.py, rescue_build.py, rescue_scale.py
+- UI — app.py
+- 테스트·문서 — tests/test_game_profiles.py, AGENTS.md, README.md, SPEC.md, records/agent_validation.md, records/ai_usage.md
+- 직전 부품 표기 작업에 포함된 파일 — rescue_exaone.py, rescue_large_context.py, rescue_model_families.py, tests/test_expanded_data.py, tests/test_dialogue.py
+
+Streamlit AppTest에서 예산을 먼저 말한 뒤 새 게임 목록에서 PUBG를 선택했다. PUBG 권장 프로필을 등록하고 30만원 예산을 유지했으며 화면 예외는 없었다.
+
+최종 python -X utf8 -m unittest discover -s tests -v는 299개 실행, 277개 성공, 22개 실패, 건너뜀 0건이었다. 새 게임 사양 검사 201개는 모두 성공했다. 이전 변경 전 기준선의 실패 23건 중 다른 작업 디렉터리에서의 스냅샷 재생성 검사는 해결했다. 가격·매물·기존 진단 문구 및 도구 복구 관련 실패 22건은 남아 있다. git diff --check와 변경한 Python 모듈 컴파일은 통과했다.
+
+## 2026-12-12 배틀그라운드 성능 요청 후속 검증
+
+- 과제안내서 3쪽은 목표에 따른 도구 선택과 데이터 및 검색 지식을 결합한 판단을 요구한다. 4쪽은 코드로 수치를 계산하고 근거가 부족하면 명시하라고 한다. 기존 근거를 연결한 조건부 판단은 허용되며, 근거의 적용 범위를 넘는 FPS 단정은 허용되지 않는다. 14쪽은 RAG 답변을 원문과 대조하도록 정한다.
+- 재현 입력은 배그 권장·55만원·보유 부품 없음이 이미 확정된 대화의 “너무 사양이 낮은 것 같은데? 풀옵 120FPS 안정으로 나오면 좋겠어”다. 변경 전에는 정확히 120FPS인 공식 행을 요구해 PROFILE_UNAVAILABLE을 반환했다. 변경 후 prior 게임·예산을 보존하고 FHD 울트라와 1% 백분위 120FPS 비교 조건을 등록했다.
+- 데이터는 ComputerBase의 2024-04-23 Full HD, WQHD, Ultra HD 시험 표와 시험 장비 절을 대조했다. Ryzen 9 7950X3D, DDR5-6000 48GB, Windows 11 23H2, NVMe 및 DX11 향상 설정이었다. 별도로 PUBG 지원 문서의 경쟁 플레이 권장 사양을 등록했고 이 자료는 특정 해상도의 울트라 설정이나 하위 FPS와 연결하지 않았다.
+- 실제 Gemini로 55만원 요청을 실행했다. 실측 장비 기준 가상 매물의 부품 비용 하한 762,600원, 예산 내 구성 없음으로 나왔다. 모델 7회, 16.684초, 도구 0.053초였다. 사용자가 상한 없이 참고 견적을 비교하는 구조화된 선택을 실행했을 때 모델 6회로 787,600원 가상 매물 구성이 검증됐다. 원본 매물 가격 384,000 + 193,000 + 131,600 + 18,000 + 43,000 + 18,000원과 일치한다. GPU의 원문 실측은 평균 177.8FPS, 1% 백분위 133.7FPS였다.
+- 변경은 게임 근거 로더·검증·데이터, 에이전트 목표 해석·탐색, Streamlit의 실측 설명·대안 선택, 관련 테스트 및 명세에 반영했다. 새 실측 지원은 등록 자료 범위에 적용한다. 직접 대응 실측 없이 다른 게임이나 장비의 수치를 전이하는 추정 기능은 구현하지 않았다.
+
+- 전체 테스트는 302개 실행에서 279개 통과, 종전 회귀 22개 실패, 새 해상도 입력 오류 1개를 확인했다. QHD로와 같은 조사 결합을 인식하도록 수정한 뒤 python -X utf8 -m unittest discover -s tests -p test_game_profiles.py를 다시 실행해 204/204 통과했다. 최종 수정 이후 전체 테스트는 재실행하지 않았다. 데이터 검사와 git diff --check는 통과했다.
+- Streamlit AppTest에서 55만원 예산 한도와 762,600원 하한을 확인하고 ‘같은 설정으로 필요한 예산 보기’를 눌러 787,600원 참조 견적이 표시되는 흐름을 검증했다.

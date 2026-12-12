@@ -1,0 +1,271 @@
+[
+  {
+    "id": "computerbase_pubg_20240423",
+    "game_id": "pubg",
+    "source": {
+      "url": "https://www.computerbase.de/artikel/gaming/pubg-battlegrounds-benchmark-test.87841/",
+      "location": "Testsystem / Benchmarks in Full HD, WQHD und Ultra HD",
+      "kind": "independent_benchmark",
+      "checked": "2026-12-12"
+    },
+    "label": "ComputerBase · 배틀그라운드 GPU 실측 (2024-04-23)",
+    "cpu": "AMD Ryzen 9 7950X3D",
+    "ram_gb": 48,
+    "ram_modules": 2,
+    "ram_speed_mts": 6000,
+    "environment": "Ryzen 9 7950X3D, DDR5-6000 48GB(24GB×2), Windows 11 23H2, NVMe, DX11 향상",
+    "limitations": "2024년 4월 테스트 장면과 드라이버의 실측입니다. 게임 패치·맵·장면·드라이버·나머지 부품에 따라 달라질 수 있어요.",
+    "modes": [
+      {
+        "id": "fhd_ultra",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "preset": "ultra",
+        "samples": [
+          {
+            "gpu": "RTX 4090 24GB",
+            "average": 390.1,
+            "percentile_1": 298.2
+          },
+          {
+            "gpu": "RTX 4080 Super 16GB",
+            "average": 379.0,
+            "percentile_1": 258.9
+          },
+          {
+            "gpu": "RX 7900 XTX 24GB",
+            "average": 280.0,
+            "percentile_1": 180.0
+          },
+          {
+            "gpu": "RX 7900 XT 20GB",
+            "average": 256.9,
+            "percentile_1": 171.1
+          },
+          {
+            "gpu": "RTX 3080 10GB",
+            "average": 255.0,
+            "percentile_1": 174.8
+          },
+          {
+            "gpu": "RTX 4070 12GB",
+            "average": 228.5,
+            "percentile_1": 152.1
+          },
+          {
+            "gpu": "RX 6800 XT 16GB",
+            "average": 211.1,
+            "percentile_1": 159.8
+          },
+          {
+            "gpu": "RX 7800 XT 16GB",
+            "average": 210.5,
+            "percentile_1": 161.1
+          },
+          {
+            "gpu": "RX 7700 XT 12GB",
+            "average": 194.7,
+            "percentile_1": 154.3
+          },
+          {
+            "gpu": "RTX 3060 Ti 8GB",
+            "average": 177.8,
+            "percentile_1": 133.7
+          },
+          {
+            "gpu": "RX 6700 XT 12GB",
+            "average": 161.1,
+            "percentile_1": 131.1
+          },
+          {
+            "gpu": "RX 7600 8GB",
+            "average": 147.5,
+            "percentile_1": 120.1
+          },
+          {
+            "gpu": "RTX 4060 8GB",
+            "average": 149.7,
+            "percentile_1": 108.7
+          },
+          {
+            "gpu": "RTX 3060 12GB",
+            "average": 128.1,
+            "percentile_1": 98.6
+          },
+          {
+            "gpu": "RX 6600 8GB",
+            "average": 118.5,
+            "percentile_1": 103.0
+          }
+        ]
+      },
+      {
+        "id": "qhd_ultra",
+        "resolution": [
+          2560,
+          1440
+        ],
+        "preset": "ultra",
+        "samples": [
+          {
+            "gpu": "RTX 4090 24GB",
+            "average": 360.4,
+            "percentile_1": 257.2
+          },
+          {
+            "gpu": "RTX 4080 Super 16GB",
+            "average": 278.1,
+            "percentile_1": 198.4
+          },
+          {
+            "gpu": "RX 7900 XTX 24GB",
+            "average": 227.3,
+            "percentile_1": 174.8
+          },
+          {
+            "gpu": "RX 7900 XT 20GB",
+            "average": 199.4,
+            "percentile_1": 157.7
+          },
+          {
+            "gpu": "RTX 3080 10GB",
+            "average": 183.8,
+            "percentile_1": 132.4
+          },
+          {
+            "gpu": "RTX 4070 12GB",
+            "average": 164.1,
+            "percentile_1": 118.7
+          },
+          {
+            "gpu": "RX 6800 XT 16GB",
+            "average": 157.8,
+            "percentile_1": 131.0
+          },
+          {
+            "gpu": "RX 7800 XT 16GB",
+            "average": 156.1,
+            "percentile_1": 131.5
+          },
+          {
+            "gpu": "RX 7700 XT 12GB",
+            "average": 140.3,
+            "percentile_1": 124.2
+          },
+          {
+            "gpu": "RTX 3060 Ti 8GB",
+            "average": 123.5,
+            "percentile_1": 95.5
+          },
+          {
+            "gpu": "RX 6700 XT 12GB",
+            "average": 119.5,
+            "percentile_1": 105.7
+          },
+          {
+            "gpu": "RX 7600 8GB",
+            "average": 100.2,
+            "percentile_1": 91.2
+          },
+          {
+            "gpu": "RTX 4060 8GB",
+            "average": 101.8,
+            "percentile_1": 81.6
+          },
+          {
+            "gpu": "RTX 3060 12GB",
+            "average": 89.0,
+            "percentile_1": 72.7
+          },
+          {
+            "gpu": "RX 6600 8GB",
+            "average": 78.9,
+            "percentile_1": 72.2
+          }
+        ]
+      },
+      {
+        "id": "uhd_ultra",
+        "resolution": [
+          3840,
+          2160
+        ],
+        "preset": "ultra",
+        "samples": [
+          {
+            "gpu": "RTX 4090 24GB",
+            "average": 211.8,
+            "percentile_1": 159.3
+          },
+          {
+            "gpu": "RTX 4080 Super 16GB",
+            "average": 152.7,
+            "percentile_1": 112.8
+          },
+          {
+            "gpu": "RX 7900 XTX 24GB",
+            "average": 137.1,
+            "percentile_1": 120.0
+          },
+          {
+            "gpu": "RX 7900 XT 20GB",
+            "average": 113.7,
+            "percentile_1": 102.4
+          },
+          {
+            "gpu": "RTX 3080 10GB",
+            "average": 102.0,
+            "percentile_1": 80.4
+          },
+          {
+            "gpu": "RTX 4070 12GB",
+            "average": 87.7,
+            "percentile_1": 65.0
+          },
+          {
+            "gpu": "RX 6800 XT 16GB",
+            "average": 87.2,
+            "percentile_1": 80.9
+          },
+          {
+            "gpu": "RX 7800 XT 16GB",
+            "average": 85.2,
+            "percentile_1": 75.6
+          },
+          {
+            "gpu": "RX 7700 XT 12GB",
+            "average": 73.8,
+            "percentile_1": 68.7
+          },
+          {
+            "gpu": "RTX 3060 Ti 8GB",
+            "average": 65.9,
+            "percentile_1": 57.5
+          },
+          {
+            "gpu": "RX 6700 XT 12GB",
+            "average": 64.0,
+            "percentile_1": 59.5
+          },
+          {
+            "gpu": "RX 7600 8GB",
+            "average": 50.9,
+            "percentile_1": 46.9
+          },
+          {
+            "gpu": "RTX 4060 8GB",
+            "average": 53.3,
+            "percentile_1": 46.1
+          },
+          {
+            "gpu": "RTX 3060 12GB",
+            "average": 47.8,
+            "percentile_1": 42.1
+          }
+        ]
+      }
+    ]
+  }
+]

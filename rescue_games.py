@@ -1,0 +1,355 @@
+"""Verified PC requirement profiles and scoped catalog comparisons."""
+from collections import defaultdict
+from functools import lru_cache
+import json
+import math
+import re
+import unicodedata
+from urllib.parse import urlsplit
+
+from rescue_model_families import norm
+
+LEVEL_LABELS = {"minimum": "공식 최소", "recommended": "공식 권장", "high": "공식 고사양",
+                "competitive": "공식 경쟁 플레이 권장", "rt_low": "레이트레이싱 낮음", "rt_ultra": "레이트레이싱 울트라", "overdrive": "패스트레이싱"}
+LEVEL_ALIASES = {"최소": "minimum", "최소 사양": "minimum", "권장": "recommended", "권장 사양": "recommended",
+                 "고사양": "high", "풀옵": "high", "에픽": "high"}
+FPS_METRICS = {"average": "평균", "percentile_1": "하위 프레임(1% 기준)"}
+RESOLUTION_LABELS = {(1920, 1080): "FHD", (2560, 1440): "QHD", (3840, 2160): "4K"}
+BENCHMARK_DEPS = {"실측 비교 CPU": ("bundle",), "실측 비교 GPU": ("gpu",), "실측 비교 메모리": ("ram",)}
+PART_DEPS = {"CPU": ("bundle",), "GPU": ("gpu",), "RAM": ("ram",), "VRAM": ("gpu",),
+             "저장장치 용량": ("storage",), "설치 여유 공간": ("storage",), "저장장치 유형": ("storage",),
+             "DirectX": ("gpu",), "CPU 명령어": ("bundle",), "운영체제": (), "Windows 빌드": (), "TPM 2.0": ()}
+def display_fold(value):
+    return re.sub(r"[\u00C0-\u024F]", lambda m: unicodedata.normalize("NFD", m[0])[0], value)
+
+KOREAN_END = r"(?=$|[^0-9a-z가-힣]|(?:으로|라고|이랑|하고|에서|까지|만|이|가|도|랑|은|는|을|를|과|와|용|로|에)(?=$|[^0-9a-z가-힣]))"
+
+
+def threshold(value, required):
+    if type(value) not in (float, int):
+        return "UNKNOWN"
+    return "PASS" if value >= required else "FAIL"
+
+
+def equality(value, allowed):
+    return "UNKNOWN" if value in (None, "", "unknown") else "PASS" if value in allowed else "FAIL"
+
+
+def anchor_keys(value, kind):
+    text = re.sub(r"\([^)]*(?:가상|GHz)[^)]*\)", "", value, flags=re.I)
+    text = re.sub(r"\s+(?:or\s+)?(?:better|higher|equivalent|이상)\s*$", "", text, flags=re.I)
+    text = re.sub(r"\s+\d+(?:\.\d+)?\s*GHz\s*$", "", text, flags=re.I)
+    key = norm(text)
+    if kind == "cpu":
+        return {re.sub(r"^(?:intel)?core|^amd|^intel", "", key)}
+    key = re.sub(r"^(?:nvidia|amd|intel)", "", key)
+    return {re.sub(r"^(?:geforce|radeon)(?=[a-z0-9])", "", key)}
+
+
+def hardware_names(kind, row):
+    if kind == "cpu":
+        return anchor_keys(row.get("model", ""), kind)
+    chip = row.get("gpu_chip", "")
+    base = anchor_keys(chip, kind) | anchor_keys(row.get("sku", ""), kind)
+    if type(row.get("vram_gb")) is int:
+        base |= {key + str(row["vram_gb"]) + "gb" for key in base if key}
+    return base
+
+
+class GameLibrary:
+    def __init__(self, root):
+        self.games = {}
+        self.profiles = {}
+        self.aliases = defaultdict(set)
+        comparison_path = root / "data/hardware_comparisons.json"
+        self.comparisons = json.loads(comparison_path.read_text(encoding="utf-8")) if comparison_path.exists() else []
+        for path in sorted((root / "data/games").glob("*.json")):
+            for game in json.loads(path.read_text(encoding="utf-8")):
+                self.register(game)
+        self.benchmarks = defaultdict(list)
+        benchmark_path = root / "data/game_benchmarks.json"
+        if benchmark_path.exists():
+            for study in json.loads(benchmark_path.read_text(encoding="utf-8")):
+                self.register_benchmark(study)
+        self.alias_index = []
+        for names, ids in self._spellings().items():
+            first = r"(?<![0-9a-z가-힣])"
+            last = KOREAN_END if re.search(r"[가-힣]$", names) else r"(?![0-9a-z])"
+            pattern = r"(?:[^\w+]|_)*".join(map(re.escape, names))
+            self.alias_index.append((re.compile(first + pattern + last, re.I), ids))
+
+    def register(self, game):
+        gid = game["id"]
+        if gid in self.games or not re.fullmatch(r"[a-z0-9_]+", gid) or not game["profiles"]:
+            raise ValueError("Invalid game ID or profiles")
+        src = game["source"]
+        url = urlsplit(src["url"])
+        if url.scheme != "https" or not url.hostname or not src["location"] or src["kind"] not in ("official_store", "official_publisher"):
+            raise ValueError("Invalid game source")
+        for profile in game["profiles"]:
+            pid = profile["id"]
+            if pid in self.profiles or pid != f"{gid}.{profile['level']}" or not re.fullmatch(r"[a-z0-9_.]+", pid):
+                raise ValueError("Invalid profile ID")
+            for field in ("ram_gb", "storage_gb", "vram_gb", "fps", "directx", "win10_build"):
+                value = profile.get(field)
+                if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value <= 0):
+                    raise ValueError("Invalid requirement value")
+            if not game.get("legacy"):
+                for key in ("cpu", "gpu", "remaining_checks", "os_names"):
+                    names = profile.get(key, [])
+                    if not isinstance(names, list) or any(not isinstance(item, str) or not item.strip() for item in names):
+                        raise ValueError("Invalid requirement alternatives")
+                if any(not profile.get(key) for key in ("cpu", "gpu", "ram_gb")):
+                    raise ValueError("Incomplete base requirements")
+                if profile.get("storage_type") not in (None, "SSD", "NVMe"):
+                    raise ValueError("Invalid storage requirement")
+                size = profile.get("resolution")
+                if size is not None and (not isinstance(size, list) or len(size) != 2
+                                         or any(type(n) is not int or n <= 0 for n in size)):
+                    raise ValueError("Invalid profile resolution")
+            self.profiles[pid] = dict(profile, game_id=gid)
+        self.games[gid] = game
+        for name in (gid, game["name"], game["ko"], *game["aliases"]):
+            if name:
+                self.aliases[norm(display_fold(name))].add(gid)
+
+    def register_benchmark(self, study):
+        gid = study["game_id"]
+        base = self.select(gid, "recommended")
+        source = study["source"]
+        if (not base or urlsplit(source["url"]).scheme != "https" or not urlsplit(source["url"]).hostname
+                or source["kind"] != "independent_benchmark" or not source["location"]
+                or not re.fullmatch(r"[a-z0-9_]+", study["id"]) or not study["cpu"]):
+            raise ValueError("Invalid measured benchmark")
+        for field in ("ram_gb", "ram_modules", "ram_speed_mts"):
+            if type(study[field]) is not int or study[field] <= 0:
+                raise ValueError("Invalid benchmark memory")
+        for mode in study["modes"]:
+            level = study["id"] + "_" + mode["id"]
+            pid = f"{gid}.{level}"
+            if (pid in self.profiles or not re.fullmatch(r"[a-z0-9_.]+", pid)
+                    or tuple(mode["resolution"]) not in RESOLUTION_LABELS or not mode["preset"]
+                    or not mode["samples"] or self.games[gid].get("legacy")):
+                raise ValueError("Invalid benchmark mode")
+            samples = {}
+            for item in mode["samples"]:
+                key = next(iter(anchor_keys(item["gpu"], "gpu")))
+                if (not key or key in samples or any(type(item[m]) not in (int, float)
+                        or not math.isfinite(item[m]) or item[m] <= 0 for m in FPS_METRICS)):
+                    raise ValueError("Invalid benchmark sample")
+                samples[key] = item
+            p = dict(base, id=pid, level=level, resolution=mode["resolution"], preset=mode["preset"],
+                     cpu=[study["cpu"]], gpu=[row["gpu"] for row in samples.values()],
+                     ram_gb=study["ram_gb"], os_names=sorted(set(base.get("os_names", ())) | {"Windows 11"}),
+                     fps=None, samples=samples, benchmark=study)
+            self.profiles[pid] = p
+            self.benchmarks[gid].append(p)
+
+    def find_benchmark(self, gid, resolution, preset, fps, metric):
+        matches = [p for p in self.benchmarks.get(gid, ())
+                   if tuple(p["resolution"]) == resolution and p["preset"] == preset
+                   and any(row[metric] >= fps for row in p["samples"].values())]
+        return max(matches, key=lambda p: p["benchmark"]["source"]["checked"], default=None)
+
+    def target_label(self, target):
+        base = self.label(target["profile_id"])
+        return (f"{base} {FPS_METRICS[target['fps_metric']]} {target['fps']} FPS"
+                if target.get("fps") else base)
+
+    def _spellings(self):
+        return {key: frozenset(ids) for key, ids in self.aliases.items() if len(key) >= 1}
+
+    def mention_spans(self, text):
+        found = [(m.start(), m.end(), ids) for regex, ids in self.alias_index for m in regex.finditer(display_fold(text))]
+        return [(start, end, ids) for start, end, ids in sorted(found, key=lambda x: (x[0], -x[1]))
+                if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in found)]
+
+    def mentions(self, text):
+        return [ids for _, _, ids in self.mention_spans(text)]
+
+    def resolve(self, label):
+        ids = self.aliases.get(norm(display_fold(str(label))), ())
+        return next(iter(ids)) if len(ids) == 1 else None
+
+    def name(self, gid):
+        game = self.games[gid]
+        return game["ko"] or game["name"]
+
+    def hints(self, text, previous=()):
+        ids = set().union(*self.mentions(text), previous)
+        return [{"game_id": gid, "name": self.name(gid),
+                 "profiles": [self.display_profile(self.profiles[p["id"]]) for p in self.games[gid]["profiles"]]}
+                for gid in sorted(ids) if gid in self.games]
+
+    @staticmethod
+    def display_profile(p):
+        keys = ("id", "level", "fps", "fps_metric", "resolution", "preset", "ray_tracing", "path_tracing", "frame_generation")
+        return {key: p[key] for key in keys if p.get(key) is not None}
+
+    def select(self, gid, level=None):
+        if gid not in self.games:
+            return None
+        if level:
+            return self.profiles.get(level) if level.startswith(gid + ".") else self.profiles.get(f"{gid}.{LEVEL_ALIASES.get(level, level)}")
+        return self.profiles.get(gid + ".recommended") or self.profiles.get(gid + ".minimum")
+
+    def label(self, pid):
+        p = self.profiles[pid]
+        if p.get("benchmark"):
+            res = RESOLUTION_LABELS[tuple(p["resolution"])]
+            preset = "울트라" if p["preset"] == "ultra" else p["preset"]
+            return f"{self.name(p['game_id'])} {res} {preset} 실측 비교"
+        return self.name(p["game_id"]) + " " + LEVEL_LABELS.get(p["level"], p["level"])
+
+    @staticmethod
+    def rule_id(pid):
+        return "RULE_PROFILE_" + pid.upper().replace(".", "__")
+
+    def recommended_alternatives(self, profile):
+        if profile["level"] != "minimum" or profile.get("fps") or profile.get("remaining_checks"):
+            return None
+        upper = self.select(profile["game_id"], "recommended")
+        if upper and not upper.get("remaining_checks") and not upper.get("frame_generation"):
+            return upper
+        return None
+
+    def index(self, tokens):
+        for pid, p in self.profiles.items():
+            game = self.games[p["game_id"]]
+            if game.get("legacy"):
+                continue
+            rid = self.rule_id(pid)
+            if study := p.get("benchmark"):
+                srcid = "SRC_BENCHMARK_" + study["id"].upper()
+                src = study["source"]
+                source = dict(title=study["label"], url=src["url"], location=src["location"],
+                              source_kind=src["kind"], checked_date=src["checked"])
+                title = self.label(pid) + " " + pid
+                summary = study["environment"] + " · " + study["limitations"]
+                rule = dict(rule_id=rid, source_id=srcid, location=src["location"] + " / " + RESOLUTION_LABELS[tuple(p["resolution"])],
+                            subject=title, unit="benchmark", value=summary, field="profile_id", operator="==",
+                            applicability={"profile_id": pid}, review_status="source_checked")
+                yield srcid, source, rid, rule, (title, summary, [rid], tokens(title + " " + summary))
+                continue
+            srcid = "SRC_GAME_" + p["game_id"].upper()
+            src = game["source"]
+            source = dict(title=game["name"] + " · Windows PC 요구 사양", url=src["url"],
+                          location=src["location"], source_kind=src["kind"], checked_date=src["checked"])
+            title = self.label(pid) + " " + pid
+            summary = f"CPU {' / '.join(p['cpu'])}, GPU {' / '.join(p['gpu'])}, RAM {p['ram_gb']:g}GB"
+            if p.get("storage_gb"):
+                summary += f", 설치 공간 {p['storage_gb']:g}GB"
+            if p.get("fps"):
+                summary += f", 공식 자료 목표 {p['fps']} FPS"
+            if p.get("resolution"):
+                width, height = p["resolution"]
+                summary += f", {width}×{height}"
+            if p.get("preset"):
+                summary += f", 프리셋 {p['preset']}"
+            if p.get("frame_generation"):
+                summary += ", 프레임 생성 적용"
+            if p.get("upscaling_mode"):
+                summary += f", 업스케일링 {p['upscaling_mode']}"
+            if p.get("remaining_checks"):
+                summary += ", 추가 확인 " + ", ".join(p["remaining_checks"])
+            if p.get("limitations"):
+                summary += ". " + p["limitations"]
+            location = src["location"] + " / " + p["level"]
+            if upper := self.recommended_alternatives(p):
+                summary += ". 동일 게임 권장 CPU " + " / ".join(upper["cpu"]) + ", GPU " + " / ".join(upper["gpu"])
+                location += " + recommended"
+            rule = dict(rule_id=rid, source_id=srcid, location=location,
+                        subject=title, unit="profile", value=summary, field="profile_id", operator="==",
+                        applicability={"profile_id": pid}, review_status="source_checked")
+            yield srcid, source, rid, rule, (title, summary, [rid], tokens(title + " " + summary))
+            if p.get("additional_source"):
+                related = dict(source, url=p["additional_source"], title=game["name"] + " · 보충 공식 자료")
+                secondary = dict(rule, rule_id=rid + "_ADDITIONAL", source_id=srcid + "_ADDITIONAL",
+                                 location="PC 요구 사양·지원 OS 안내")
+                yield (secondary["source_id"], related, secondary["rule_id"], secondary,
+                       (title + " 보충 공식 자료", summary, [secondary["rule_id"]], tokens(title + " " + summary)))
+
+
+class ProfileChecks:
+    def __init__(self, library, catalog):
+        self.library = library
+        self.catalog = catalog
+        self.anchors = {pid: {kind: set().union(*(anchor_keys(a, kind) for a in p.get(kind, [])))
+                             for kind in ("cpu", "gpu")} for pid, p in library.profiles.items()}
+        self.accepted = {pid: {kind: set(values) for kind, values in kinds.items()}
+                         for pid, kinds in self.anchors.items()}
+        for pid, p in library.profiles.items():
+            if superior := library.recommended_alternatives(p):
+                for kind in ("cpu", "gpu"):
+                    self.accepted[pid][kind].update(self.anchors[superior["id"]][kind])
+        self.names = {kind: {pid: hardware_names(kind, row) for pid, row in catalog[kind].items()}
+                      for kind in ("cpu", "gpu")}
+        self.compare_part = lru_cache(maxsize=16384)(self._compare_part)
+
+    def _compare_part(self, pid, kind, part):
+        return "PASS" if (self.accepted[pid][kind] & self.names[kind].get(part, set())) - {""} else "UNKNOWN"
+
+    def compare_label(self, pid, kind, text):
+        return "PASS" if (self.anchors[pid][kind] & anchor_keys(text, kind)) - {""} else "UNKNOWN"
+
+    def benchmark_sample(self, pid, gpu_id):
+        return next((row for key, row in self.library.profiles[pid]["samples"].items()
+                     if key in self.names["gpu"].get(gpu_id, ())), None)
+
+    def check(self, pid, ids, pc, *, free_gb=None, target=None):
+        p = self.library.profiles[pid]
+        gpu = self.catalog["gpu"].get(ids.get("gpu"), {})
+        cpu = self.catalog["cpu"].get(ids.get("cpu"), {})
+        ram = self.catalog["ram"].get(ids.get("ram"), {})
+        disk = self.catalog["storage"].get(ids.get("storage"), {})
+        checks = {"CPU": self.compare_part(pid, "cpu", ids.get("cpu")),
+                  "GPU": self.compare_part(pid, "gpu", ids.get("gpu")),
+                  "RAM": threshold(ram.get("total_gb"), p["ram_gb"])}
+        if study := p.get("benchmark"):
+            sample = self.benchmark_sample(pid, ids.get("gpu"))
+            measured = sample[target["fps_metric"]] if sample else None
+            # Each check concerns matching the published test reference, never the
+            # predicted FPS of an untested system or GPU.
+            checks["실측 비교 CPU"] = "PASS" if checks.pop("CPU") == "PASS" else "FAIL"
+            checks["실측 비교 GPU"] = "PASS" if threshold(measured, target["fps"]) == "PASS" else "FAIL"
+            memory = (checks.pop("RAM"), threshold(ram.get("speed_mts"), study["ram_speed_mts"]),
+                      equality(ram.get("module_count"), [study["ram_modules"]]))
+            checks["실측 비교 메모리"] = "FAIL" if "FAIL" in memory else "UNKNOWN" if "UNKNOWN" in memory else "PASS"
+        for label, field, value in (("VRAM", "vram_gb", gpu.get("vram_gb")),
+                                    ("DirectX", "directx", gpu.get("directx_major"))):
+            if p.get(field):
+                checks[label] = threshold(value, p[field])
+        if p.get("storage_gb"):
+            checks["저장장치 용량"] = threshold(disk.get("capacity_gb"), p["storage_gb"])
+            if checks["저장장치 용량"] != "FAIL":
+                checks["설치 여유 공간"] = threshold(free_gb, p["storage_gb"])
+        if p.get("storage_type"):
+            allowed = {"NVMe", "SATA"} if p["storage_type"] == "SSD" else {p["storage_type"]}
+            checks["저장장치 유형"] = equality(disk.get("interface"), allowed)
+        if p.get("isa_any"):
+            support = cpu.get("instruction_support")
+            checks["CPU 명령어"] = ("UNKNOWN" if not support or support == "unknown" else
+                                  "PASS" if set(p["isa_any"]) & set(support.split(",")) else "FAIL")
+        os_name = pc.get("os")
+        if p.get("os_names"):
+            checks["운영체제"] = equality(os_name, p["os_names"])
+            if checks["운영체제"] == "FAIL" and isinstance(os_name, str):
+                # Store listings often give a Windows floor. A later Windows release
+                # needs explicit support evidence rather than a fabricated failure.
+                versions = {"Windows XP": 1, "Windows Vista": 2, "Windows 7": 3, "Windows 8": 4,
+                            "Windows 8.1": 5, "Windows 10": 6, "Windows 11": 7}
+                if versions.get(os_name, 0) > max(versions.get(name, 0) for name in p["os_names"]):
+                    checks["운영체제"] = "UNKNOWN"
+        else:
+            checks["운영체제"] = "UNKNOWN"
+        if p.get("arch") and checks["운영체제"] != "FAIL":
+            checks["운영체제"] = equality(pc.get("os_arch"), [p["arch"]]) if checks["운영체제"] == "PASS" else "UNKNOWN"
+        if p.get("win10_build") and os_name == "Windows 10":
+            build = str(pc.get("os_build"))
+            checks["Windows 빌드"] = threshold(int(build) if build.isdecimal() else None, p["win10_build"])
+        if p.get("tpm_windows11") and os_name == "Windows 11":
+            checks["TPM 2.0"] = equality(pc.get("tpm_version"), ["2.0"])
+            if checks["TPM 2.0"] == "PASS":
+                checks["TPM 2.0"] = equality(pc.get("tpm_enabled"), ["yes"])
+        checks.update({key: "UNKNOWN" for key in p.get("remaining_checks", [])})
+        return checks

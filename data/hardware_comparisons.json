@@ -1,0 +1,13 @@
+[
+  {
+    "id": "rtx4060_vs_gtx1060_6gb",
+    "kind": "gpu",
+    "part": "RTX 4060",
+    "reference": "GTX 1060 6GB",
+    "scope": "desktop / 1080p rasterization / tested game suite",
+    "finding": "RTX 4060 데스크톱이 테스트한 게임의 1080p 래스터 성능에서 GTX 1060 6GB보다 높았어요.",
+    "url": "https://www.tomshardware.com/reviews/nvidia-geforce-rtx-4060-review-asus-dual/5",
+    "location": "1080p Gaming Performance / rasterization",
+    "checked": "2026-12-12"
+  }
+]

@@ -38,7 +38,7 @@ class IntegrationTests(unittest.TestCase):
         except ModuleNotFoundError as exc:
             raise unittest.SkipTest('Requires the complete RAISE project: '+str(exc))
         cls.market = AssemblyMarket()
-        cls.run = staticmethod(run_agent)
+        cls.run_agent = staticmethod(run_agent)
 
     def test_bad_model_json_is_repaired_not_blamed_on_user(self):
         seen = []
@@ -52,7 +52,7 @@ class IntegrationTests(unittest.TestCase):
                     return {'type':'goal','game_id':'valorant',
                             'followup':{'need':'budget','message':'발로란트용이군요. 예산은 얼마인가요?'}}
                 return {'type':'goal','game_id':'valorant','budget_krw':'bad'}
-        result = self.run(self.market, Model(), '발로란트용 컴퓨터 맞춰줘')
+        result = self.run_agent(self.market, Model(), '발로란트용 컴퓨터 맞춰줘')
         self.assertEqual(result['status'],'NEEDS_INFO')
         self.assertEqual(result['needs'],'budget')
         self.assertEqual(result['calls'],2)
@@ -65,7 +65,7 @@ class IntegrationTests(unittest.TestCase):
             supports_dialogue=True
             def __call__(self,*args):
                 return {'type':'goal','game_id':'valorant','budget_krw':'bad'}
-        result=self.run(self.market, Model(),'발로란트 컴퓨터 맞춰줘')
+        result=self.run_agent(self.market, Model(),'발로란트 컴퓨터 맞춰줘')
         self.assertEqual(result['status'],'ERROR')
         self.assertEqual(result['calls'],2)
         self.assertIn('Gemini',result['message'])
@@ -78,7 +78,7 @@ class IntegrationTests(unittest.TestCase):
                     raise AssertionError('unnecessary extra call')
                 return {'type':'goal','game_id':'valorant','budget_krw':300000,
                         'followup':{'need':'inventory','message':'30만원 예산이군요. 이미 가지고 있는 부품이 있나요?'}}
-        result=self.run(self.market, Model(),'발로란트 30만원',ask_about_inventory=True)
+        result=self.run_agent(self.market, Model(),'발로란트 30만원',ask_about_inventory=True)
         self.assertEqual(result['status'],'NEEDS_INFO')
         self.assertEqual(result['calls'],1)
         self.assertIn('30만원',result['message'])

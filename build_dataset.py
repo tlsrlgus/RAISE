@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import csv
 import hashlib
 import json
@@ -261,7 +262,16 @@ def make_rules():
     return {"dataset_version":VERSION, "rules":rules, "note":"데이터 원본. 앱의 세션별 검색 근거 등록·도구 입력 검증은 별도 개발 단계. 프로젝트 정책은 제조사 개별 수치와 함께 사용."}
 
 
-def build(output: Path):
+def build(output: Path, *, baseline=False):
+    """Reproduce the approved snapshot, or explicitly recreate the small teaching baseline."""
+    if not baseline:
+        manifest = json.loads((ROOT / "data/manifest.json").read_text(encoding="utf-8"))
+        if output.resolve() != ROOT:
+            for section in ("data", "knowledge", "docs"):
+                shutil.copytree(ROOT / section, output / section, dirs_exist_ok=True)
+        return manifest
+    if output.resolve() == ROOT:
+        raise ValueError("Choose a separate --output for the legacy baseline")
     tables = make_dataset()
     for directory in ("data", "knowledge"):
         (output / directory).mkdir(parents=True, exist_ok=True)
@@ -284,6 +294,7 @@ def build(output: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT)
+    parser.add_argument("--baseline", action="store_true", help="Generate the original small dataset in a separate directory")
     args = parser.parse_args()
-    manifest = build(args.output.resolve())
+    manifest = build(args.output.resolve(), baseline=args.baseline)
     print(f"dataset {VERSION}: {sum(t['rows'] for t in manifest['tables'].values())} rows written")

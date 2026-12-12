@@ -54,8 +54,7 @@ STATUS = {
     "VERIFIED": "조건에 맞는 구성을 확인했어요.",
     "INFEASIBLE": "현재 예산이나 조건에 맞는 구성을 찾지 못했어요.",
     "NEEDS_INFO": "추천하려면 확인이 필요한 정보가 더 있어요.",
-    "UNSUPPORTED": "요청하신 조건으로는 구성을 추천하기 어려워요. 게임에 맞춘 구성 추천은 발로란트와 "
-                   "포트나이트를 지원해요.",
+    "UNSUPPORTED": "이 요청에 적용할 수 있는 PC 사양 자료나 검사 기능을 찾지 못했어요.",
     "ERROR": "지금은 답을 끝내지 못했어요. 같은 질문으로 다시 시도해 주세요.",
 }
 CHECK_TOPICS = {
@@ -91,8 +90,29 @@ CHAT_HINTS = {
 
 
 @st.cache_resource
-def load_market():
+def _load_market(fingerprint):
     return AssemblyMarket()
+
+
+def load_market():
+    data_paths = sorted(p for p in (ROOT / "data").rglob("*") if p.suffix in (".csv", ".json"))
+    rules = sorted((ROOT / "knowledge").glob("*.json"))
+    return _load_market(tuple((str(p), p.stat().st_mtime_ns) for p in (*data_paths, *rules)))
+
+
+load_market.clear = _load_market.clear
+
+
+def goal_games(goal):
+    targets = goal.get("game_targets")
+    if targets:
+        library = load_market().games
+        return ", ".join(library.target_label(t) if t["profile_id"] in library.profiles else t["game_id"]
+                         for t in targets)
+    gid = goal.get("game_id")
+    if gid:
+        return GAME_NAMES.get(gid, gid) + " " + LEVELS.get(goal.get("target_level"), "")
+    return ""
 
 
 @st.cache_data
@@ -169,7 +189,18 @@ def part_list(row, *, show_price=True):
 
 
 def check_topics(reasons):
-    topics = [CHECK_TOPICS[reason] for reason in reasons if reason in CHECK_TOPICS]
+    profile_topics = {
+        "CPU": "CPU 성능", "GPU": "그래픽카드 성능", "RAM": "메모리 용량", "VRAM": "그래픽카드 메모리",
+        "설치 여유 공간": "설치할 수 있는 빈 공간", "저장장치 용량": "저장장치 용량",
+        "운영체제": "윈도우 버전", "DirectX": "그래픽 기능",
+    }
+    topics = []
+    for reason in reasons:
+        if reason in CHECK_TOPICS:
+            topics.append(CHECK_TOPICS[reason])
+        elif " · " in reason:
+            title, _, check = reason.rpartition(" · ")
+            topics.append(f"{title}의 {profile_topics.get(check, check)}")
     return ", ".join(list(dict.fromkeys(topics))[:2])
 
 
@@ -215,6 +246,15 @@ def display_details(result, row):
 
 
 def show_no_build(result, budget):
+    if result.get("benchmark_details"):
+        floor = result.get("reference_floor")
+        if floor is not None and budget is not None and floor > budget:
+            st.write(f"이 실측 조건과 비교할 수 있는 부품만 골라도 **{floor:,}원 이상**이에요. "
+                     f"지금 예산은 **{budget:,}원**이에요.")
+        else:
+            st.write("현재 조건에서 실측 구성과 비교할 수 있는 조합을 확인하지 못했어요. "
+                     "예산이나 해상도, 그래픽 설정을 바꿔 다시 찾아볼 수 있어요.")
+        return
     missing = result.get("missing_slots", [])
     if missing:
         names = ", ".join(DISPLAY_PART.get(slot, slot) for slot in missing)
@@ -225,7 +265,7 @@ def show_no_build(result, budget):
         st.write(f"추천하려면 {topics} 등을 확인해야 해요." if topics else STATUS["NEEDS_INFO"])
         if result["goal"].get("owned_inventory"):
             st.write("가지고 있는 부품을 계속 쓰고 싶다면 부품에 적힌 전체 모델명을 알려주세요.")
-    elif budget is not None and result.get("pruned") and not result.get("evaluated"):
+    elif budget is not None and result.get("cost_lower_bound") is not None and result["cost_lower_bound"] > budget:
         st.write(f"가장 싼 부품을 하나씩 골라도 **{budget:,}원**을 넘어요.")
     else:
         amount = f"**{budget:,}원** 안에서" if budget is not None else "지금 조건으로는"
@@ -244,7 +284,15 @@ def follow_up(text, goal_change):
 
 
 def dialogue_need(reply):
-    if not reply or reply["status"] != "NEEDS_INFO":
+    if not reply:
+        return None
+    if reply.get("benchmark_details") and not reply.get("rows") and reply["status"] == "INFEASIBLE":
+        budget = (reply.get("goal") or {}).get("budget_krw")
+        floor = reply.get("reference_floor")
+        if floor is not None and budget is not None and floor > budget:
+            return "benchmark_budget"
+        return "profile"
+    if reply["status"] != "NEEDS_INFO":
         return None
     goal = reply["goal"] or {}
     if reply.get("needs"):
@@ -256,17 +304,36 @@ def dialogue_need(reply):
     return None
 
 
-def render_choices(need, goal, index):
-    if need == "remaining_inventory":
+def render_choices(need, goal, index, reply=None):
+    if need == "profile":
+        for i, choice in enumerate((reply or {}).get("profile_choices", ())):
+            st.button(f"{choice['label']}로 비교", key=f"profile_{index}_{i}", on_click=follow_up,
+                      args=(f"{choice['label']}로 비교해줘",
+                            {"mode": "optimize", "game_targets": [choice["target"]], "game_target_mode": "add"}))
+    elif need == "benchmark_budget":
+        st.button("같은 설정으로 필요한 예산 보기", key=f"benchmark_budget_{index}", on_click=follow_up,
+                  args=("같은 설정으로 예산 상한 없이 필요한 비용을 확인해줘",
+                        {"budget_krw": None, "unlimited_budget": True}))
+        st.caption("예산을 유지하려면 다른 비교 기준을 고를 수 있어요.")
+        render_choices("profile", goal, index, reply)
+    elif need == "remaining_inventory":
         st.button("나머지 부품은 구매 견적에 넣기", key=f"buy_missing_{index}", on_click=follow_up,
                   args=("말하지 않은 부품은 구매 견적에 포함해줘", None))
     elif need == "search":
         st.button("매물 찾아줘", key=f"search_{index}", type="primary", on_click=follow_up,
                   args=("매물 찾아줘", None))
     elif need == "game":
-        for col, (game_id, game) in zip(st.columns(2), GAME_NAMES.items(), strict=True):
+        library = load_market().games
+        suggestions = [(gid, library.name(gid)) for gid in GAME_NAMES if gid in library.games]
+        for col, (game_id, game) in zip(st.columns(2), suggestions):
             col.button(game, key=f"game_{index}_{game_id}", width="stretch", on_click=follow_up,
                        args=(f"{game}를 하고 싶어요.", {"mode": "optimize", "game_id": game_id}))
+        choice = st.selectbox("다른 게임 찾기", sorted(library.games, key=library.name),
+                              format_func=library.name, index=None, key=f"game_catalog_{index}",
+                              placeholder="게임 이름을 검색하세요")
+        if choice:
+            st.button("이 게임 사양 확인하기", key=f"confirm_game_{index}", on_click=follow_up,
+                      args=(f"{library.name(choice)}를 하고 싶어요.", {"mode": "optimize", "game_id": choice}))
     elif need == "budget":
         for col, price in zip(st.columns(2), (30, 50), strict=True):
             col.button(f"{price}만 원", key=f"budget_{index}_{price}", width="stretch", on_click=follow_up,
@@ -331,6 +398,21 @@ def edit_build(goal, best, index):
                      disabled=kind not in goal["locked_options"])
 
 
+def show_benchmark_details(details):
+    for item in details:
+        st.write(f"**{item['label']}**")
+        if item["assumed_resolution"]:
+            st.caption("해상도는 우선 FHD(1920×1080)로 잡았어요. QHD나 4K 모니터라면 채팅에 알려주세요.")
+        if sample := item.get("sample"):
+            st.write(f"테스트에서 {sample['gpu']}는 평균 **{sample['average']:g}FPS**, "
+                     f"느린 장면을 보는 1% 기준 **{sample['percentile_1']:g}FPS**였어요.")
+        with st.expander("실측 조건과 출처"):
+            ref = item["evidence"]
+            st.write(item["environment"])
+            st.write(item["limitations"])
+            st.markdown(f"[{ref['title']}]({ref['url']}) · {ref['location']}")
+
+
 def render_reply(result, index, latest, enabled):
     status = result["status"]
     goal = result["goal"] or {}
@@ -345,6 +427,8 @@ def render_reply(result, index, latest, enabled):
         st.write(result["narration"])
     if result.get("verified_note"):
         st.write(result["verified_note"])
+    if result.get("benchmark_details"):
+        show_benchmark_details(result["benchmark_details"])
 
     if status == "ERROR":
         st.write(message if message and message.startswith("Gemini") else STATUS[status])
@@ -362,8 +446,9 @@ def render_reply(result, index, latest, enabled):
         st.write(f"조건을 확인한 구성은 {best['total']:,}원이에요.")
     elif mode == "optimize" and best:
         purchases = [DISPLAY_PART.get(p["part"], p["part"]) for p in best["parts"] if p.get("origin") == "구매"]
-        st.write(f"{GAME_NAMES[goal['game_id']]}의 {LEVELS[goal['target_level']]}에 맞춰 확인했어요. "
-                 + (f"구입할 부품은 {', '.join(purchases)}이고 합계는 **{best['total']:,}원**이에요." if purchases
+        basis = ("실측 환경과 비교할 수 있고 서로 장착되는 구성을 찾았어요. "
+                 if result.get("benchmark_details") else f"{goal_games(goal)}에 맞춰 확인했어요. ")
+        st.write(basis + (f"구입할 부품은 {', '.join(purchases)}이고 합계는 **{best['total']:,}원**이에요." if purchases
                     else "가진 부품을 모두 쓸 수 있어요. 추가 비용은 **0원**이에요."))
         if status == "NEEDS_INFO":
             st.write("더 싼 조합은 조건을 충족하는지 자료가 부족해요.")
@@ -375,6 +460,11 @@ def render_reply(result, index, latest, enabled):
         st.caption("추천 매물에서 판매자와 가격을 확인할 수 있어요.")
     elif mode == "optimize" and status in ("NEEDS_INFO", "INFEASIBLE"):
         show_no_build(result, budget)
+        if result.get("requirement_evidence"):
+            with st.expander("검사에 사용한 게임 사양"):
+                for ref in result["requirement_evidence"]:
+                    st.markdown(f"[{ref['title']}]({ref['url']}) · {ref['location']}")
+                    st.text(ref["value"])
     elif mode == "compatibility" and best:
         if status == "VERIFIED":
             st.success("말씀하신 부품은 확인한 범위에서 서로 문제없이 함께 쓸 수 있어요!")
@@ -438,6 +528,8 @@ def market_panel(result, index, enabled):
             st.caption(f"예산 {remaining:,}원 · 남는 금액 {remaining - best['total']:,}원")
         if "owned_inventory" in goal:
             st.html('<span class="verified">호환 확인</span><span class="demo-label">시연용 가상 매물</span>')
+        if result.get("benchmark_details"):
+            st.caption("공개 실측과 비교한 견적이에요. 실제 FPS는 플레이 환경에 따라 달라질 수 있어요.")
     if "owned_inventory" not in goal:
         part_list(best)
         chart(result["chart"], goal.get("budget_krw"), index)
@@ -646,7 +738,7 @@ def main():
                 goal = st.session_state.goal or {}
                 st.subheader("상담 조건")
                 facts = []
-                if game := GAME_NAMES.get(goal.get("game_id")):
+                if game := goal_games(goal):
                     facts.append(("게임", game))
                 if goal.get("budget_krw") is not None:
                     facts.append(("예산", f"{goal['budget_krw']:,}원"))
@@ -664,7 +756,7 @@ def main():
                                "search":"중고 매물 찾기", "part_model":"모델명을 찾기 어려울 때",
                                "remaining_inventory":"나머지 부품", "price_kind":"궁금한 부품", "pair":"장착 확인"}
                     st.markdown(f"**{heading.get(need, '선택하기')}**")
-                    render_choices(need, goal, len(turns) - 1)
+                    render_choices(need, goal, len(turns) - 1, reply)
         with chat.container(key="chat_column"):
             st.subheader("PC 상담")
             conversation = st.container(key="conversation", height=490, border=False, autoscroll=True)

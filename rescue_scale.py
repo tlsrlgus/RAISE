@@ -6,6 +6,7 @@ from math import prod
 from time import monotonic
 from collections import Counter
 from bisect import insort
+from rescue_games import BENCHMARK_DEPS, PART_DEPS
 
 # Relations refer to the actual server's checks, not an LLM judgement.
 BASE_DEPS = {
@@ -112,10 +113,24 @@ def relation_reader(deps, order, check, key_for):
 
 
 def assembly_optimize(market, options, goal, rules, deadline, slots, labels, relations):
-    order=('bundle','gpu','case','psu','ram','storage')
+    order = ('bundle', 'gpu', 'ram', 'storage', 'case', 'psu') if goal.get("game_targets") else (
+        'bundle', 'gpu', 'case', 'psu', 'ram', 'storage')
     deps={name:tuple('bundle' if k in ('cpu','board') else k for k in fields)
           for name,fields in BASE_DEPS.items() if name not in ('가상 판매 상태','기본 구성 부팅 가정')}
     deps.update(relations)
+    for target in goal.get("game_targets", []):
+        pid = target["profile_id"]
+        p = market.games.profiles[pid]
+        label = market.games.label(pid)
+        fields = ({name: fields for name, fields in deps.items() if name in BASE_DEPS}
+                  if market.games.games[p["game_id"]].get("legacy") else PART_DEPS)
+        if p.get("benchmark"):
+            fields = {**fields, **BENCHMARK_DEPS}
+        deps.update({f"{label} · {name}": slots for name, slots in fields.items()})
+        deps.update({f"{label} · {name}": () for name in p.get("remaining_checks", [])})
+    if goal.get("game_targets"):
+        deps["게임 합계 저장장치 용량"] = ("storage",)
+        deps["게임 합계 설치 여유 공간"] = ("storage",)
     # The old RELATIONS entry for CPU power used bundle+PSU. Actual check depends on PSU only;
     # keeping the conservative superset is safe. Per-option availability and price never improve later.
     deps.update({labels[k]+' 판매 상태':(k,) for k in slots})
@@ -124,18 +139,57 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     def ident(k,v):return v['ref']
     def cost(k,v):return v['price'] if v['price'] is not None else 0
     def is_owned(k,v):return v['owned']
-    reader=relation_reader(deps,order,check,lambda k,v:(v['product'],v['owned'],v['availability'],v['condition']))
-    def relation(slot,selection,cache):
-        out=reader(slot,selection,cache)
-        if slot is not None and selection[slot]['price'] is None:out['가격 확인']='UNKNOWN'
+    game_deps = {name: fields for name, fields in deps.items() if " · " in name or name.startswith("게임 합계")}
+    hardware_deps = {name: fields for name, fields in deps.items() if name not in game_deps}
+    def key_for(slot, row):
+        return row["product"], row["owned"], row["availability"], row["condition"]
+    if game_deps:
+        hardware_goal = {**goal, "game_id": None, "game_targets": []}
+        hardware_reader = relation_reader(hardware_deps, order,
+                                          lambda selection: market.build_checks(selection, hardware_goal, rules), key_for)
+        game_reader = relation_reader(game_deps, order, lambda selection: market.assembly_game_checks(selection, goal, rules),
+                                      lambda slot, row: (row["product"], row["owned"]))
+    else:
+        hardware_reader = relation_reader(deps, order, check, key_for)
+    game_cache = {}
+    def relation(slot, selection, cache):
+        out = hardware_reader(slot, selection, cache)
+        if game_deps:
+            out.update(game_reader(slot, selection, game_cache))
+        if slot is not None and selection[slot]["price"] is None:
+            out["가격 확인"] = "UNKNOWN"
         return out
+    reference_floor = None
+    if any(market.games.profiles[t["profile_id"]].get("benchmark") for t in goal.get("game_targets", ())):
+        per_slot_min = []
+        for slot, rows in options.items():
+            reference_keys = {f"{market.games.label(t['profile_id'])} · {name}"
+                              for t in goal.get("game_targets", ())
+                              if market.games.profiles[t["profile_id"]].get("benchmark")
+                              for name, dependencies in BENCHMARK_DEPS.items() if dependencies == (slot,)}
+            prices = []
+            for row in rows.values():
+                if not reference_keys:
+                    prices.append(cost(slot, row))
+                    continue
+                states = game_reader(slot, {slot: row}, game_cache)
+                if all(states.get(k) != "FAIL" for k in reference_keys):
+                    prices.append(cost(slot, row))
+            if prices:
+                per_slot_min.append(min(prices))
+        if len(per_slot_min) == len(slots):
+            reference_floor = sum(per_slot_min)
     result=search({k:list(options[k].values()) for k in slots},order,relation,check,cost,ident,is_owned,goal['budget_krw'],deadline)
     rows=[market.build_report({k:sel[k] for k in slots},goal,rules) for _,sel,_ in result['best']]
     unknown=[dict(pc_id=' · '.join(sel[k]['ref'] for k in slots),total=key[0],reasons=[k for k,v in checks.items() if v=='UNKNOWN']) for key,sel,checks in result['unknown'] if not rows or key[0]<=rows[0]['total']]
+    cost_lower_bound = sum(min((v["price"] or 0) for v in options[k].values()) for k in slots) if all(
+        options[k] for k in slots) else None
     status='NEEDS_INFO' if unknown else 'VERIFIED' if rows else 'INFEASIBLE'
     runtime=goal.get('runtime_profile')
     os_basis=('시연에서는 Windows 10 22H2(64비트)가 설치된 것으로 가정했어요.' if runtime is None else '말씀하신 운영체제로 확인했어요. '+runtime.get('os','버전 미확인'))
-    return dict(status=status,rows=rows,unknown=unknown,failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=os_basis)
+    if goal.get("game_targets"):
+        os_basis += " 신규 SSD는 표시 용량의 90%에서 시스템용 64GB를 뺀 공간을 시연에 적용했어요. 보유 SSD의 실제 남은 용량은 확인이 필요해요."
+    return dict(status=status,rows=rows,unknown=unknown,failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=os_basis,cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)
 
 
 def legacy_optimize(market,candidates,goal,rules,deadline,replace,parts):

@@ -163,12 +163,18 @@ def audit(root=ROOT):
         if "UNKNOWN" in result["checks"].values():
             initial_unknown.append(pc_id)
     support = tables["game_hardware_support"]
-    expected_rows = 6 * (len(tables["cpus"]) + len(tables["gpus"]))
+    # The legacy matrix covers the game/profile pairs defined in the reviewed rules.
+    pairs = {(scope["game_id"], scope["target_level"]) for rule in json.loads(
+        (root / "knowledge/rules.json").read_text(encoding="utf-8"))["rules"]
+             if {"game_id", "target_level"} <= (scope := rule["applicability"]).keys()}
+    expected_rows = len(pairs) * (len(tables["cpus"]) + len(tables["gpus"]))
+    catalog_ids = {kind: set(tables[name][kind + "_id"]) for kind, name in PARTS.items()}
     if len(support) != expected_rows or support.duplicated(["game_id", "target_level", "part_type", "part_id"]).any():
         errors.append("game_hardware_support: incomplete or duplicate matrix")
     for row in support.to_dict("records"):
-        target = "cpus" if row["part_type"] == "cpu" else "gpus"
-        if row["part_id"] not in set(tables[target][row["part_type"] + "_id"]) or row["status"] not in {"PASS", "FAIL", "UNKNOWN"}:
+        if ((row["game_id"], row["target_level"]) not in pairs
+                or row["part_id"] not in catalog_ids.get(row["part_type"], ())
+                or row["status"] not in {"PASS", "FAIL", "UNKNOWN"}):
             errors.append("game_hardware_support: invalid part/status")
     rules = json.loads((root / "knowledge/rules.json").read_text(encoding="utf-8"))["rules"]
     if len({r["rule_id"] for r in rules}) != len(rules):
@@ -176,7 +182,15 @@ def audit(root=ROOT):
     for rule in rules:
         if rule["source_id"] not in source_ids or not {"rule_id", "source_id", "location", "subject", "applicability", "field", "operator", "value", "unit"}.issubset(rule):
             errors.append("rules: missing metadata or broken source")
-    return dict(dataset_version=manifest["dataset_version"], tables={n:len(t) for n,t in tables.items()},
+    from rescue_games import GameLibrary
+    try:
+        games = GameLibrary(root)
+        game_counts = {"games": len(games.games), "profiles": len(games.profiles),
+                       "alias_keys": len(games.aliases)}
+    except (ValueError, KeyError, TypeError) as exc:
+        errors.append(f"games: {exc}")
+        game_counts = {}
+    return dict(game_counts=game_counts, dataset_version=manifest["dataset_version"], tables={n:len(t) for n,t in tables.items()},
                 available_pcs=int(pcs.availability.eq("available").sum()),
                 initial_hardware_unknown=initial_unknown, errors=errors)
 

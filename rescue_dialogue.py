@@ -23,7 +23,7 @@ PC RESCUE의 상담 표현 담당자다. 전달된 question, recent_turns, goal,
 # Basic form/intent checks; the server remains authoritative about facts and actions.
 _NEED_WORDS = {
     'inventory': r'부품|컴퓨터|\bPC\b|CPU|그래픽|메모리|RAM|보유|가지|사용|쓰고|쓰는',
-    'game': r'게임|발로|포트나이트',
+    'game': r'게임|에디션|작품|버전',
     'budget': r'예산|금액|비용|얼마|만원|원까지',
     'part_model': r'모델|이름|제품명|제품|부품',
     'remaining_inventory': r'부품|CPU|그래픽|메모리|파워|케이스|SSD|RAM|저장|보드',
@@ -59,7 +59,7 @@ def context_for(question, recent, goal, status, payload, need=None):
     goal = goal or {}
     # Only copy conversation-relevant state. Full catalog, raw documents, private thinking,
     # tool arguments and API keys are not required for phrasing.
-    keys = ('mode', 'game_id', 'target_level', 'budget_krw', 'unlimited_budget',
+    keys = ('mode', 'game_id', 'target_level', 'game_targets', 'budget_krw', 'unlimited_budget',
             'consulting', 'inventory_confirmed', 'awaiting_inventory', 'awaiting_part_model',
             'awaiting_search', 'search_accepted', 'price_kind', 'purchase_conditions',
             'locked_options', 'compatibility_plan')

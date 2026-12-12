@@ -13,7 +13,7 @@ INTEGER = {"type": "integer"}
 MAP_FIELDS = ("owned_inventory", "locked_options", "purchase_conditions", "compatibility_plan",
               "runtime_profile", "ownership_quotes", "change_quotes")
 PROFILE_KEYS = ("os", "os_build", "os_arch", "tpm_enabled", "tpm_version", "secure_boot")
-QUOTE_FIELDS = ("budget_krw", "game_id", "target_level", "purchase_conditions", "locked_options",
+QUOTE_FIELDS = ("budget_krw", "game_id", "target_level", "game_targets", "purchase_conditions", "locked_options",
                 "unlimited_budget", "mode", "top_n", "price_kind", "compatibility_plan",
                 "owned_inventory", "owned_bios", "runtime_profile")
 
@@ -31,8 +31,12 @@ def slot_map(keys, value, nullable=False):
 # Conversation-only fields (question, followup) are deliberately separate.
 ASSEMBLY_PROPERTIES = {
     "mode": enum("optimize", "price_compare", "compatibility"),
-    "game_id": enum("valorant", "fortnite"),
-    "target_level": enum("minimum", "recommended", "high"),
+    "game_id": STRING,
+    "target_level": STRING,
+    "game_targets": {"type": "array", "minItems": 1, "maxItems": 12, "items": {
+        "type": "object", "properties": {"game_id": STRING, "profile_id": STRING},
+        "required": ["game_id"], "additionalProperties": False}},
+    "game_target_mode": enum("add", "replace"),
     "budget_krw": {"type": ["integer", "null"]},
     "unlimited_budget": {"type": "boolean"},
     "top_n": INTEGER,
