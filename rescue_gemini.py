@@ -1,15 +1,14 @@
 """Gemini 3.5 Flash-Lite: bounded structured decisions, no provider-side tools."""
 import json
-from rescue_large_context import compact_large_catalog
 from time import monotonic
 
 import httpx
 from google import genai
 from google.genai import errors, types
 
+from rescue_decisions import INTENT, INTENT_PROMPT
 from rescue_agent import ProviderError, retry_delay
 from rescue_context import compact_goal, compact_action
-from rescue_dialogue import PROPOSAL_NEEDS, PROPOSAL_PROMPT
 from rescue_goal_contract import ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
@@ -43,7 +42,8 @@ def schema_for(payload, phase):
         properties = ASSEMBLY_PROPERTIES if payload.get("task") == "assembly" else GOAL_PROPERTIES
         fields = {"type": enum("goal", "clarify", "unsupported"), "question": STRING, **properties}
         if payload.get("task") == "assembly":
-            fields["followup"] = obj({"need": enum(*PROPOSAL_NEEDS), "message": STRING}, ("need", "message"))
+            fields.pop("consulting", None)
+            fields["intent"] = INTENT
         return obj(fields)
     if "comparison_options" in payload:
         options = payload["comparison_options"]
@@ -57,6 +57,29 @@ def schema_for(payload, phase):
         if not options:
             return obj(search, tuple(search))
         return {"anyOf": [obj(select, ("type", "choice")), obj(search, tuple(search))]}
+    if payload.get("decisions"):
+        variants = [obj({"type": enum("clarify", "partial", "propose"), "question": STRING},
+                        ("type", "question"))]
+        if payload["final_ready"]:
+            variants.append(obj({"type": enum("final"), "reference": enum(payload["result_reference"]),
+                                 "focus": enum("cost", "reuse", "compatibility", "limitations", "alternatives")},
+                                ("type", "reference", "focus")))
+        allowed = payload["available_tools"]
+        if allowed:
+            fields = {"query": STRING, "top_k": INTEGER, "focus": STRING, "target": INTEGER, "top_n": INTEGER}
+            names = {k for name in allowed for k in payload["tool_schemas"][name]}
+            arguments = obj({k: v for k, v in fields.items() if k in names}, ())
+            single = obj({"type": enum("tool"), "tool": enum(*allowed), "arguments": arguments,
+                          "reason": STRING}, ("type", "tool", "arguments", "reason"))
+            variants.append(single)
+            if len(allowed) > 1:
+                variants.append(obj({"type": enum("batch"), "actions": {
+                    "type": "array", "items": single, "minItems": 2, "maxItems": 3}}, ("type", "actions")))
+        # A rejected, unsupported assertion cannot be reissued as a question.
+        last = (payload.get("observations") or [{}])[-1]
+        if len(variants) > 1 and last.get("error") == "INVALID_QUESTION":
+            variants = variants[1:]
+        return {"anyOf": variants}
     if payload["final_ready"]:
         return obj({"type": enum("final")})
     allowed = list(dict.fromkeys(payload["available_tools"]))
@@ -78,6 +101,7 @@ def schema_for(payload, phase):
 
 class Gemini:
     supports_dialogue = True
+    decision_protocol = True
 
     def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2, max_tokens=2048, thinking_level="minimal"):
         if model.removeprefix("models/") != DEFAULT_MODEL:
@@ -104,14 +128,9 @@ class Gemini:
 
     def __call__(self, instructions, payload, timeout, phase):
         data = compact_goal(payload) if phase == "goal" else (dict(payload) if phase == "dialogue" else compact_action(payload))
-        if phase == "goal" and data.get("goal_repair"):
-            # Repair has access to the complete catalog even for initially simple requests.
-            data = dict(payload)
         schema = schema_for(data, phase)
         if phase == "goal" and data.get("task") == "assembly":
-            instructions += "\n" + GOAL_CONTRACT_PROMPT + "\n" + PROPOSAL_PROMPT
-        if phase == "goal":
-            data = compact_large_catalog(data)
+            instructions += "\n" + GOAL_CONTRACT_PROMPT + "\n" + INTENT_PROMPT
         body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         key = (phase, instructions, body)
         recovery = bool(data.get("goal_repair")) or (self.last_failed and self.last_key == key) or (phase == "action" and

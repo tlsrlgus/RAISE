@@ -131,7 +131,8 @@ class ProfileReviewTests(unittest.TestCase):
             payload = json.loads(body["contents"][0]["parts"][0]["text"])
             sent.append(payload)
             if len(sent) == 1:
-                answer = dict(type="goal", game_id="valorant", target_level="unavailable")
+                answer = dict(type="goal", game_id="valorant", target_level="unavailable",
+                              intent=dict(action="continue", quote=payload["question"]))
             elif len(sent) == 2:
                 answer = search("valorant.minimum", 1)
             elif len(sent) == 3:
@@ -162,7 +163,13 @@ class ProfileReviewTests(unittest.TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=40)
         app.secrets["GEMINI_API_KEY"] = "local-test-placeholder"
         client = MagicMock()
-        client.return_value.__enter__.return_value = choose({"game_id": "valorant", "budget_krw": 500000})
+        def decide(prompt, payload, timeout, phase):
+            if phase == "goal" and payload["question"] == "네":
+                return dict(type="goal", intent=dict(action="compare",quote="네",choice=1))
+            fields=dict(game_id="valorant",budget_krw=500000,intent=dict(action="continue",quote=payload["question"]))
+            return choose(fields)(prompt,payload,timeout,phase)
+        decide.decision_protocol = True
+        client.return_value.__enter__.return_value = decide
         with patch("rescue_gemini.Gemini", client):
             app.run()
             for use_button in (True, False):

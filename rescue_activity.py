@@ -1,0 +1,152 @@
+"""Public, session-local progress. No model text, prompts or document bodies."""
+from html import escape
+from time import monotonic
+
+PARTS = {"gpu": "그래픽카드", "ram": "메모리", "storage": "저장장치", "bundle": "기본 부품 묶음",
+         "case": "케이스", "psu": "전원 장치", "all": "전체 부품"}
+TOOLS = {
+    "search_documents": ("자료 검색", "게임 사양과 부품 조건을 확인할 근거를 찾고 있어요."),
+    "filter_hardware": ("매물 확인", "가상 장터에서 구매 조건에 맞는 후보를 모으고 있어요."),
+    "optimize_upgrade": ("조합별 비용 계산", "함께 쓸 수 있는 부품을 조합해 추가 구매비를 비교하고 있어요."),
+    "check_compatibility": ("호환성 검사", "부품의 크기와 전력 등 적용되는 조건을 대조하고 있어요."),
+    "draw_comparison": ("가격 비교표 작성", "비교할 수 있도록 확인된 금액을 정리하고 있어요."),
+}
+MODES = {"price_compare": "부품 가격 비교", "optimize": "PC 구성 찾기", "compatibility": "부품 호환성 확인"}
+PROBLEMS = {
+    "TOOL_FAILED": "자료를 처리하지 못해 결과를 사용하지 않았어요.",
+    "MISSING_EVIDENCE": "판정에 필요한 근거가 부족해요.",
+    "TOOL_NOT_ALLOWED": "허용되지 않은 작업이라 실행하지 않았어요.",
+    "TOOL_NOT_READY": "먼저 확인해야 할 조건이 남아 있어요.",
+    "INVALID_RESULT_REFERENCE": "현재 상담에서 확인한 결과와 일치하지 않아요.",
+    "DUPLICATE_ACTION": "이미 끝낸 작업의 중복 실행을 막았어요.",
+}
+
+
+def scope_text(scope):
+    if "top_k" in scope:
+        return f"최대 {scope['top_k']}건"
+    if "top_n" in scope:
+        return f"최대 {scope['top_n']}개"
+    if "target" in scope:
+        return f"{scope['target']}번 구성" if scope["target"] else "선택한 부품"
+    return PARTS.get(scope.get("focus"), "")
+
+
+def observation(tool, data):
+    if tool == "search_documents":
+        return (f"새로 찾은 자료 {data['hits']}건 · 추가로 확인한 기준 {data['added']}개"
+                + (f" · 더 필요한 기준 {data['missing']}개" if data["missing"] else ""))
+    if tool == "filter_hardware":
+        counts = " · ".join(f"{label} {data['counts'][key]:,}개" for key, label in PARTS.items()
+                            if key in data["counts"])
+        return f"후보 {data['count']:,}개" + (f" · {counts}" if counts else "")
+    if tool == "optimize_upgrade":
+        status = {"INFEASIBLE":"조건에 맞는 구성이 없어요.", "VERIFIED":"후보 구성을 찾았어요.",
+                  "NEEDS_INFO":"확인이 필요한 조건이 있어요."}.get(data["status"], "")
+        return (f"직접 검사 {data['evaluated']:,}개 · 계산에서 미리 제외 {data['pruned']:,}개 · "
+                f"확인 필요 {data['unknown_count']:,}개. {status}")
+    if tool == "check_compatibility":
+        values = list(data["checks"].values())
+        return (f"조건 충족 {values.count('PASS')}개 · 맞지 않음 {values.count('FAIL')}개 · "
+                f"확인 필요 {values.count('UNKNOWN')}개")
+    return f"가격을 비교할 항목 {data['row_count']}개를 정리했어요."
+
+
+class Activity:
+    """Each new event replaces the same chat placeholder, without extra API calls."""
+
+    def __init__(self, render):
+        self.render = render
+        self.started = monotonic()
+        self.steps = []
+        self.call = 0
+        self.scope = ""
+        self.task = "상담 준비"
+        self.detail = "이전 대화와 부품 자료를 불러오고 있어요."
+        self.paint()
+
+    def add(self, title, detail, state="done", tool="", duration=None):
+        self.steps.append(dict(title=title, detail=detail, state=state, tool=tool,
+                               at=round(monotonic()-self.started, 2), duration=duration))
+
+    def transport(self, call, phase, event):
+        if event == "receiving":
+            self.paint("응답 수신 중")
+
+    def __call__(self, event, **data):
+        tool = data.get("tool", "")
+        title, purpose = TOOLS.get(tool, ("요청 검토", ""))
+        if event == "model":
+            self.call = data["call"]
+            if data["repair"]:
+                self.task, self.detail = "조건 다시 읽기", "확인이 필요한 내용을 원래 질문과 대조하고 있어요."
+            elif data["phase"] == "goal":
+                self.task, self.detail = "요청 이해하기", "이번에 원하는 것과 이전에 알려주신 조건을 구분하고 있어요."
+            elif data["ready"]:
+                self.task, self.detail = "결과 검토", "확인한 내용이 질문에 충분한지, 더 살펴볼 점이 있는지 검토하고 있어요."
+            else:
+                options = [TOOLS[name][0] for name in data["choices"] if name in TOOLS]
+                self.task = "다음 작업 검토"
+                self.detail = (" · ".join(options) + " 작업이 필요한지 확인하고 있어요." if options
+                               else "질문에 답하려면 무엇이 더 필요한지 살펴보고 있어요.")
+                if data["missing"]:
+                    self.detail += f" 아직 확인할 자료 주제가 {data['missing']}개 남았어요."
+                if self.steps and self.steps[-1]["state"] == "issue":
+                    self.task = "막힌 부분 다시 확인"
+        elif event == "goal":
+            facts = ["현재 PC 진단" if data["diagnosis"] else MODES.get(data["mode"], "상담")]
+            if data["games"]:
+                facts.append(", ".join(data["games"][:3]) + (" 외" if len(data["games"]) > 3 else ""))
+            if data["budget"] is not None:
+                facts.append(f"예산 {data['budget']:,}원")
+            if data["owned"]:
+                facts.append(f"말씀하신 부품 {data['owned']}종")
+            self.add("요청 조건 확인", " · ".join(facts))
+            self.task, self.detail = "자료 준비", "이 조건에 적용할 검사 항목을 확인하고 있어요."
+        elif event == "start":
+            self.scope = scope_text(data["scope"])
+            self.task = title + (f" · {self.scope}" if self.scope else "")
+            self.detail = purpose
+        elif event == "done":
+            self.add(title + (f" · {self.scope}" if self.scope else ""), observation(tool, data["summary"]),
+                     tool=tool, duration=data["elapsed"])
+            self.task, self.detail = "결과 확인", "작업 결과를 상담 조건과 대조하고 있어요."
+        elif event == "retry":
+            self.task = "연결 재시도"
+            self.detail = f"응답이 지연돼 {data['delay']:.1f}초 뒤에 다시 연결해요."
+            self.add(self.task, self.detail, "issue")
+        elif event == "rejected":
+            detail = PROBLEMS.get(data["code"], "확인되지 않은 요청이라 결과에 반영하지 않았어요.")
+            self.add(title + " 보류", detail, "issue")
+            self.task, self.detail = "확인 필요", detail
+        self.paint()
+
+    def paint(self, transport=""):
+        meta = []
+        if self.call:
+            meta.append(f"AI 호출 {self.call}회")
+        if transport:
+            meta.append(transport)
+        self.render(timeline(self.steps, (self.task, self.detail, " · ".join(meta))))
+
+
+def timeline(steps, current=None):
+    visible = steps[-3:] if current else steps
+    rows = []
+    if len(visible) < len(steps):
+        rows.append(f'<div class="work-earlier">앞선 기록 {len(steps)-len(visible)}건</div>')
+    for entry in visible:
+        issue = entry["state"] == "issue"
+        marker = "!" if issue else "✓"
+        meta = f'시작 후 {entry["at"]:.1f}초'
+        if entry["tool"] and not current:
+            meta = f'{entry["tool"]} · {entry["duration"]:.3f}초'
+
+        rows.append(f'<div class="work-step {"issue" if issue else ""}"><i aria-hidden="true">{marker}</i>'
+                    f'<div><strong>{escape(entry["title"])}</strong><small>{escape(meta)}</small>'
+                    f'<div class="work-detail">{escape(entry["detail"])}</div></div></div>')
+    if current:
+        title, detail, meta = map(escape, current)
+        rows.append(f'<div class="work-step active" role="status" aria-live="polite"><i aria-hidden="true"></i>'
+                    f'<div><strong>{title}</strong><div class="work-detail">{detail}</div><small>{meta}</small></div></div>')
+    return '<section class="work-trace" aria-label="상담 작업 기록">' + "".join(rows) + "</section>"

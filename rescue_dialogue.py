@@ -20,21 +20,6 @@ PC RESCUE의 상담 표현 담당자다. 전달된 question, recent_turns, goal,
 결과 단계: 현재 검증 결과에 맞는 자연스러운 짧은 안내를 작성한다. 수치와 제품 목록 및 상세 판정은 UI가 별도로 표시하므로 반복하지 않는다. UNKNOWN을 호환 확정 또는 최저가 확정으로 바꾸지 않는다. 새 제품·가격·성능·FPS·근거를 만들지 않는다. 개인정보·URL·코드·마크다운 없이 존댓말 1~3문장만 작성한다.
 """.strip()
 
-# Basic form/intent checks; the server remains authoritative about facts and actions.
-_NEED_WORDS = {
-    'inventory': r'부품|컴퓨터|\bPC\b|CPU|그래픽|메모리|RAM|보유|가지|사용|쓰고|쓰는',
-    'game': r'게임|에디션|작품|버전',
-    'budget': r'예산|금액|비용|얼마|만원|원까지',
-    'part_model': r'모델|이름|제품명|제품|부품',
-    'remaining_inventory': r'부품|CPU|그래픽|메모리|파워|케이스|SSD|RAM|저장|보드',
-    'price_kind': r'부품|가격|어떤|무엇',
-    'pair': r'부품|모델|제품|장착|호환',
-    'search': r'매물|찾아|검색|견적',
-    'constraint': r'조건|변경|바꾸|예산|부품|무엇|어떻게|어떤',
-    'unknown_selection': r'모델|제품|부품|이름|매물',
-}
-
-
 def checked_message(value, need=None, secret=''):
     if not isinstance(value, str):
         return None
@@ -42,8 +27,6 @@ def checked_message(value, need=None, secret=''):
     if not (2 <= len(value) <= 350) or private_text(value) or (secret and secret in value):
         return None
     if re.search(r'[<>\[\]{}\x00-\x1f]|```|https?://|www\.', value, re.I):
-        return None
-    if need in _NEED_WORDS and not re.search(_NEED_WORDS[need], value, re.I):
         return None
     return value
 

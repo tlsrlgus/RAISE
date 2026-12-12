@@ -53,7 +53,7 @@ ASSEMBLY_PROPERTIES = {
 }
 
 GOAL_CONTRACT_PROMPT = """
-출력은 세 가지 중 하나다. type=goal이면 이번 발언에서 확인된 목표 필드만 넣고, 아직 모르는 항목·빈 문자열·임의 기본값·빈 맵은 생략한다. 정보가 부족하더라도 이해한 게임·예산 등은 goal로 반환한다. 사용자에게 물을 문장은 goal.question에 넣지 말고 필요하면 followup={need,message}만 쓴다. type=clarify는 실제 대상이 모호해 추출할 수 없을 때만 쓰며 type, question만 반환한다. type=unsupported에는 type만 반환한다.
+출력은 세 가지 중 하나다. type=goal이면 이번 발언에서 확인된 목표 필드만 넣고, 아직 모르는 항목·빈 문자열·임의 기본값·빈 맵은 생략한다. 정보가 부족하더라도 이해한 게임·예산 등은 goal로 반환한다. 조립 goal은 intent가 필수이며 확인 질문은 intent.action=ask에 넣는다. type=clarify는 실제 대상이 모호해 추출할 수 없을 때만 쓰며 type, question만 반환한다. type=unsupported에는 type만 반환한다.
 이전 목표의 모든 값을 복사하지 않는다. change_quotes에는 이번에 실제로 변경하는 필드와 이를 뒷받침하는 이번 발언의 정확한 인용만 넣는다. 이미 보유한 부품만 owned_inventory와 ownership_quotes에 넣는다. 맵의 null은 명시적인 해당 부품 해제·삭제에만 사용한다. 알 수 없다는 이유로 기존 예산·게임·보유품을 null로 바꾸지 않는다. 예산은 원 단위 정수이며 단위가 애매하면 추측하지 않는다. 명시적 무제한일 때만 unlimited_budget=true와 budget_krw=null을 사용한다. 카탈로그에 없는 ID는 만들지 않는다. 사용자에게 JSON이나 정해진 입력 형식을 요구하지 않는다.
 """.strip()
 
