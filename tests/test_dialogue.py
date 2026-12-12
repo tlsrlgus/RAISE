@@ -1,6 +1,6 @@
 """Offline dialogue and model-produced goal repair tests (no live API)."""
 import unittest
-from rescue_dialogue import accepted_proposal, context_for, response_text
+from rescue_dialogue import accepted_proposal, context_for, response_text, checked_ui
 
 
 class DialogueTests(unittest.TestCase):
@@ -12,6 +12,27 @@ class DialogueTests(unittest.TestCase):
     def test_unsafe_or_invalid_proposal(self):
         for text in ('https://example.com', '비밀키 sk-test-secret', '{"bad":true}', ' '):
             self.assertIsNone(response_text({'type':'dialogue','message':text}, 'budget'))
+
+    def test_model_ui_is_optional_and_bound_to_current_need(self):
+        proposal = {"kind": "budget", "need": "budget", "amounts": [170000, 830000]}
+        self.assertEqual(checked_ui(proposal, "budget")["amounts"], [170000, 830000])
+        self.assertIsNone(checked_ui(proposal, "inventory"))
+        self.assertIsNone(checked_ui(proposal, "budget", {"budget_krw": 300000}))
+        self.assertIsNone(checked_ui(dict(proposal, amounts=[True]), "budget"))
+        self.assertIsNone(checked_ui(dict(proposal, amounts=[-1]), "budget"))
+        self.assertIsNone(checked_ui(dict(proposal, allow_unlimited="true"), "budget"))
+        self.assertFalse(checked_ui(proposal, "budget")["allow_unlimited"])
+        self.assertEqual(checked_ui({"kind":"budget", "need":"budget"}, "budget")["amounts"], [])
+        self.assertIsNone(checked_ui(dict(proposal, patch={"mode":"optimize"}), "budget"))
+        self.assertEqual(response_text({"type":"dialogue", "message":"예산이 얼마인가요?", "ui":proposal}), "예산이 얼마인가요?")
+
+    def test_generic_choices_cannot_authorize_privileged_actions(self):
+        proposal = {"kind":"choices", "need":"inventory", "choices":["보유 부품 없이 맞출래요", "부품을 확인하고 알려드릴게요"]}
+        self.assertEqual(checked_ui(proposal, "inventory"), proposal)
+        self.assertIsNone(checked_ui(dict(proposal, choices=["네","아니요"]), "inventory"))
+        self.assertIsNone(checked_ui(dict(proposal, need="confirm_parts"), "confirm_parts"))
+        self.assertIsNone(checked_ui(dict(proposal, choices=["https://example.com", "다른 답변"]), "inventory"))
+        self.assertEqual(checked_ui({"kind":"game_catalog", "need":"game"}, "game"), {"kind":"game_catalog", "need":"game"})
 
     def test_context_does_not_forget_known_parts(self):
         goal = {'mode':'optimize','game_id':'valorant','budget_krw':300000,
@@ -59,6 +80,27 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(seen[1][1]['goal_repair']['code'],'INVALID_NUMBER')
         self.assertIn('예산',result['message'])
         self.assertEqual(result['goal']['game_id'],'valorant')
+
+    def test_ui_proposal_is_not_an_extra_model_call_or_a_goal_patch(self):
+        class Model:
+            supports_dialogue = True
+            decision_protocol = True
+            adaptive_dialogue = True
+
+            def __call__(self, prompt, payload, timeout, phase):
+                if phase == "goal":
+                    return {"type":"goal", "game_id":"valorant",
+                            "intent":{"action":"continue", "quote":"발로란트용 컴퓨터 맞춰줘", "inventory":"none"},
+                            "ui":{"kind":"budget", "need":"budget", "amounts":[170000, 830000]}}
+                if phase == "dialogue":
+                    return {"type":"dialogue", "message":"예산은 얼마까지 생각하고 계세요?"}
+                raise AssertionError("No tools before a budget is provided")
+        result = self.run_agent(self.market, Model(), "발로란트용 컴퓨터 맞춰줘")
+        self.assertEqual(result["needs"], "budget")
+        self.assertEqual(result["ui"]["amounts"], [170000, 830000])
+        self.assertIsNone(result["goal"]["budget_krw"])
+        self.assertNotIn("ui", result["goal"])
+        self.assertLessEqual(result["calls"], 2)
 
     def test_repair_is_bounded(self):
         class Model:

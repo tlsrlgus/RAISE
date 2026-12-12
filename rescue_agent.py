@@ -17,7 +17,7 @@ from rescue_goal_contract import CONTRACT_SLOTS
 from rescue_model_families import CPU_PATTERN, GPU_PATTERN, SEP, family_keys, generic_support, says_model
 from rescue_dialogue import (
     GENERAL_RESPONSES, NEEDS, DIALOGUE_PROMPT, GUIDANCE_PROMPT, GOAL_REPAIR_PROMPT,
-    accepted_proposal, checked_commentary, context_for, fresh_reply, response_text,
+    accepted_proposal, checked_commentary, context_for, fresh_reply, response_text, checked_ui,
 )
 from rescue_goal_contract import normalize_assembly_decision, schema_error_details, diagnostic_code
 
@@ -1381,6 +1381,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
     goal = None
     goal_snapshot = previous_goal
     clean_question, recent, proposal = "", [], None
+    ui_candidate = None
     assembly = getattr(market, "workflow", None) == "assembly"
     decisions = assembly and getattr(model, "decision_protocol", False) is True
     adaptive = decisions and getattr(model, "adaptive_dialogue", False) is True
@@ -1428,6 +1429,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
     completed = None
 
     def guidance(status, need, observation, details):
+        nonlocal ui_candidate
         # This call cannot issue a tool, modify the goal or authorize any purchase.
         context = context_for(clean_question, recent, goal or goal_snapshot, status, details, need)
         context.update(observation=observation, previous_need=session.get("need"))
@@ -1437,7 +1439,12 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             reply = ask(GUIDANCE_PROMPT, context, "dialogue")
         except (ProviderError, RequestError, TimeoutError, ValueError, OSError, TypeError):
             return None
-        return fresh_reply(response_text(reply, secret=secret), clean_question, recent, secret)
+        message = fresh_reply(response_text(reply, secret=secret), clean_question, recent, secret)
+        if message and reply.get("ui") is not None:
+            candidate = checked_ui(reply["ui"], need, goal or goal_snapshot, secret=secret)
+            if candidate:
+                ui_candidate = candidate
+        return message
 
     def followup(need, legacy_message, *, observation=None, **details):
         nonlocal confirmed_goal
@@ -1448,7 +1455,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             if not message:
                 # The input requirement is already established. Failure of the
                 # optional wording call must not throw away its working controls.
-                return finish("NEEDS_INFO", needs=need, narration_unavailable=True, **details)
+                return finish("NEEDS_INFO", needs=need, message=legacy_message, narration_unavailable=True, **details)
         else:
             message = legacy_message
         return finish("NEEDS_INFO", needs=need, message=message, _dialogue_need=need, **details)
@@ -1517,6 +1524,10 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             current = confirmed_goal if confirmed_goal is not None else goal_snapshot
         else:
             current = goal
+        if assembly and status == "NEEDS_INFO" and not payload.get("rows") and not payload.get("event"):
+            ui = checked_ui(ui_candidate, need, current, secret=secret)
+            if ui:
+                payload["ui"] = ui
         return dict(status=status, goal=current, logs=logs, calls=calls, model_seconds=round(model_seconds, 3),
                     tool_seconds=round(tool_seconds, 3), **payload)
 
@@ -1595,6 +1606,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
         goal_snapshot = deepcopy(previous_goal)
         for goal_repair_attempt in range(2):
             rejected_goal = deepcopy(raw)
+            ui_candidate = raw.pop("ui", None) if assembly else None
             review = intent = response = None
             try:
                 if assembly and getattr(model, "supports_dialogue", False) is True:
@@ -2030,7 +2042,8 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         return finish(**completed, narration_unavailable=True)
                     raise RequestError("EXECUTION_REQUIRED")
                 if decisions and not review and kind in ("partial","propose","clarify"):
-                    shape(action, {"type","question"}, {"arguments","reason"})
+                    shape(action, {"type","question"}, {"arguments","reason","ui"})
+                    ui_candidate = action.get("ui")
                     shape(action.get("arguments",{}), set())
                     message = checked_question(action["question"], clean_question, secret)
                     if not message:

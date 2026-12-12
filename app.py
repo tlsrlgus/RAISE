@@ -13,7 +13,7 @@ from rescue_agent import Limits, ProviderError, run_agent, safe_text
 from rescue_build import AssemblyMarket, SLOTS, SLOT_LABELS
 from rescue_context import private_text, recent_history
 from rescue_decisions import session_view, short_polarity
-from rescue_dialogue import GENERAL_RESPONSES
+from rescue_dialogue import GENERAL_RESPONSES, checked_ui
 from rescue_gemini import DEFAULT_MODEL, Gemini
 
 ROOT = Path(__file__).resolve().parent
@@ -352,7 +352,73 @@ def recovery_options(reply):
     return options
 
 
+def render_model_ui(ui, index):
+    """Render only a validated presentation proposal, never model-supplied actions."""
+    kind = ui["kind"]
+    if kind == "choices":
+        st.caption("빠른 답변 · 선택한 문구가 채팅으로 전송됩니다.")
+        for position, option in enumerate(ui["choices"]):
+            st.button(option, key=f"model_choice_{index}_{position}", width="stretch",
+                      on_click=follow_up, args=(option, {"ui_event": "model_choice", "turn": index, "position": position}))
+    elif kind == "budget":
+        st.caption("예산 입력 · 금액은 직접 정할 수 있어요.")
+        for position, amount in enumerate(ui["amounts"]):
+            st.button(f"{amount:,}원", key=f"model_budget_{index}_{position}", width="stretch",
+                      on_click=follow_up, args=(f"예산은 {amount:,}원이에요.", {"ui_event": "model_budget", "turn": index, "amount": amount}))
+        with st.form(key=f"budget_input_{index}", clear_on_submit=True):
+            amount = st.number_input("직접 입력 (원)", min_value=0, max_value=1_000_000_000,
+                                     value=None, step=10000, placeholder="예산을 입력하세요")
+            if st.form_submit_button("이 금액 적용", type="primary") and amount is not None:
+                follow_up(f"예산은 {amount:,}원이에요.", {"ui_event": "model_budget", "turn": index, "amount": amount})
+                st.rerun()
+        if ui["allow_unlimited"]:
+            st.button("예산 상한 없이 최저가 확인", key=f"unlimited_model_{index}", on_click=follow_up,
+                      args=("예산 상한 없이 최저가부터 찾아줘", {"ui_event": "model_budget", "turn": index, "unlimited": True}))
+    elif kind == "game_catalog":
+        library = load_market().games
+        choice = st.selectbox("등록된 게임 검색", sorted(library.games, key=library.name),
+                              format_func=library.name, index=None, key=f"model_game_{index}",
+                              placeholder="게임 이름을 검색하세요")
+        if choice:
+            st.button("이 게임 선택", key=f"model_game_submit_{index}", on_click=follow_up,
+                      args=(f"{library.name(choice)}를 하고 싶어요.", {"ui_event":"model_game", "turn":index, "game_id":choice}))
+
+
+def model_ui_selection(event, turns, current_goal, games=None):
+    """Revalidate the latest reply before converting an explicit UI selection."""
+    if not turns or type(event.get("turn")) is not int or event["turn"] != len(turns) - 1:
+        return None
+    latest = turns[-1][1]
+    if latest.get("goal") != current_goal or latest.get("status") != "NEEDS_INFO":
+        return None
+    ui = checked_ui(latest.get("ui"), dialogue_need(latest), current_goal)
+    if not ui:
+        return None
+    action = event.get("ui_event")
+    if action == "model_choice" and ui["kind"] == "choices":
+        position = event.get("position")
+        if set(event) == {"ui_event", "turn", "position"} and type(position) is int and 0 <= position < len(ui["choices"]):
+            return ui["choices"][position], None
+    if action == "model_budget" and ui["kind"] == "budget":
+        direct = bool(current_goal and current_goal.get("mode") == "optimize")
+        if set(event) == {"ui_event", "turn", "unlimited"} and event["unlimited"] is True and ui["allow_unlimited"]:
+            return "예산 상한 없이 최저가부터 찾아줘", ({"budget_krw": None, "unlimited_budget": True} if direct else None)
+        amount = event.get("amount")
+        if set(event) == {"ui_event", "turn", "amount"} and type(amount) is int and 0 <= amount <= 1_000_000_000:
+            return f"예산은 {amount:,}원이에요.", ({"budget_krw": amount, "unlimited_budget": False} if direct else None)
+    if action == "model_game" and ui["kind"] == "game_catalog" and games is not None:
+        game = event.get("game_id")
+        if set(event) == {"ui_event", "turn", "game_id"} and isinstance(game, str) and game in games.games:
+            return f"{games.name(game)}를 하고 싶어요.", None
+    return None
+
+
 def render_choices(need, goal, index, reply=None):
+    # Explicit consent and verified result selections remain server-owned.
+    ui = checked_ui((reply or {}).get("ui"), need, goal)
+    if ui:
+        render_model_ui(ui, index)
+        return
     if need == "confirm_parts":
         st.caption("보유 부품 확인 · 확인된 부품만 구매비에서 제외합니다.")
         st.button("표시된 부품을 실제 보유품으로 확인", key=f"confirm_parts_{index}", on_click=follow_up,
@@ -390,53 +456,6 @@ def render_choices(need, goal, index, reply=None):
     elif need == "search":
         st.button("매물 찾아줘", key=f"search_{index}", type="primary", on_click=follow_up,
                   args=("매물 찾아줘", {"ui_event":"search", "turn":index}))
-    elif need == "game":
-        library = load_market().games
-        suggestions = [(gid, library.name(gid)) for gid in GAME_NAMES if gid in library.games]
-        for col, (game_id, game) in zip(st.columns(2), suggestions):
-            col.button(game, key=f"game_{index}_{game_id}", width="stretch", on_click=follow_up,
-                       args=(f"{game}를 하고 싶어요.", {"mode": "optimize", "game_id": game_id}))
-        choice = st.selectbox("다른 게임 찾기", sorted(library.games, key=library.name),
-                              format_func=library.name, index=None, key=f"game_catalog_{index}",
-                              placeholder="게임 이름을 검색하세요")
-        if choice:
-            st.button("이 게임 사양 확인하기", key=f"confirm_game_{index}", on_click=follow_up,
-                      args=(f"{library.name(choice)}를 하고 싶어요.", {"mode": "optimize", "game_id": choice}))
-    elif need == "budget":
-        for col, price in zip(st.columns(2), (30, 50), strict=True):
-            col.button(f"{price}만 원", key=f"budget_{index}_{price}", width="stretch", on_click=follow_up,
-                       args=(f"{price}만 원까지 쓸 수 있어요.", {"budget_krw": price * 10_000, "mode": "optimize"}))
-        st.button("예산을 정하기 전에 최저가부터 보기", key=f"unlimited_{index}", on_click=follow_up,
-                  args=("예산 한도 없이 최저가부터 찾아줘", {"budget_krw":None, "unlimited_budget":True}))
-        st.caption("다른 금액은 채팅으로 알려주세요.")
-    elif need == "price_kind":
-        for start in range(0, len(SLOTS), 3):
-            group = SLOTS[start:start + 3]
-            for col, kind in zip(st.columns(len(group)), group, strict=True):
-                label = PART_NAMES[kind]
-                col.button(label, width="stretch", key=f"price_{index}_{kind}", on_click=follow_up,
-                           args=(f"{label} 가격을 비교해 주세요.", {"mode": "price_compare", "price_kind": kind}))
-    elif need == "pair":
-        st.button("예시 부품으로 확인하기", key=f"pair_{index}", on_click=follow_up,
-                  args=("예시로 MATREXX 30 케이스에 MSI GTX 960 GAMING 2G가 들어가는지 확인해 주세요.",
-                        {"mode": "compatibility", "compatibility_plan": {"gpu": "GPU11", "case": "AC01"}}))
-    elif need == "inventory":
-        with st.expander("내 컴퓨터 부품 이름 찾는 법"):
-            st.write("Windows에서 **Ctrl + Shift + Esc**를 같이 눌러 작업 관리자를 열어 주세요.")
-            st.write("**성능**에서 CPU와 GPU를 차례로 누르면 제품 이름을 볼 수 있어요. 메모리는 용량만 알려주셔도 돼요.")
-            st.caption("화면 전체를 보내지 않아도 돼요. 보이는 부품 이름만 채팅에 적어 주세요.")
-        st.button("가진 부품 없이 찾아보기", key=f"all_new_{index}", on_click=follow_up,
-                  args=("가진 부품 없이 모두 구입해서 맞추고 싶어요.", {"ui_event":"inventory", "turn":index}))
-    elif need == "part_model" and goal.get("awaiting_part_model") in PART_NAMES:
-        kind = goal["awaiting_part_model"]
-        reported = goal.get("reported_inventory", {})
-        st.button("이 부품을 빼고 찾아보기", key=f"skip_part_{index}", on_click=follow_up,
-                  args=(f"{reported.get(kind, PART_NAMES[kind])}은 빼고 찾아줘.", {"owned_inventory": {kind: None}}))
-        unknown = {slot: None for slot, model in goal["owned_inventory"].items() if model == "unknown"}
-        if len(unknown) > 1:
-            names = ", ".join(reported.get(slot, PART_NAMES[slot]) for slot in unknown)
-            st.button("확인 못한 부품 모두 빼고 찾기", key=f"skip_unknown_{index}", on_click=follow_up,
-                      args=(f"이번에는 {names} 빼고 찾아줘.", {"owned_inventory": unknown}))
 
 
 def pin_option(kind, ref, name):
@@ -972,7 +991,7 @@ def main():
                             render_reply(reply, index, latest and not waiting, enabled)
                             if latest and enabled and not waiting:
                                 need = dialogue_need(reply)
-                                if need and need not in GENERAL_RESPONSES:
+                                if (need or reply.get("ui")) and reply.get("goal") == st.session_state.goal:
                                     with st.container(key="chat_choices"):
                                         render_choices(need, st.session_state.goal or {}, index, reply)
                                 if reply.get("retry_chat"):
@@ -1010,6 +1029,14 @@ def main():
             turns.append((question, short_reply))
             st.rerun()
     event = (goal_change or {}).get("ui_event")
+    if event in ("model_choice", "model_budget", "model_game"):
+        selection = model_ui_selection(goal_change, turns, st.session_state.goal,
+                                       load_market().games if event == "model_game" else None)
+        if selection is None:
+            turns.append((question, local_reply("이전 선택지는 더 이상 유효하지 않아요. 채팅으로 알려주세요.")))
+            st.rerun()
+        question, goal_change = selection
+        event = None
     if event in ("accept_conditions", "decline_conditions"):
         latest = turns[-1][1] if turns else {}
         proposals = recovery_options(latest)

@@ -10,6 +10,7 @@ from google import genai
 from google.genai import errors, types
 
 from rescue_decisions import INTENT, INTENT_PROMPT
+from rescue_dialogue import UI_SCHEMA, UI_PROMPT
 from rescue_agent import ProviderError, retry_delay
 from rescue_context import compact_goal, compact_action
 from rescue_goal_contract import CONTRACT_SLOTS, SLOTS, ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT, INTEGER, NULLABLE_TEXT, STRING, enum
@@ -41,7 +42,7 @@ def tool_fields(allowed, schemas):
 
 def schema_for(payload, phase):
     if phase == "dialogue":
-        return obj({"type": enum("dialogue"), "message": STRING}, ("type", "message"))
+        return obj({"type": enum("dialogue"), "message": STRING, "ui": UI_SCHEMA}, ("type", "message"))
     if phase == "goal":
         if payload.get("task") != "assembly":
             return obj({"type": enum("goal", "clarify", "unsupported"), "question": STRING, **GOAL_PROPERTIES})
@@ -59,7 +60,7 @@ def schema_for(payload, phase):
                 scoped["enum"] = [v for v in scoped["enum"] if v not in CONTRACT_SLOTS or v in slots]
             return scoped
         fields = {key: scope(value) for key, value in ASSEMBLY_PROPERTIES.items() if key != "consulting"}
-        variants = [obj({"type": enum("goal"), **fields, "intent": scope(INTENT)}, ("type", "intent"))]
+        variants = [obj({"type": enum("goal"), **fields, "intent": scope(INTENT), "ui": UI_SCHEMA}, ("type", "intent"))]
         if not payload.get("registered_game_mentions"):
             variants.extend([
                 obj({"type": enum("general_diagnosis"), "game": STRING, "symptom_quote": STRING,
@@ -68,7 +69,7 @@ def schema_for(payload, phase):
                      "message": {**STRING, "maxLength": 350}}, ("type", "game", "message")),
             ])
         variants.extend([
-            obj({"type": enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}},
+            obj({"type": enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA},
                 ("type", "message")),
         ])
         return {"anyOf": variants}
@@ -108,7 +109,7 @@ def schema_for(payload, phase):
                     "items": {"anyOf": variants}, "minItems": 2, "maxItems": len(variants)}}, ("type", "actions"))
         return {"anyOf": [*variants, batch]}
     if payload.get("decisions"):
-        variants = [obj({"type": enum("clarify", "partial", "propose"), "question": STRING},
+        variants = [obj({"type": enum("clarify", "partial", "propose"), "question": STRING, "ui": UI_SCHEMA},
                         ("type", "question"))]
         if payload["final_ready"]:
             variants.append(obj({"type": enum("final"), "reference": enum(payload["result_reference"]),
@@ -225,6 +226,8 @@ class Gemini:
         schema = schema_for(data, phase)
         if phase == "goal" and data.get("task") == "assembly":
             instructions += "\n" + GOAL_CONTRACT_PROMPT + "\n" + INTENT_PROMPT
+        if phase == "dialogue" or (phase == "goal" and data.get("task") == "assembly") or (phase == "action" and data.get("decisions") and not data.get("execute_required") and "comparison_options" not in data):
+            instructions += "\n" + UI_PROMPT
         body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         key = (phase, instructions, body)
         recovery = bool(data.get("goal_repair")) or (self.last_failed and self.last_key == key) or (phase == "action" and
