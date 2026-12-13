@@ -1528,6 +1528,10 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                               "조건을 조정하거나 다른 기준으로 확인해 주세요.") if observation == "MISSING_EVIDENCE" else (
                               "아직 확정하지 못한 조건이 있어요. 바꿀 조건이나 꼭 사용할 부품을 알려주세요.")
         if adaptive:
+            # Physical ownership and exact SKU confirmation are server facts;
+            # do not let a paraphrasing call claim an unknown model is confirmed.
+            if need in ("part_model", "confirm_parts"):
+                return finish("NEEDS_INFO", needs=need, message=legacy_message, **details)
             message = accepted_proposal(proposal, need, secret) or guidance("NEEDS_INFO", need, observation, details)
             if not message:
                 # The input requirement is already established. Failure of the
@@ -1603,6 +1607,11 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
             elif basis == "higher_official_profile":
                 payload.setdefault("verified_note", "공식 게임 사양을 비교 기준으로 예산 내 구성을 탐색했습니다. "
                                    "전체 부품의 절대 성능 순위나 실제 FPS를 보장하지 않습니다.")
+        if (decisions and goal and payload.get("rows") and goal.get("mode") == "optimize"
+                and any(v == "unknown" and goal.get("reuse", {}).get(k) != "exclude"
+                        for k, v in goal.get("owned_inventory", {}).items())):
+            note = "정확한 제품이 확인되지 않은 보유 부품은 재사용으로 확정하지 않았으며, 해당 부품의 구매비를 견적에 포함했습니다."
+            payload["verified_note"] = " ".join(filter(None, (payload.get("verified_note"), note)))
         if goal_validation_errors:
             payload["goal_validation_errors"] = list(goal_validation_errors)
         if decisions and status == "ERROR":
@@ -2063,6 +2072,15 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                     "오류 원인을 반영해 다시 판단한다. 등록 게임과 실제 발언에 근거한 조건은 보존한다. "
                     "목표 변경 없이 답할 수 있다면 conversation으로 직접 돕는다. 이미 받은 답을 다시 묻지 않는다."
                 )
+                if code == "UNSUPPORTED":
+                    repair_payload["goal_repair"]["instruction"] += (
+                        " 등록 게임 후보와 이전 목표의 정식 ID를 사용한다. 미등록 게임이면 일반 상담 범위와 실제 미지원을 구분한다."
+                    )
+                if code in ("INVALID_INVENTORY", "INVALID_MODEL_QUOTE", "INVALID_OWNERSHIP"):
+                    repair_payload["goal_repair"]["instruction"] += (
+                        " 보유 사실과 정확한 제품 식별을 분리한다. 이미 보유한 부품은 철회 근거 없이 삭제하지 않는다. "
+                        "정확한 모델을 모르면 사용자 원문 또는 unknown을 쓰고, 새로 변경하지 않는 조건은 생략한다."
+                    )
                 if code in ("INVALID_CONVERSATION", "INVALID_DEFERRED_EXECUTION"):
                     repair_payload["goal_repair"]["instruction"] += (
                         " 도구 실행이나 견적 변경 요청을 약속 문장으로 종료했다면 반드시 goal로 재분류해 현재 턴에서 실행한다. 응답 검증에서 탈락한 문장을 그대로 반복하지 않는다. "
@@ -2104,8 +2122,13 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         return followup("constraint", None, observation={"required_owned": missing_owned})
                     goal["eligible_reuse"] = [k for k,v in owned.items() if policy.get(k) != "exclude"
                                               and v != "unknown" and goal.get("confirmed_parts", {}).get(k) == v]
+                # Completing purchase intake permits a verified new-purchase
+                # estimate for optional unresolved parts, without erasing ownership
+                # or waiving a mandatory reuse requirement.
+                allow_optional_purchase = decisions and (delegated or goal.get("allow_missing_purchases"))
                 unresolved = {k for k in owned if policy.get(k) != "exclude"
-                              and (not decisions or not delegated or k in required)
+                              and (not allow_optional_purchase or k in required
+                                   or (owned[k] != "unknown" and not delegated))
                               and (k in required or k not in goal["locked_options"])}
                 unknown_part = next((k for k in market.slots if k in unresolved and owned[k] == "unknown"), None)
                 goal["awaiting_part_model"] = unknown_part if ask_about_inventory or unknown_part in required else None

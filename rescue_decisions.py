@@ -5,7 +5,7 @@ import re
 from rescue_dialogue import checked_message
 from rescue_build import CHIP_BRANDS, PLATFORMS
 from rescue_goal_contract import enum, STRING, INTEGER, CONTRACT_SLOTS, slot_map
-from rescue_model_families import FAMILIES, norm, says_model
+from rescue_model_families import FAMILIES, CPU_PATTERN, GPU_PATTERN, norm, says_model
 
 ACTIONS = (
     "continue",
@@ -40,7 +40,7 @@ INTENT = {
         "reuse": {**slot_map(CONTRACT_SLOTS, enum("optional", "required", "exclude")),
                   "description": "반드시 사용할 보유품은 required, 사용하지 않을 보유품은 exclude."},
         "inventory": {**enum("none", "include_missing", "unchanged"),
-                      "description": "보유 여부 미언급은 unchanged. 보유품 없음 또는 전체 구매를 명시한 경우에만 none."},
+                      "description": "보유 여부 미언급은 unchanged. 보유품 없음 또는 전체 구매를 명시한 경우에만 none. 보유 목록이 완료되어 나머지를 구매할 경우 include_missing이며 기존 보유품은 유지."},
         "facts": slot_map(CONTRACT_SLOTS, enum("owned", "hypothetical", "wanted", "uncertain", "withdrawn")),
         "amount_context": enum("not_budget", "ambiguous"),
         "preference": {**STRING, "description": "다른 필드에 해당하지 않는 선택적 선호의 원문."},
@@ -56,7 +56,7 @@ ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(que
 cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 명시적으로 견적 선택을 요청하면 choose로 승인 화면을 열고, 현재 견적서 저장 승인 대기가 있을 때만 그 저장을 거절하는 발언을 cancel로 처리한다. 짧은 예·아니요는 직전 질문의 의미로만 해석한다. 보유 여부, 구매 범위, 매물 탐색 동의, 조건 변경은 견적서 저장과 다른 행동이다. 대상이 불분명하면 확인하고 임의로 승인하거나 취소하지 않는다.
 견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답이나 기존 견적의 예산·성능 등 조건만 바꾸는 요청은 execution을 생략해 이어간다. 사용자가 직접 고르겠다고 하거나 위임을 철회하면 execution=estimate로 갱신한다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
 보유 사실과 사용 지시를 구분한다. 특정 보유품을 반드시 쓰라고 했거나 그 부품을 빼고 나머지만 구매하라고 했으면 해당 범주의 reuse=required를 반드시 기록한다. inventory=include_missing나 preference를 함께 사용해도 reuse는 필요하다. optional은 재사용 가능, exclude는 보유품을 쓰지 않고 구매한다. 보유 사실만으로 required 금지. 구매 제외 부품도 필수 구성에서 생략하지 않는다.
-사용자가 보유품이나 재사용할 부품이 없다고 밝혔다면 inventory=none을 반드시 포함한다. 다시 소유 여부를 묻지 않는다. 빠진 부품 구매 동의는 include_missing. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
+사용자가 보유품이나 재사용할 부품이 없다고 밝혔다면 inventory=none을 반드시 포함한다. 다시 소유 여부를 묻지 않는다. 보유 목록이 완료되어 나머지를 구매하는 경우 include_missing으로 기존 보유품을 유지한다. 보유 모델이 정확히 식별되지 않으면 사용자가 말한 명칭 그대로 기록하고 unknown으로 검증하며 임의 SKU로 바꾸지 않는다. 브랜드·장터·성향 등 선택 조건을 정하지 않았어도 추가 질문 없이 실행한다. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
 칩 제조사 제한은 intent.chip_brands에 cpu, gpu별로 기록한다. 제한 해제는 any. 장터 제외·복원은 intent.platforms에 정식 장터 이름별 exclude, allow로 기록한다. 이번 발언에서 명시한 변경만 담는다. 장터 조건이 없으면 platforms를 생략한다. 구매 상태는 최상위 purchase_conditions에 별도로 넣는다.
 한 부품만 바꾸려면 mode=compatibility, intent.replace_slot에 교체 범주를 적는다. 새 모델을 정하지 않았다면 사용자가 밝힌 현재 부품 쌍을 최상위 compatibility_plan에 담고 그 범주에서만 교체 후보를 찾는다. owned_inventory만 채우면 장착 검사에 사용할 쌍이 전달되지 않는다. CPU와 보드의 제품군만 제시되면 compatibility_plan에 해당 원문을 그대로 쓴다. 임의로 세부 모델을 선택하지 않는다. 교체 후보는 장착 검사 범위에 한정하고 성능 향상을 추측하지 않는다.
 objective는 매번 입력한다. 최저 비용은 cost, 구체적인 설정 없이 같은 예산에서 최고 성능을 요청하면 performance, 이번 발언에 새 목표가 없으면 unchanged. 성능 우선 요청을 preference에만 기록하지 않는다. 종합 성능 점수가 없으므로 더 좋은 견적을 요청하면 기존 게임의 더 높은 공식 사양을 비교 기준으로 삼아 같은 턴에 실행한다. 명시적으로 고른 사양은 그대로 적용한다. 절대 최고 성능이나 실제 FPS를 보장하지 않는다. 견적 저장 승인과 견적 재탐색은 분리한다.
@@ -148,6 +148,16 @@ def _device_label(kind, value, question):
             if found:
                 return found.group()
     return value if says_model(value, question) else None
+
+
+def quoted_family(kind, quote):
+    """Extract only an unambiguous user-authored family, not a physical SKU."""
+    pattern = {"cpu": CPU_PATTERN, "gpu": GPU_PATTERN, "bundle": CPU_PATTERN}.get(kind)
+    if not pattern or not isinstance(quote, str):
+        return None
+    matches = {norm(hit.group()): hit.group() for hit in FAMILIES.finditer(quote)
+               if re.fullmatch(pattern, hit.group(), re.I)}
+    return next(iter(matches.values())) if len(matches) == 1 else None
 
 
 def apply_intent(intent, raw, previous, question, market, session, error, secret):
@@ -269,11 +279,16 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
         previous.update(inventory_confirmed=True, awaiting_inventory=False)
     if inventory == "include_missing" and action != "diagnose":
         declared = patch.get("owned_inventory") or {}
-        if (not previous.get("awaiting_inventory") and session.get("need") != "remaining_inventory"
-                and not (isinstance(declared, dict) and any(declared.values()))):
-            raise error("INVALID_INVENTORY")
-        previous.pop("delegated_inventory", None)
-        previous.update(allow_missing_purchases=True, inventory_confirmed=True, awaiting_inventory=False)
+        # The model determines whether intake is complete. A previously recorded
+        # part is valid context even when the last screen asked a different question.
+        # An unsupported completion hint is a no-op, not a fatal goal error.
+        if (previous.get("awaiting_inventory") or previous.get("owned_inventory")
+                or previous.get("inventory_confirmed")
+                or session.get("need") in ("inventory", "remaining_inventory")
+                or (isinstance(declared, dict) and any(declared.values()))
+                or execution == "delegate"):
+            previous.pop("delegated_inventory", None)
+            previous.update(allow_missing_purchases=True, inventory_confirmed=True, awaiting_inventory=False)
     facts = intent.get("facts", {})
     owners = patch.pop("owned_inventory", {})
     quotes = patch.pop("ownership_quotes", {})
@@ -292,9 +307,10 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
             continue
         quote = quotes.get(kind)
         value = owners.get(kind)
-        if fact == "owned" and value == previous.get("owned_inventory", {}).get(kind) and value is not None and value != "unknown":
-            if kind in previous.get("confirmed_parts", {}) and not _same_utterance(quote, question):
-                continue
+        if (fact == "owned" and kind in previous.get("owned_inventory", {})
+                and value == previous["owned_inventory"][kind] and not _same_utterance(quote, question)):
+            # Repetition of an existing fact is not a new ownership claim.
+            continue
         if kind not in owners or not _same_utterance(quote, question):
             if fact == "withdrawn":
                 unresolved.append(kind)
@@ -344,8 +360,17 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
                 reported[kind] = market.product_name(kind, pid)
             else:
                 if value != "unknown" and not says_model(value, quote):
-                    raise error("INVALID_MODEL_QUOTE")
-                reported[kind] = value if value != "unknown" else "모델 미확인"
+                    # Never accept an inferred SKU. Keep a single grounded family
+                    # as an unresolved label; otherwise preserve existing facts
+                    # and ask only about the ungrounded slot.
+                    label = quoted_family(kind, quote)
+                    if not label:
+                        unresolved.append(kind)
+                        continue
+                    reported[kind] = label
+                else:
+                    reported[kind] = (value if value != "unknown" else
+                                      quoted_family(kind, quote) or "모델 미확인")
                 value = "unknown"
         patch.setdefault("owned_inventory", {})[kind] = value
     if owners.keys() - facts.keys():

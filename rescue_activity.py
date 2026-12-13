@@ -13,6 +13,15 @@ TOOLS = {
 }
 MODES = {"price_compare": "부품 가격 비교", "optimize": "PC 구성 찾기", "compatibility": "부품 호환성 확인"}
 PROBLEMS = {
+    "UNSUPPORTED": "등록 게임 또는 지원 작업을 확인하지 못했어요.",
+    "INVALID_MODEL_QUOTE": "보유 부품의 정확한 제품명을 확인하지 못했어요.",
+    "INVALID_INVENTORY": "보유 부품 또는 추가 구매 범위를 다시 확인해야 해요.",
+    "INVALID_OWNERSHIP": "보유 여부와 부품 정보가 일치하지 않아요.",
+    "INVALID_CONSTRAINT_QUOTE": "변경 조건이 이번 발언과 일치하지 않아요.",
+    "INVALID_INTENT": "요청 유형을 확인하지 못했어요.",
+    "INVALID_SCHEMA": "모델이 반환한 요청 형식을 확인하지 못했어요.",
+    "INVALID_CONVERSATION": "모델의 상담 응답을 그대로 사용하기 어려워요.",
+    "INVALID_DEFERRED_EXECUTION": "실행 요청을 답변만으로 종료하려 해 다시 확인해요.",
     "INVALID_REGISTERED_GAME_FALLBACK": "등록된 게임의 사양을 찾아 상담 경로를 다시 확인하고 있어요.",
     "TOOL_FAILED": "자료를 처리하지 못해 결과를 사용하지 않았어요.",
     "MISSING_EVIDENCE": "판정에 필요한 근거가 부족해요.",
