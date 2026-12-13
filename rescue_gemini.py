@@ -1,5 +1,6 @@
 """Gemini 3.5 Flash-Lite: bounded structured decisions, no provider-side tools."""
 import json
+from math import isfinite
 import re
 from queue import Empty, SimpleQueue
 from threading import Event, Lock, Thread
@@ -17,6 +18,7 @@ from rescue_goal_contract import CONTRACT_SLOTS, SLOTS, ASSEMBLY_PROPERTIES, GOA
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 REQUEST_INTERVAL_SECONDS = 1.0
+MIN_GEMINI_SERVER_TIMEOUT_SECONDS = 10
 _request_lock = Lock()
 _next_request_at = 0.0
 STRINGS = {"type": "array", "items": STRING}
@@ -50,6 +52,23 @@ def _record_request_end():
     global _next_request_at
     with _request_lock:
         _next_request_at = monotonic() + REQUEST_INTERVAL_SECONDS
+
+
+def _quota_retry_delay(error):
+    headers = getattr(error.response, "headers", {}) or {}
+    fallback = retry_delay(headers)
+    body = error.details if isinstance(error.details, dict) else {}
+    body = body.get("error", body)
+    details = body.get("details") if isinstance(body, dict) else None
+    for item in details if isinstance(details, list) else ():
+        if not isinstance(item, dict) or item.get("@type") != "type.googleapis.com/google.rpc.RetryInfo":
+            continue
+        duration = item.get("retryDelay")
+        if isinstance(duration, str) and re.fullmatch(r"\d+(?:\.\d+)?s", duration):
+            seconds = float(duration[:-1])
+            if isfinite(seconds):
+                return max(fallback, seconds)
+    return fallback
 
 
 def obj(properties, required=("type",)):
@@ -266,12 +285,15 @@ class Gemini:
             cap, level = min(cap, 512), "minimal"
         self.last_key, self.last_failed = key, True
         timeout = _wait_for_request_slot(timeout)
+        # Keep the local time budget while honoring Gemini's server-side minimum.
+        headers = ({"X-Server-Timeout": str(MIN_GEMINI_SERVER_TIMEOUT_SECONDS)}
+                   if timeout < MIN_GEMINI_SERVER_TIMEOUT_SECONDS else None)
         config = types.GenerateContentConfig(
             system_instruction=instructions,
             response_mime_type="application/json", response_json_schema=schema,
             temperature=self.temperature, max_output_tokens=cap,
             thinking_config=types.ThinkingConfig(thinking_level=level.upper()),
-            http_options=types.HttpOptions(timeout=max(1, int(timeout * 1000)),
+            http_options=types.HttpOptions(timeout=max(1, int(timeout * 1000)), headers=headers,
                                           retry_options=types.HttpRetryOptions(attempts=1)),
         )
         metric = dict(phase=phase, thinking_level=level, request_chars=len(body), system_chars=len(instructions),
@@ -335,9 +357,9 @@ class Gemini:
             code = exc.code
             metric["http_status"] = code
             if code == 429:
-                headers = getattr(getattr(exc, "response", None), "headers", {}) or {}
-                daily = "perday" in str(exc).replace("_", "").lower()
-                raise ProviderError("Gemini API 사용 한도에 도달했습니다. AI Studio 할당량을 확인해 주세요.", retryable=not daily, delay=retry_delay(headers)) from None
+                daily = "perday" in re.sub(r"[_\s]+", "", str(exc).lower())
+                raise ProviderError("Gemini API 사용 한도에 도달했습니다. AI Studio 할당량을 확인해 주세요.",
+                                    retryable=not daily, delay=_quota_retry_delay(exc)) from None
             if code in (401, 403, 404):
                 raise ProviderError("Gemini API 키 또는 모델 접근 권한을 확인해 주세요.") from None
             if code == 400:
