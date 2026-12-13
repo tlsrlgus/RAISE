@@ -94,6 +94,29 @@ class ExecutionControlTests(unittest.TestCase):
         self.assertEqual(session["need"], "budget")
         self.assertEqual(session["pending_question"], "예산이 얼마인가요?")
 
+    def test_performance_intent_survives_missing_budget(self):
+        first = self.run_turn("발로란트 성능 가장 좋게 맞춰줘. 가진 부품 없어.",
+                              game_id="valorant", intent={"objective": "performance", "inventory": "none"})
+        self.assertEqual(first["needs"], "budget")
+        self.assertTrue(first["goal"]["pending_performance"])
+        result = self.run_turn("100만원까지", previous=first["goal"], budget_krw=1000000)
+        self.assertEqual(result["goal"]["target_level"], "high")
+        self.assertEqual(result["goal"]["budget_krw"], 1000000)
+        self.assertFalse(result["goal"].get("pending_performance"))
+        self.assertIn("optimize_upgrade", [step["tool"] for step in result["logs"]])
+
+    def test_repeated_performance_request_rechecks_instead_of_promising(self):
+        first = self.run_turn("발로란트 공식 고사양 100만원. 가진 부품 없어.",
+                              game_id="valorant", target_level="high", budget_krw=1000000,
+                              intent={"inventory": "none"})
+        result = self.run_turn("더 좋은 성능으로 120만원까지 찾아줘",
+                               previous=first["goal"], budget_krw=1200000,
+                               intent={"objective": "performance"})
+        self.assertEqual(result["goal"]["budget_krw"], 1200000)
+        self.assertEqual(result["goal"]["target_level"], "high")
+        self.assertIn("optimize_upgrade", [step["tool"] for step in result["logs"]])
+        self.assertEqual(result["goal"]["performance_basis"], "current_verified_profile")
+
     def test_redundant_null_withdrawals_from_live_turn(self):
         first = self.run_turn("배그 50만원", game_id="pubg", budget_krw=500000)
         q = "가진 건 전혀 없어"

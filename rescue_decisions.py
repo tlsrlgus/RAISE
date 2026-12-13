@@ -51,7 +51,7 @@ INTENT = {
 }
 INTENT_PROMPT = """
 goal에는 intent={action,quote,inventory} 필수. 보유품이 없거나 전부 구매하겠다고 밝힌 경우 inventory=none, 일부만 알려준 뒤 빠진 부품 구매에 동의한 경우 include_missing, 언급이 없거나 보유품을 적었다면 unchanged. quote는 이번 발언 그대로. 게임, 예산, 부품은 최상위 필드에 넣는다.
-continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의. 현재 PC에서 무엇을 바꿔야 할지 모르는 사용자는 먼저 현재 부품과 문제를 진단한다. 예산 없이도 진단을 시작할 수 있다.
+continue=현재 견적의 조건 갱신·재계산, new_topic=사용자가 별도 목적이나 독립된 새 상담을 명시한 경우만, diagnose=현재 PC 점검, search=진단 후 탐색 동의. 현재 PC에서 무엇을 바꿔야 할지 모르는 사용자는 먼저 현재 부품과 문제를 진단한다. 예산 없이도 진단을 시작할 수 있다.
 ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(question)을 작성한다. 수치와 판정 없이 물음표로 끝낸다. 이미 받은 조건은 다시 묻지 않는다.
 cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 명시적으로 견적 선택을 요청하면 choose로 승인 화면을 열고, 현재 견적서 저장 승인 대기가 있을 때만 그 저장을 거절하는 발언을 cancel로 처리한다. 짧은 예·아니요는 직전 질문의 의미로만 해석한다. 보유 여부, 구매 범위, 매물 탐색 동의, 조건 변경은 견적서 저장과 다른 행동이다. 대상이 불분명하면 확인하고 임의로 승인하거나 취소하지 않는다.
 견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답이나 기존 견적의 예산·성능 등 조건만 바꾸는 요청은 execution을 생략해 이어간다. 사용자가 직접 고르겠다고 하거나 위임을 철회하면 execution=estimate로 갱신한다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
@@ -177,6 +177,16 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     previous.pop("price_limit_checked", None)
     if intent.get("objective") not in (None, "unchanged", "cost", "performance"):
         raise error("INVALID_INTENT")
+    # Persist the requested objective even when budget/game intake interrupts
+    # this turn. A later short answer must not reset the optimization objective.
+    if intent.get("objective") == "performance":
+        previous["pending_performance"] = True
+    elif intent.get("objective") == "cost":
+        previous.pop("pending_performance", None)
+        previous.pop("performance_basis", None)
+    if patch.get("mode", previous.get("mode", "optimize")) != "optimize":
+        previous.pop("pending_performance", None)
+        previous.pop("performance_basis", None)
     if "replace_slot" in intent:
         slot = intent["replace_slot"]
         if slot not in market.slots or patch.get("mode") != "compatibility":

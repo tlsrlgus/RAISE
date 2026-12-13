@@ -86,7 +86,10 @@ def schema_for(payload, phase):
             return scoped
         fields = {key: scope(value) for key, value in ASSEMBLY_PROPERTIES.items() if key != "consulting"}
         variants = [obj({"type": enum("goal"), **fields, "intent": scope(INTENT), "ui": UI_SCHEMA}, ("type", "intent"))]
-        if not payload.get("registered_game_mentions"):
+        retry_execution = ((payload.get("goal_repair") or {}).get("code") == "INVALID_DEFERRED_EXECUTION"
+                           and (payload.get("previous_goal") or {}).get("mode") in
+                           ("optimize", "price_compare", "compatibility"))
+        if not payload.get("registered_game_mentions") and not retry_execution:
             variants.extend([
                 obj({"type": enum("general_diagnosis"), "game": STRING, "symptom_quote": STRING,
                      "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA}, ("type", "game", "message")),
@@ -94,7 +97,7 @@ def schema_for(payload, phase):
                      "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA}, ("type", "game", "message")),
             ])
         variants.extend([
-            obj({"type": enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA},
+            obj({"type": enum("unsupported") if retry_execution else enum("conversation", "unsupported"), "message": {**STRING, "maxLength": 350}, "ui": UI_SCHEMA},
                 ("type", "message")),
         ])
         return {"anyOf": variants}

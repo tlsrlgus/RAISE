@@ -779,7 +779,7 @@ def confirmed_change(field, value, quote, question, market, *, prior=None, need=
                                "rt_low":"레이트.*낮음", "rt_ultra":"레이트.*울트라",
                                "overdrive":r"오버드라이브|패스\s*트레이싱"}.get(value, r"(?!)"), quote, re.I))
     if field == "unlimited_budget":
-        return bool(re.search("(?:한도|상한)\s*없이|무제한|제한 없", quote) if value else re.search("예산|원", quote))
+        return bool(re.search(r"(?:한도|상한)\s*없이|무제한|제한 없", quote) if value else re.search("예산|원", quote))
     shape(value, set(), market.slots)
     for kind, ref in value.items():
         if ref is None:
@@ -1588,10 +1588,15 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 else:
                     # Never replace validated data, status, or the existing factual rendering.
                     payload["narration"] = text
-        if (goal and goal.get("performance_basis") == "higher_official_profile"
-                and not payload.get("read_only") and (payload.get("rows") or status == "INFEASIBLE")):
-            payload.setdefault("verified_note", "공식 게임 사양을 비교 기준으로 예산 내 구성을 탐색했습니다. "
-                               "전체 부품의 절대 성능 순위나 실제 FPS를 보장하지 않습니다.")
+        if (goal and goal.get("performance_basis") and not payload.get("read_only")
+                and (payload.get("rows") or status == "INFEASIBLE")):
+            basis = goal["performance_basis"]
+            if basis == "current_verified_profile":
+                payload.setdefault("verified_note", "자료에서 더 높은 공식 기준을 확인하지 못해 현재 기준으로 다시 탐색했습니다. "
+                                   "기존 구성보다 빠르거나 절대 최고 성능이라고 단정할 수 없습니다.")
+            elif basis == "higher_official_profile":
+                payload.setdefault("verified_note", "공식 게임 사양을 비교 기준으로 예산 내 구성을 탐색했습니다. "
+                                   "전체 부품의 절대 성능 순위나 실제 FPS를 보장하지 않습니다.")
         if goal_validation_errors:
             payload["goal_validation_errors"] = list(goal_validation_errors)
         if decisions and status == "ERROR":
@@ -1697,8 +1702,10 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                     answer = fresh_reply(raw["message"], clean_question, recent, secret)
                     # A promise is neither a completed answer nor a valid question.
                     # Reclassify the current request with the same context.
-                    if not answer or (raw["type"] == "conversation" and deferred_execution(answer)):
+                    if not answer:
                         raise RequestError("INVALID_CONVERSATION")
+                    if raw["type"] == "conversation" and deferred_execution(answer):
+                        raise RequestError("INVALID_DEFERRED_EXECUTION")
                     goal = goal_snapshot
                     # Preserve the open result and pending controls during an aside.
                     status = "UNSUPPORTED" if raw["type"] == "unsupported" else "NEEDS_INFO"
@@ -1931,7 +1938,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         # A grounded reference can be inspected without establishing ownership.
                         response = None
                 if decisions and goal["mode"] == "optimize" and not review:
-                    if intent and intent.get("objective") == "performance":
+                    if goal.pop("pending_performance", False):
                         # A request to improve the estimate authorizes a new
                         # comparison, not a fabricated global performance rank.
                         levels = ("minimum", "recommended", "high")
@@ -1965,14 +1972,11 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                                         target = {"game_id": gid, "profile_id": upper["id"]}
                                         improved = True
                             selected.append(target)
-                        if not improved and not explicit:
-                            return followup("constraint", "현재 자료로는 더 높은 성능을 검증할 공식 기준이 없어요. "
-                                            "기존 견적보다 빠르다고 단정할 수 없습니다.",
-                                            observation="NO_GLOBAL_PERFORMANCE_RANKING")
                         configure_game_targets({"game_targets": selected, "game_target_mode": "replace"},
                                                market, goal, goal)
-                        goal["performance_basis"] = "higher_official_profile"
-                    else:
+                        goal["performance_basis"] = ("higher_official_profile" if improved or explicit
+                                                     else "current_verified_profile")
+                    elif intent and intent.get("objective") == "cost":
                         goal.pop("performance_basis", None)
                     delegated = goal.get("execution") == "delegate"
                     if delegated:
@@ -2035,7 +2039,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                     "오류 원인을 반영해 다시 판단한다. 등록 게임과 실제 발언에 근거한 조건은 보존한다. "
                     "목표 변경 없이 답할 수 있다면 conversation으로 직접 돕는다. 이미 받은 답을 다시 묻지 않는다."
                 )
-                if code == "INVALID_CONVERSATION":
+                if code in ("INVALID_CONVERSATION", "INVALID_DEFERRED_EXECUTION"):
                     repair_payload["goal_repair"]["instruction"] += (
                         " 도구 실행이나 견적 변경 요청을 약속 문장으로 종료했다면 반드시 goal로 재분류해 현재 턴에서 실행한다. 응답 검증에서 탈락한 문장을 그대로 반복하지 않는다. "
                         "질문이나 최근 사용자 발언에 없는 숫자를 모두 빼고, 기술 이름에 붙은 버전 숫자도 생략한다. "
@@ -2430,6 +2434,9 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
         if decisions:
             goal = goal_snapshot
             code = diagnostic_code(str(exc))
+            if code == "INVALID_DEFERRED_EXECUTION":
+                return finish("ERROR", message="이번 요청의 실행 의도를 확정하지 못해 새 견적을 만들지 못했어요. "
+                              "기존에 확인된 결과는 그대로 유지했어요.")
             recoverable = code in {
                 "INVALID_QUESTION", "INVALID_SEARCH_CONSENT", "INVALID_WITHDRAWAL", "INVALID_INVENTORY",
                 "INVALID_MISSING_AMOUNT_CONTEXT", "INVALID_AMOUNT_CONTEXT", "INVALID_REGISTERED_GAME_FALLBACK",
