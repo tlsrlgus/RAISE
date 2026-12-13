@@ -36,6 +36,7 @@ class ContextTests(unittest.TestCase):
         fields=schema_for(p,'goal')['anyOf'][0]['properties']
         self.assertIn('budget_krw',fields)
         self.assertIn('owned_inventory',fields)
+        self.assertIn('objective', fields['intent']['required'])
         p['previous_goal']={'game_id':'valorant'}
         self.assertEqual(fields,schema_for(p,'goal')['anyOf'][0]['properties'])
 
@@ -79,6 +80,17 @@ class ContextTests(unittest.TestCase):
 
 
 class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        clock = NS(now=10.0)
+
+        def advance(seconds):
+            clock.now += seconds
+
+        self.advance = advance
+        self.enterContext(patch('rescue_gemini.monotonic', side_effect=lambda: clock.now))
+        self.wait = self.enterContext(patch('rescue_gemini.sleep', side_effect=advance))
+        self.enterContext(patch('rescue_gemini._next_request_at', 0.0))
+
     def make_model(self, streams):
         calls=[]
         def stream(**kwargs):
@@ -108,6 +120,31 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(answer['type'],'clarify')
         self.assertEqual(model.metrics[-1]['thinking_level'],'low')
         self.assertEqual(calls[-1]['config'].max_output_tokens,4096)
+        self.wait.assert_called_once_with(1.0)
+        self.assertEqual(calls[-1]['config'].http_options.timeout, 9000)
+
+    def test_pacing_persists_across_clients_and_counts_elapsed_time(self):
+        reply = event('{"type":"dialogue","message":"확인했어요."}', finish='STOP')
+        first, _ = self.make_model([[reply]])
+        second, calls = self.make_model([[reply], [reply]])
+        first('dialogue', {}, 5, 'dialogue')
+        self.wait.assert_not_called()
+        self.advance(0.25)
+        second('dialogue', {}, 5, 'dialogue')
+        self.wait.assert_called_once_with(0.75)
+        self.assertEqual(calls[-1]['config'].http_options.timeout, 4250)
+        self.advance(2)
+        second('dialogue', {}, 5, 'dialogue')
+        self.wait.assert_called_once_with(0.75)
+
+    def test_pacing_respects_timeout_before_sending_request(self):
+        reply = event('{"type":"dialogue","message":"확인했어요."}', finish='STOP')
+        model, calls = self.make_model([[reply]])
+        model('dialogue', {}, 5, 'dialogue')
+        with self.assertRaises(ProviderError):
+            model('dialogue', {}, 0.5, 'dialogue')
+        self.assertEqual(len(calls), 1)
+        self.wait.assert_not_called()
 
     def test_incomplete_not_success(self):
         model,_=self.make_model([[event('{"type":"final"}',finish='MAX_TOKENS')]])

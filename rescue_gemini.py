@@ -2,8 +2,8 @@
 import json
 import re
 from queue import Empty, SimpleQueue
-from threading import Event, Thread
-from time import monotonic
+from threading import Event, Lock, Thread
+from time import monotonic, sleep
 
 import httpx
 from google import genai
@@ -16,6 +16,9 @@ from rescue_context import compact_goal, compact_action
 from rescue_goal_contract import CONTRACT_SLOTS, SLOTS, ASSEMBLY_PROPERTIES, GOAL_CONTRACT_PROMPT, INTEGER, NULLABLE_TEXT, STRING, enum
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+REQUEST_INTERVAL_SECONDS = 1.0
+_request_lock = Lock()
+_next_request_at = 0.0
 STRINGS = {"type": "array", "items": STRING}
 GOAL_PROPERTIES = {
     "mode": {"type": "string", "enum": ["optimize", "price_compare", "compatibility"]},
@@ -25,6 +28,28 @@ GOAL_PROPERTIES = {
     "upgrade_plan": {"type": "object", "additionalProperties": STRING}, "top_n": INTEGER,
 }
 
+
+
+def _wait_for_request_slot(timeout):
+    """Pace Gemini calls across turns and sessions in this process."""
+    global _next_request_at
+    deadline = monotonic() + timeout
+    while True:
+        with _request_lock:
+            now = monotonic()
+            delay = max(0.0, _next_request_at - now)
+            if delay >= deadline - now:
+                raise ProviderError("Gemini 응답 시간이 초과되었습니다.")
+            if delay == 0:
+                _next_request_at = now + REQUEST_INTERVAL_SECONDS
+                return deadline - now
+        sleep(delay)
+
+
+def _record_request_end():
+    global _next_request_at
+    with _request_lock:
+        _next_request_at = monotonic() + REQUEST_INTERVAL_SECONDS
 
 
 def obj(properties, required=("type",)):
@@ -237,6 +262,7 @@ class Gemini:
         if phase == "dialogue":
             cap, level = min(cap, 512), "minimal"
         self.last_key, self.last_failed = key, True
+        timeout = _wait_for_request_slot(timeout)
         config = types.GenerateContentConfig(
             system_instruction=instructions,
             response_mime_type="application/json", response_json_schema=schema,
@@ -327,4 +353,5 @@ class Gemini:
                     close()
                 except Exception:
                     pass  # cleanup must not hide the original result/error
+            _record_request_end()
             metric["seconds"] = round(monotonic() - started, 3)

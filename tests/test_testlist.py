@@ -155,10 +155,22 @@ class TestList(unittest.TestCase):
             self.assertEqual(row["status"],"PASS")
         self.assertTrue(result["rows"] or recovery_options(result))
 
+    def test_04_noop_platform_defaults_preserve_ownership(self):
+        raw=deepcopy(SCENARIOS["owned"])
+        raw["intent"]["platforms"]={"당근마켓":"allow","번개장터":"allow","중고나라":"allow"}
+        raw["intent"]["chip_brands"]={"cpu":"any","gpu":"any"}
+        result=self.run_goal(raw)
+        self.assertEqual(result["needs"],"confirm_parts")
+        self.assertEqual(result["goal"]["reuse"],{"gpu":"required"})
+        prior={**result["goal"],"excluded_platforms":["당근마켓"]}
+        result=self.run_goal(raw,prior)
+        self.assertEqual(result["goal"]["excluded_platforms"],["당근마켓"])
+        self.assertEqual(result["goal_validation_errors"][0]["code"],"INVALID_CONSTRAINT_QUOTE")
+
     def test_05_10_inspection_not_purchase(self):
         for q,cpu,board,meta,expected in (
             ("라이젠 3600에 B450 메인보드 쓰는데 CPU만 업그레이드하고 싶어.",
-             "라이젠 3600","B450",{"replace_slot":"cpu"},"UNKNOWN"),
+             "라이젠 3600","B450 메인보드",{"replace_slot":"cpu"},"UNKNOWN"),
             ("라이젠 5600이랑 B760 메인보드로 컴퓨터 맞춰줘.","라이젠 5600","B760",{},"FAIL"),
         ):
             r=self.run_goal(decision(q,mode="compatibility",compatibility_plan={"cpu":cpu,"board":board},meta=meta))
@@ -170,6 +182,15 @@ class TestList(unittest.TestCase):
         candidates=r["rows"][0]["replacement_candidates"]
         self.assertTrue(candidates)
         self.assertTrue(all(c["bios_reference"] and c["part"]["part"]=="CPU" for c in candidates))
+
+    def test_05_compatibility_can_use_references_without_ownership(self):
+        q="라이젠 3600에 B450 메인보드 쓰는데 CPU만 업그레이드하고 싶어."
+        r=self.run_goal(decision(q,mode="compatibility",
+                                compatibility_plan={"cpu":"라이젠 3600","board":"B450 메인보드"},
+                                meta={"facts":{"cpu":"owned","board":"owned"},"replace_slot":"cpu"}))
+        self.assertEqual(r["goal"]["owned_inventory"],{})
+        self.assertEqual(r["rows"][0]["checks"]["CPU 소켓"],"UNKNOWN")
+        self.assertIn("check_compatibility",[step["tool"] for step in r["logs"]])
 
     def test_14_performance_requires_evidence_and_consent(self):
         r=self.run_goal(decision("발로란트 50만원 권장 사양만 충족하면 되니까 무조건 가장 싸게 맞춰줘.",
@@ -341,7 +362,8 @@ class TestList(unittest.TestCase):
             a.button(key="cancel_quote_0").click().run()
             self.assertNotIn("quote",a.session_state)
             self.client.return_value.__enter__.return_value=Scripted(
-                decision(SAVE,"none",game_id="valorant",change_quotes={"game_id":SAVE}))
+                decision(SAVE,"none",game_id="valorant",budget_krw=500000,
+                         game_targets=[{"game_id":"valorant","profile_id":"valorant.recommended"}]))
             a.chat_input[0].set_value(SAVE).run()
             new=self.verified(a)
             self.assertNotEqual(old["plan"],new["plan"])

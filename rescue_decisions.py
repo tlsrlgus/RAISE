@@ -23,38 +23,43 @@ ACTIONS = (
 INTENT = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["action", "quote", "inventory"],
+    "required": ["action", "quote", "inventory", "objective"],
     "properties": {
-        "action": enum(*ACTIONS),
+        "action": {**enum(*ACTIONS), "description": "현재 PC에 무엇을 바꿔야 하는지 묻는 증상·업그레이드 상담은 diagnose."},
         "quote": STRING,
         "choice": INTEGER,
         "turn": INTEGER,
         "slot": enum(*CONTRACT_SLOTS),
         "question": STRING,
         "need": enum("game", "budget", "inventory", "part_model", "constraint", "pair", "price_kind"),
-        "execution": enum("estimate", "delegate"),
-        "objective": enum("cost", "performance"),
-        "replace_slot": enum(*CONTRACT_SLOTS),
-        "reuse": slot_map(CONTRACT_SLOTS, enum("optional", "required", "exclude")),
-        "inventory": enum("none", "include_missing", "unchanged"),
+        "execution": {**enum("estimate", "delegate"),
+                      "description": "사용자가 부품 선택이나 미확인 부분의 결정을 맡기면 delegate."},
+        "objective": {**enum("unchanged", "cost", "performance"),
+                      "description": "최저가 요청은 cost, 같은 예산 안의 최고 성능 요청은 performance. 목표 변경이 없으면 unchanged."},
+        "replace_slot": {**enum(*CONTRACT_SLOTS), "description": "기존 구성에서 사용자가 교체를 요청한 범주."},
+        "reuse": {**slot_map(CONTRACT_SLOTS, enum("optional", "required", "exclude")),
+                  "description": "반드시 사용할 보유품은 required, 사용하지 않을 보유품은 exclude."},
+        "inventory": {**enum("none", "include_missing", "unchanged"),
+                      "description": "보유 여부 미언급은 unchanged. 보유품 없음 또는 전체 구매를 명시한 경우에만 none."},
         "facts": slot_map(CONTRACT_SLOTS, enum("owned", "hypothetical", "wanted", "uncertain", "withdrawn")),
         "amount_context": enum("not_budget", "ambiguous"),
-        "preference": STRING,
+        "preference": {**STRING, "description": "다른 필드에 해당하지 않는 선택적 선호의 원문."},
         "chip_brands": slot_map(("cpu", "gpu"), enum(*CHIP_BRANDS, "any")),
-        "platforms": slot_map(PLATFORMS, enum("exclude", "allow")),
+        "platforms": {**slot_map(PLATFORMS, enum("exclude", "allow")),
+                      "description": "사용자가 이번 발언에서 이름을 직접 말한 장터의 변경만 기록. 없으면 생략."},
     },
 }
 INTENT_PROMPT = """
 goal에는 intent={action,quote,inventory} 필수. 보유품이 없거나 전부 구매하겠다고 밝힌 경우 inventory=none, 일부만 알려준 뒤 빠진 부품 구매에 동의한 경우 include_missing, 언급이 없거나 보유품을 적었다면 unchanged. quote는 이번 발언 그대로. 게임, 예산, 부품은 최상위 필드에 넣는다.
-continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의.
+continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의. 현재 PC에서 무엇을 바꿔야 할지 모르는 사용자는 먼저 현재 부품과 문제를 진단한다. 예산 없이도 진단을 시작할 수 있다.
 ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(question)을 작성한다. 수치와 판정 없이 물음표로 끝낸다. 이미 받은 조건은 다시 묻지 않는다.
 cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 명시적으로 견적 선택을 요청하면 choose로 승인 화면을 열고, 현재 견적서 저장 승인 대기가 있을 때만 그 저장을 거절하는 발언을 cancel로 처리한다. 짧은 예·아니요는 직전 질문의 의미로만 해석한다. 보유 여부, 구매 범위, 매물 탐색 동의, 조건 변경은 견적서 저장과 다른 행동이다. 대상이 불분명하면 확인하고 임의로 승인하거나 취소하지 않는다.
 견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답은 execution을 생략해 이어간다. 사용자가 직접 고르겠다고 하거나 위임을 철회하면 execution=estimate로 갱신한다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
-보유 사실과 사용 지시를 구분한다. reuse는 사용자가 명시한 범주별 지시만 기록한다. optional은 재사용 가능, required는 구매 제외하고 반드시 보유품 사용, exclude는 보유품을 쓰지 않고 구매한다. 보유 사실만으로 required 금지. 구매 제외 부품도 필수 구성에서 생략하지 않는다.
+보유 사실과 사용 지시를 구분한다. 특정 보유품을 반드시 쓰라고 했거나 그 부품을 빼고 나머지만 구매하라고 했으면 해당 범주의 reuse=required를 반드시 기록한다. inventory=include_missing나 preference를 함께 사용해도 reuse는 필요하다. optional은 재사용 가능, exclude는 보유품을 쓰지 않고 구매한다. 보유 사실만으로 required 금지. 구매 제외 부품도 필수 구성에서 생략하지 않는다.
 사용자가 보유품이나 재사용할 부품이 없다고 밝혔다면 inventory=none을 반드시 포함한다. 다시 소유 여부를 묻지 않는다. 빠진 부품 구매 동의는 include_missing. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
-칩 제조사 제한은 intent.chip_brands에 cpu, gpu별로 기록한다. 제한 해제는 any. 장터 제외·복원은 intent.platforms에 정식 장터 이름별 exclude, allow로 기록한다. 이번 발언에서 명시한 변경만 담고 구매 상태는 최상위 purchase_conditions에 별도로 넣는다.
-한 부품만 바꾸려면 mode=compatibility, intent.replace_slot에 교체 범주, compatibility_plan에 기존 부품과 함께 사용할 부품을 담는다. 장착 충돌 여부를 먼저 확인한다. CPU와 보드의 제품군만 제시되면 compatibility_plan에 해당 원문을 그대로 쓴다. 임의로 세부 모델을 선택하지 않는다. 교체 후보는 장착 검사 범위에 한정하고 성능 향상을 추측하지 않는다.
-최저 비용은 objective=cost. 구체적인 설정 없이 같은 예산에서 최고 성능을 요청하면 objective=performance로 표시한다. 종합 성능 점수가 없으므로 더 높은 게임 기준을 제안하고 승인 전에는 변경하지 않는다.
+칩 제조사 제한은 intent.chip_brands에 cpu, gpu별로 기록한다. 제한 해제는 any. 장터 제외·복원은 intent.platforms에 정식 장터 이름별 exclude, allow로 기록한다. 이번 발언에서 명시한 변경만 담는다. 장터 조건이 없으면 platforms를 생략한다. 구매 상태는 최상위 purchase_conditions에 별도로 넣는다.
+한 부품만 바꾸려면 mode=compatibility, intent.replace_slot에 교체 범주를 적는다. 새 모델을 정하지 않았다면 사용자가 밝힌 현재 부품 쌍을 최상위 compatibility_plan에 담고 그 범주에서만 교체 후보를 찾는다. owned_inventory만 채우면 장착 검사에 사용할 쌍이 전달되지 않는다. CPU와 보드의 제품군만 제시되면 compatibility_plan에 해당 원문을 그대로 쓴다. 임의로 세부 모델을 선택하지 않는다. 교체 후보는 장착 검사 범위에 한정하고 성능 향상을 추측하지 않는다.
+objective는 매번 입력한다. 최저 비용은 cost, 구체적인 설정 없이 같은 예산에서 최고 성능을 요청하면 performance, 이번 발언에 새 목표가 없으면 unchanged. 성능 우선 요청을 preference에만 기록하지 않는다. 종합 성능 점수가 없으므로 더 높은 게임 기준을 제안하고 승인 전에는 변경하지 않는다.
 preference는 선택적 선호의 짧은 원문만. 예산 외 금액 또는 모호한 금액이면 amount_context=not_budget 또는 ambiguous.
 """
 
@@ -166,7 +171,7 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     previous = dict(previous or {}, user_device_input=True)
     patch = dict(raw)
     previous.pop("price_limit_checked", None)
-    if intent.get("objective") not in (None, "cost", "performance"):
+    if intent.get("objective") not in (None, "unchanged", "cost", "performance"):
         raise error("INVALID_INTENT")
     if "replace_slot" in intent:
         slot = intent["replace_slot"]
@@ -180,32 +185,41 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     if not isinstance(brands, dict) or not isinstance(platforms, dict):
         raise error("INVALID_CONSTRAINT_QUOTE")
     if brands:
-        current = dict(previous.get("chip_brands", {}))
+        prior_brands = previous.get("chip_brands", {})
+        current = dict(prior_brands)
         for kind, brand in brands.items():
-            if kind not in ("cpu", "gpu") or not isinstance(brand, str):
+            if kind not in ("cpu", "gpu") or brand not in (*CHIP_BRANDS, "any"):
                 raise error("INVALID_CONSTRAINT_QUOTE")
-            if brand == "any" and kind in current:
-                if not any(label in norm(question) for label in CHIP_BRANDS[current[kind]] + (kind,)):
+            if brand == prior_brands.get(kind, "any"):
+                continue
+            if brand == "any":
+                if not any(label in norm(question) for label in CHIP_BRANDS[prior_brands[kind]] + (kind,)):
                     raise error("INVALID_CONSTRAINT_QUOTE")
                 current.pop(kind)
             elif any(label in norm(question) for label in CHIP_BRANDS.get(brand, ())):
                 current[kind] = brand
             else:
                 raise error("INVALID_CONSTRAINT_QUOTE")
-        previous["chip_brands"] = current
+        if current != prior_brands:
+            previous["chip_brands"] = current
     if platforms:
-        excluded = set(previous.get("excluded_platforms", []))
+        prior_excluded = set(previous.get("excluded_platforms", []))
+        excluded = prior_excluded.copy()
         for platform, rule in platforms.items():
+            if platform not in PLATFORMS or rule not in ("exclude", "allow"):
+                raise error("INVALID_CONSTRAINT_QUOTE")
+            if rule == "allow" and platform not in prior_excluded:
+                continue
             # The first two letters of 중고나라 also mean "used", a separate constraint.
-            if (platform not in PLATFORMS or rule not in ("exclude", "allow")
-                    or not any(name in norm(question) for name in
-                               (platform, platform.removesuffix("마켓").removesuffix("장터")))):
+            if not any(name in norm(question) for name in
+                       (platform, platform.removesuffix("마켓").removesuffix("장터"))):
                 raise error("INVALID_CONSTRAINT_QUOTE")
             if rule == "exclude":
                 excluded.add(platform)
             else:
                 excluded.discard(platform)
-        previous["excluded_platforms"] = sorted(excluded)
+        if excluded != prior_excluded:
+            previous["excluded_platforms"] = sorted(excluded)
     if intent.get("preference"):
         pref = intent["preference"]
         if not isinstance(pref, str) or pref not in question:

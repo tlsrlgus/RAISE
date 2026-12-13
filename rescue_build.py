@@ -213,6 +213,8 @@ class AssemblyMarket(Market):
         if kind not in ("cpu", "board") or kind not in self.slots:
             return []
         key = norm(label)
+        label_suffix = "메인보드" if kind == "board" else "cpu"
+        key = key.removesuffix(label_suffix)
         if len(key) < 4 or not any(c.isdigit() for c in key):
             return []
         matches = []
