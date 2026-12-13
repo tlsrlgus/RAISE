@@ -714,13 +714,8 @@ def parse_assembly_goal(raw, market, previous=None, *, defer_budget=False, pendi
     return goal
 
 
-def budget_evidence(value, quote, *, prior=None, need=None):
-    """Validate money independently of the LLM. Never infer a unit silently."""
-    if value is None:
-        return bool(re.search(r"한도 없이|무제한|제한 없", quote))
-    if type(value) is not int or not 0 <= value <= 1_000_000_000:
-        return False
-    text = quote.replace(",", "")
+def quoted_money_amounts(text):
+    """Read explicitly stated won amounts from text with commas removed."""
     pattern = r"(?<![\d.])([0-9]+(?:\.[0-9]+)?)\s*(억|백만|만|천)?\s*원"
     amounts = []
     for match in re.finditer(pattern, text):
@@ -740,6 +735,17 @@ def budget_evidence(value, quote, *, prior=None, need=None):
             amount = Decimal(match[1]) * (10000 if match[2] == "만" else 1000)
             if amount == amount.to_integral_value():
                 amounts.append((int(amount), match.end()))
+    return amounts
+
+
+def budget_evidence(value, quote, *, prior=None, need=None):
+    """Validate money independently of the LLM. Never infer a unit silently."""
+    if value is None:
+        return bool(re.search(r"한도 없이|무제한|제한 없", quote))
+    if type(value) is not int or not 0 <= value <= 1_000_000_000:
+        return False
+    text = quote.replace(",", "")
+    amounts = quoted_money_amounts(text)
     if type(prior) is int:
         for amount, end in amounts:
             after = text[end:end+24]
@@ -1674,7 +1680,25 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 "instruction": "미등록 게임에 대한 구매 문의와 실제 증상 문의를 구분하고 가능한 범위에서 상담한다.",
             }}, "goal")
         goal_snapshot = deepcopy(previous_goal)
+        review_read_only = (decisions and goal_change is None
+                            and (payload["registered_game_mentions"] or past_games)
+                            and bool(quoted_money_amounts(clean_question.replace(",", ""))
+                                     or budget_evidence(None, clean_question)))
         for goal_repair_attempt in range(2):
+            if (review_read_only and raw.get("type") in ("conversation", "unsupported")
+                    and calls < limits.calls and monotonic() < deadline):
+                # Game and money are evidence for review, not permission to create a goal.
+                review_read_only = False
+                raw = ask(ASSEMBLY_GOAL_PROMPT, {**payload, "goal_repair": {
+                    "code": "CHECK_READ_ONLY_SCOPE",
+                    "rejected_goal": raw,
+                    "instruction": (
+                        "이전 응답을 채택하기 전에 이번 발언의 목적을 다시 판단한다. "
+                        "견적이나 구매 조건의 실현 가능성을 묻는다면 확인된 조건을 보존한 goal을 반환한다. "
+                        "예산만 보고 가능 여부나 매물 가격을 미리 판단하지 않는다. "
+                        "일반 설명만 요청했다면 conversation, 실제 결제나 주문 실행처럼 지원 범위 밖이라면 unsupported를 사용한다."
+                    ),
+                }}, "goal")
             rejected_goal = deepcopy(raw)
             ui_candidate = raw.pop("ui", None) if assembly else None
             review = intent = response = None
