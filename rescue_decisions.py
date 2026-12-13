@@ -54,12 +54,12 @@ goal에는 intent={action,quote,inventory} 필수. 보유품이 없거나 전부
 continue=조건 갱신·새 견적, new_topic=별도 목적, diagnose=현재 PC 점검, search=진단 후 탐색 동의. 현재 PC에서 무엇을 바꿔야 할지 모르는 사용자는 먼저 현재 부품과 문제를 진단한다. 예산 없이도 진단을 시작할 수 있다.
 ask는 확인이 필요한 조건 need와 그 이유를 담은 짧은 질문(question)을 작성한다. 수치와 판정 없이 물음표로 끝낸다. 이미 받은 조건은 다시 묻지 않는다.
 cheaper=직전보다 싸게, choose=승인 화면 열기, cancel=보류 취소, explain=설명, restore=이전 후보 재검증(부분 복원은 slot), compare=보류한 기준 선택. session의 turn,choice만 참조. 저장은 버튼 전용이다. 명시적으로 견적 선택을 요청하면 choose로 승인 화면을 열고, 현재 견적서 저장 승인 대기가 있을 때만 그 저장을 거절하는 발언을 cancel로 처리한다. 짧은 예·아니요는 직전 질문의 의미로만 해석한다. 보유 여부, 구매 범위, 매물 탐색 동의, 조건 변경은 견적서 저장과 다른 행동이다. 대상이 불분명하면 확인하고 임의로 승인하거나 취소하지 않는다.
-견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답은 execution을 생략해 이어간다. 사용자가 직접 고르겠다고 하거나 위임을 철회하면 execution=estimate로 갱신한다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
+견적 실행 요청은 execution=estimate, 사용자가 선택을 맡기거나 불명확한 부품을 알아서 처리해 견적을 원하면 execution=delegate. 이전 실행 요청에 대한 짧은 답이나 기존 견적의 예산·성능 등 조건만 바꾸는 요청은 execution을 생략해 이어간다. 사용자가 직접 고르겠다고 하거나 위임을 철회하면 execution=estimate로 갱신한다. 위임 시 확인 안 된 부품은 구매로 대체 가능하며 알려진 조건은 유지한다. 예산 한도가 없거나 최저 비용 자체를 요청할 때만 unlimited_budget=true. 견적 조건이 충분하면 ask나 conversation으로 종료하지 않는다.
 보유 사실과 사용 지시를 구분한다. 특정 보유품을 반드시 쓰라고 했거나 그 부품을 빼고 나머지만 구매하라고 했으면 해당 범주의 reuse=required를 반드시 기록한다. inventory=include_missing나 preference를 함께 사용해도 reuse는 필요하다. optional은 재사용 가능, exclude는 보유품을 쓰지 않고 구매한다. 보유 사실만으로 required 금지. 구매 제외 부품도 필수 구성에서 생략하지 않는다.
 사용자가 보유품이나 재사용할 부품이 없다고 밝혔다면 inventory=none을 반드시 포함한다. 다시 소유 여부를 묻지 않는다. 빠진 부품 구매 동의는 include_missing. facts는 범주별 owned, hypothetical, wanted, uncertain, withdrawn 중 하나. 실제 보유·철회만 owned_inventory와 ownership_quotes에 같은 범주로 적는다. 제품명은 원문 그대로. 철회는 null.
 칩 제조사 제한은 intent.chip_brands에 cpu, gpu별로 기록한다. 제한 해제는 any. 장터 제외·복원은 intent.platforms에 정식 장터 이름별 exclude, allow로 기록한다. 이번 발언에서 명시한 변경만 담는다. 장터 조건이 없으면 platforms를 생략한다. 구매 상태는 최상위 purchase_conditions에 별도로 넣는다.
 한 부품만 바꾸려면 mode=compatibility, intent.replace_slot에 교체 범주를 적는다. 새 모델을 정하지 않았다면 사용자가 밝힌 현재 부품 쌍을 최상위 compatibility_plan에 담고 그 범주에서만 교체 후보를 찾는다. owned_inventory만 채우면 장착 검사에 사용할 쌍이 전달되지 않는다. CPU와 보드의 제품군만 제시되면 compatibility_plan에 해당 원문을 그대로 쓴다. 임의로 세부 모델을 선택하지 않는다. 교체 후보는 장착 검사 범위에 한정하고 성능 향상을 추측하지 않는다.
-objective는 매번 입력한다. 최저 비용은 cost, 구체적인 설정 없이 같은 예산에서 최고 성능을 요청하면 performance, 이번 발언에 새 목표가 없으면 unchanged. 성능 우선 요청을 preference에만 기록하지 않는다. 종합 성능 점수가 없으므로 더 높은 게임 기준을 제안하고 승인 전에는 변경하지 않는다.
+objective는 매번 입력한다. 최저 비용은 cost, 구체적인 설정 없이 같은 예산에서 최고 성능을 요청하면 performance, 이번 발언에 새 목표가 없으면 unchanged. 성능 우선 요청을 preference에만 기록하지 않는다. 종합 성능 점수가 없으므로 더 좋은 견적을 요청하면 기존 게임의 더 높은 공식 사양을 비교 기준으로 삼아 같은 턴에 실행한다. 명시적으로 고른 사양은 그대로 적용한다. 절대 최고 성능이나 실제 FPS를 보장하지 않는다. 견적 저장 승인과 견적 재탐색은 분리한다.
 preference는 선택적 선호의 짧은 원문만. 예산 외 금액 또는 모호한 금액이면 amount_context=not_budget 또는 ambiguous.
 """
 
@@ -78,6 +78,10 @@ def session_view(turns, panel=None, pending=None):
     view = {"panel": panel, "approval_pending": pending is not None, "results": []}
     if turns:
         latest = turns[-1][1]
+        # Explanatory asides must not replace the outstanding intake question.
+        if latest.get("read_only"):
+            latest = next((reply for _, reply in reversed(turns)
+                           if not reply.get("read_only")), latest)
         view.update(
             need=latest.get("needs"),
             pending_question=latest.get("next_question") or latest.get("message") or latest.get("notice"),

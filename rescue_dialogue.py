@@ -113,9 +113,19 @@ def checked_commentary(value, *, secret="", context=""):
     return None
 
 
+def deferred_execution(message):
+    """Detect a promised future tool action, not a completed observation."""
+    if not isinstance(message, str):
+        return False
+    return bool(re.search(
+        r"(?:확인|검색|조회|탐색|비교|검사|분석|계산|구성|추천|갱신|조사|찾아|맞춰|짜)"
+        r"[^.?!\n]{0,30}(?:드릴게|드리겠|하겠|할게|하고 있|해 볼게|해볼게|해 보겠|해보겠)"
+        r"|잠시[^.?!\n]{0,15}기다", message))
+
+
 def consistent_narration(message, outcome):
     """Reject unsupported outcome claims in model output, never classify user text."""
-    if not message:
+    if not message or deferred_execution(message):
         return None
     compact = "".join(message.split())
     if outcome.get("verified_build") is False and any(phrase in compact for phrase in (

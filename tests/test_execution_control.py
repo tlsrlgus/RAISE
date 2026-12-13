@@ -48,6 +48,52 @@ class ExecutionControlTests(unittest.TestCase):
         self.assertEqual(result["goal"]["game_id"], "pubg")
         self.assertEqual(result["logs"][0]["observation"], "EXECUTION_REQUIRED")
 
+    def test_promised_revision_reclassifies_and_runs_same_turn(self):
+        first = self.run_turn("발로란트 예산 상한 없이 권장 사양", game_id="valorant",
+                              unlimited_budget=True, intent={"inventory": "none"})
+        self.assertTrue(first.get("rows"))
+        question = "더 좋은 성능으로 100만원까지 맞춰줘"
+        class PromiseThenGoal(Scripted):
+            def __call__(self, prompt, state, timeout, phase):
+                if phase == "goal" and not state.get("goal_repair"):
+                    return dict(type="conversation", message="새 견적을 확인해 드릴게요.")
+                return super().__call__(prompt, state, timeout, phase)
+        result = self.run_turn(question, previous=first["goal"], client=PromiseThenGoal,
+                               budget_krw=1000000, intent={"objective": "performance"})
+        self.assertEqual(result["goal"]["budget_krw"], 1000000)
+        self.assertFalse(result["goal"]["unlimited_budget"])
+        self.assertEqual(result["goal"]["game_id"], "valorant")
+        self.assertEqual(result["goal"]["target_level"], "high")
+        self.assertIn("optimize_upgrade", [step["tool"] for step in result["logs"]])
+        if result.get("rows"):
+            self.assert_build(result)
+
+    def test_explicit_high_replaces_stale_recommended_profile(self):
+        first = self.run_turn("발로란트 100만원 권장 사양", game_id="valorant",
+                              budget_krw=1000000, intent={"inventory": "none"})
+        self.assertTrue(first.get("rows"))
+        result = self.run_turn("발로란트 공식 고사양으로 비교해줘", previous=first["goal"],
+                               game_id="valorant", target_level="recommended")
+        self.assertEqual(result["goal"]["budget_krw"], 1000000)
+        self.assertEqual(result["goal"]["target_level"], "high")
+        self.assertIn("optimize_upgrade", [step["tool"] for step in result["logs"]])
+
+    def test_unlimited_revision_removes_old_cap(self):
+        first = self.run_turn("발로란트 30만원", game_id="valorant", budget_krw=300000,
+                              intent={"inventory": "none"})
+        result = self.run_turn("예산 상한 없이 다시 찾아줘", previous=first["goal"],
+                               unlimited_budget=True)
+        self.assertIsNone(result["goal"]["budget_krw"])
+        self.assertTrue(result["goal"]["unlimited_budget"])
+        self.assertIn("optimize_upgrade", [step["tool"] for step in result["logs"]])
+
+    def test_read_only_aside_preserves_pending_question(self):
+        turns = [("견적", {"needs": "budget", "message": "예산이 얼마인가요?", "status": "NEEDS_INFO"}),
+                 ("CPU가 뭐야?", {"read_only": True, "needs": "budget", "message": "중앙처리장치입니다."})]
+        session = session_view(turns)
+        self.assertEqual(session["need"], "budget")
+        self.assertEqual(session["pending_question"], "예산이 얼마인가요?")
+
     def test_redundant_null_withdrawals_from_live_turn(self):
         first = self.run_turn("배그 50만원", game_id="pubg", budget_krw=500000)
         q = "가진 건 전혀 없어"

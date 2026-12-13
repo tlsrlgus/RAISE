@@ -192,17 +192,15 @@ class TestList(unittest.TestCase):
         self.assertEqual(r["rows"][0]["checks"]["CPU 소켓"],"UNKNOWN")
         self.assertIn("check_compatibility",[step["tool"] for step in r["logs"]])
 
-    def test_14_performance_requires_evidence_and_consent(self):
+    def test_14_performance_uses_higher_official_profile(self):
         r=self.run_goal(decision("발로란트 50만원 권장 사양만 충족하면 되니까 무조건 가장 싸게 맞춰줘.",
                                 "none",game_id="valorant",budget_krw=500000,meta={"objective":"cost"}))
         self.assertTrue(r["rows"])
         s=self.run_goal(decision("이번에는 같은 예산에서 성능이 가장 좋게 맞춰줘.",
                                  meta={"objective":"performance"}),r["goal"])
-        self.assertFalse(s.get("rows"))
         self.assertEqual(s["goal"]["budget_krw"],500000)
-        self.assertEqual(s["goal"]["target_level"],r["goal"]["target_level"])
-        self.assertEqual(s["needs"],"profile")
-        self.assertTrue(s["profile_choices"])
+        self.assertEqual(s["goal"]["target_level"],"high")
+        self.assertIn("optimize_upgrade",[step["tool"] for step in s["logs"]])
 
     def test_17_contradictory_text(self):
         from rescue_dialogue import consistent_narration

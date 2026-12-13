@@ -19,7 +19,7 @@ from rescue_goal_contract import CONTRACT_SLOTS
 from rescue_model_families import CPU_PATTERN, GPU_PATTERN, SEP, family_keys, generic_support, says_model
 from rescue_dialogue import (
     GENERAL_RESPONSES, NEEDS, DIALOGUE_PROMPT, GUIDANCE_PROMPT, GOAL_REPAIR_PROMPT,
-    accepted_proposal, checked_commentary, consistent_narration, context_for, fresh_reply, response_text, checked_ui,
+    accepted_proposal, checked_commentary, consistent_narration, context_for, fresh_reply, response_text, checked_ui, deferred_execution,
 )
 from rescue_goal_contract import normalize_assembly_decision, schema_error_details, diagnostic_code
 
@@ -57,7 +57,7 @@ PC RESCUE는 PC를 처음 사거나 고치는 사람을 돕는다. 사용자 발
 견적, 진단, 가격, 장착, 조건 변경이나 앞선 질문에 대한 답은 type=goal에 확인된 변경분과 intent를 담는다. 정보가 부족해도 확인한 조건을 남기고 필요한 질문은 intent.action=ask로 직접 작성한다. 새 본체를 산다는 말만으로 각 부품을 신품으로 제한하거나 보유 여부를 단정하지 않는다.
 조립·절약·업그레이드는 optimize, 부품 가격은 price_compare(price_kind), 장착 검사는 compatibility(compatibility_plan={범주:ID}). game_candidates는 검색 후보, registered_game_mentions는 현재 입력의 일치, recent_game_mentions는 이전 발언의 후보이다. 등록된 게임의 목표는 game_id, 복수는 game_targets=[{game_id,profile_id}]. 게임 변경은 game_target_mode=add 또는 replace와 change_quotes.game_targets 원문을 쓴다. 목표 설정이 없으면 프로필 생략. 실측 검증은 도구가 한다.
 부품 범주는 payload의 part_slots를 따라 각각 입력한다. CPU, 메인보드, 쿨러는 각각 독립적인 매물이다. 모델 미상 unknown. 명시된 owned_bios, runtime_profile만 추출. locked_options={범주:L-매물ID 또는 OWN-보유ID}, purchase_conditions={범주:[new,used 중 요청값]}, 해제는 해당 범주 null. top_n은 요청 개수.
-조건 갱신이나 도구 실행 없이 답할 수 있는 대화는 type=conversation으로 직접 돕는다. 용어·선택 기준 설명, 사용법, 망설임, 모호한 질문도 문맥에 맞게 답한다. 앞선 견적이나 조건을 바꾸지 않는다. 실제 거래 등 범위 밖의 요청은 type=unsupported로 한계를 밝히고 가능한 대안을 안내한다.
+새 견적, 기존 견적의 조건 갱신·재계산·새로운 사양 비교처럼 도구가 필요한 요청은 반드시 type=goal로 처리해 같은 턴에 실행한다. 이전 견적을 저장했어도 확정 조건과 보유품을 이어서 사용한다. 새 예산 상한은 이전 무제한을 대체한다. 성능 향상 요청은 intent.objective=performance, 명시적으로 선택한 기준은 target_level 또는 game_targets에 반영한다. 새 실행 요청을 미래형 약속이나 대기 안내로 끝내지 않는다. 조건 갱신이나 도구 실행 없이 답할 수 있는 대화는 type=conversation으로 직접 돕는다. 용어·선택 기준 설명, 사용법, 망설임, 모호한 질문도 문맥에 맞게 답한다. 앞선 견적이나 조건을 바꾸지 않는다. 실제 거래 등 범위 밖의 요청은 type=unsupported로 한계를 밝히고 가능한 대안을 안내한다.
 미등록 게임의 구체적 구매·증상 상담은 general_purchase 또는 general_diagnosis로 game에 사용자가 말한 게임명을 담는다. 첫 진단은 symptom_quote에 원문 증상이 필요하다. 이전 일반 상담에 대한 답이면 같은 맥락을 유지한다. 등록된 게임을 임의로 대체하지 않는다. 자료가 없는 부분을 구분하고 가능한 범위에서 돕는다.
 대화 응답의 message는 쉬운 존댓말로 직접 쓴다. 필요한 경우에만 질문한다. 단순 반복, 막연한 약속, 임의 수치와 제품, 가격·성능·가능 여부 단정, 실행·승인·저장 주장은 금지한다. 근거가 필요한 판단은 반드시 goal을 사용한다.
 conversation과 unsupported의 message는 줄바꿈·목록·마크다운 없이 350자 이내의 한 문단으로 쓴다. 질문에 나온 제품명은 그대로 언급할 수 있다. 일반적인 차이 설명에는 새 제품번호, 성능 수치, 사양 수치를 덧붙이지 않는다.
@@ -580,7 +580,8 @@ def reconcile_game_intent(raw, question, market, previous, *, semantic=False):
                     quotes.pop("target_level", None)
                     quotes["game_targets"] = question
                 continue
-        if high_requested and level is None and gid and library.select(gid, "high"):
+        official_high = bool(re.search(r"공식\s*(?:고\s*사양|최고\s*사양)", segment))
+        if high_requested and (level is None or official_high) and gid and library.select(gid, "high") and not (fps or res or features or presets):
             # An unqualified graphics request may use the official high profile.
             level = "high"
             if proposed:
@@ -589,6 +590,9 @@ def reconcile_game_intent(raw, question, market, previous, *, semantic=False):
                         target["profile_id"] = "high"
             else:
                 raw["target_level"] = "high"
+            quotes = raw.setdefault("change_quotes", {})
+            if isinstance(quotes, dict):
+                quotes["game_targets" if proposed else "target_level"] = question
         profile = library.select(gid, level) if gid and isinstance(level, str) else None
         strict_fps = re.search(r"평균|average|안정|방어|끊김|최소\s*\d*\s*(?:fps|프레임)|항상|1\s*%", segment, re.I)
         if profile and (not fps or (fps == {profile.get("fps")} and metric and
@@ -637,6 +641,8 @@ def parse_assembly_goal(raw, market, previous=None, *, defer_budget=False, pendi
     goal.update({k: v for k, v in raw.items() if k in scalar_fields})
     if "budget_krw" in raw and raw["budget_krw"] is not None:
         goal["unlimited_budget"] = False
+    elif raw.get("unlimited_budget") is True:
+        goal["budget_krw"] = None
     if type(goal["unlimited_budget"]) is not bool:
         raise RequestError("INVALID_GOAL")
     for field in map_fields:
@@ -717,7 +723,7 @@ def parse_assembly_goal(raw, market, previous=None, *, defer_budget=False, pendi
 def budget_evidence(value, quote, *, prior=None, need=None):
     """Validate money independently of the LLM. Never infer a unit silently."""
     if value is None:
-        return bool(re.search(r"한도 없이|무제한|제한 없", quote))
+        return bool(re.search(r"(?:한도|상한)\s*없이|무제한|제한 없", quote))
     if type(value) is not int or not 0 <= value <= 1_000_000_000:
         return False
     text = quote.replace(",", "")
@@ -773,7 +779,7 @@ def confirmed_change(field, value, quote, question, market, *, prior=None, need=
                                "rt_low":"레이트.*낮음", "rt_ultra":"레이트.*울트라",
                                "overdrive":r"오버드라이브|패스\s*트레이싱"}.get(value, r"(?!)"), quote, re.I))
     if field == "unlimited_budget":
-        return bool(re.search("한도 없이|무제한|제한 없", quote) if value else re.search("예산|원", quote))
+        return bool(re.search("(?:한도|상한)\s*없이|무제한|제한 없", quote) if value else re.search("예산|원", quote))
     shape(value, set(), market.slots)
     for kind, ref in value.items():
         if ref is None:
@@ -1582,6 +1588,10 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 else:
                     # Never replace validated data, status, or the existing factual rendering.
                     payload["narration"] = text
+        if (goal and goal.get("performance_basis") == "higher_official_profile"
+                and not payload.get("read_only") and (payload.get("rows") or status == "INFEASIBLE")):
+            payload.setdefault("verified_note", "공식 게임 사양을 비교 기준으로 예산 내 구성을 탐색했습니다. "
+                               "전체 부품의 절대 성능 순위나 실제 FPS를 보장하지 않습니다.")
         if goal_validation_errors:
             payload["goal_validation_errors"] = list(goal_validation_errors)
         if decisions and status == "ERROR":
@@ -1685,7 +1695,9 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 if decisions and goal_change is None and raw.get("type") in ("conversation", "unsupported") and "message" in raw:
                     shape(raw, {"type", "message"})
                     answer = fresh_reply(raw["message"], clean_question, recent, secret)
-                    if not answer:
+                    # A promise is neither a completed answer nor a valid question.
+                    # Reclassify the current request with the same context.
+                    if not answer or (raw["type"] == "conversation" and deferred_execution(answer)):
                         raise RequestError("INVALID_CONVERSATION")
                     goal = goal_snapshot
                     # Preserve the open result and pending controls during an aside.
@@ -1862,6 +1874,17 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                                     raise RequestError("INVALID_CONSTRAINT_QUOTE", {"field": field})
                                 return followup("constraint", "꼭 써야 할 부품이나 구매 조건을 정확히 알려주세요.")
                     if goal_change is None and previous_goal.get("mode"):
+                        # Validate literal user evidence even when the model omits
+                        # optional change_quotes. Never copy an ungrounded value.
+                        if decisions and "budget_krw" in raw and budget_evidence(
+                                raw["budget_krw"], clean_question, prior=previous_goal.get("budget_krw")):
+                            changes.setdefault("budget_krw", clean_question)
+                        if decisions and "unlimited_budget" in raw and confirmed_change(
+                                "unlimited_budget", raw["unlimited_budget"], clean_question, clean_question, market):
+                            changes.setdefault("unlimited_budget", clean_question)
+                        if decisions and "target_level" in raw and confirmed_change(
+                                "target_level", raw["target_level"], clean_question, clean_question, market):
+                            changes.setdefault("target_level", clean_question)
                         if decisions and not changes.get("game_id") and "game_id" in raw:
                             # The exact game mention is checked below against the current utterance.
                             changes["game_id"] = clean_question
@@ -1909,20 +1932,48 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         response = None
                 if decisions and goal["mode"] == "optimize" and not review:
                     if intent and intent.get("objective") == "performance":
-                        choices = []
-                        targets = goal.get("game_targets") or [{"game_id":goal["game_id"],
-                                                               "profile_id":goal["target_level"]}]
+                        # A request to improve the estimate authorizes a new
+                        # comparison, not a fabricated global performance rank.
                         levels = ("minimum", "recommended", "high")
+                        targets = goal.get("game_targets") or [{"game_id": goal["game_id"],
+                                                               "profile_id": goal["target_level"]}]
+                        prior_targets = (goal_snapshot or {}).get("game_targets") or [
+                            {"game_id": (goal_snapshot or {}).get("game_id"),
+                             "profile_id": (goal_snapshot or {}).get("target_level")}]
+                        prior_profiles = {t["game_id"]: market.games.select(t["game_id"], t.get("profile_id"))
+                                          for t in prior_targets if t.get("game_id")}
+                        explicit = ("target_level" in raw and confirmed_change(
+                            "target_level", raw["target_level"], clean_question, clean_question, market)
+                            or "game_targets" in raw and any(
+                                confirmed_change("target_level", t.get("profile_id"), clean_question,
+                                                 clean_question, market) for t in raw["game_targets"]))
+                        selected = []
+                        improved = False
                         for target in targets:
                             gid = target["game_id"]
                             current = market.games.select(gid, target["profile_id"])
+                            prior = prior_profiles.get(gid)
                             if current and current["level"] in levels:
-                                higher = levels[levels.index(current["level"])+1:]
-                                choices.extend(c for c in profile_choices(market.games, gid)["choices"]
-                                               if market.games.profiles[c["target"]["profile_id"]]["level"] in higher)
-                        return followup("profile" if choices else "constraint", None,
-                                        observation="NO_GLOBAL_PERFORMANCE_RANKING",
-                                        profile_choices=choices)
+                                baseline = prior or current
+                                if baseline["level"] in levels and levels.index(current["level"]) > levels.index(baseline["level"]):
+                                    improved = True
+                                elif not explicit and baseline["level"] in levels and current["level"] == baseline["level"]:
+                                    higher = levels[levels.index(current["level"])+1:]
+                                    upper = next((market.games.select(gid, level) for level in reversed(higher)
+                                                  if market.games.select(gid, level)), None)
+                                    if upper:
+                                        target = {"game_id": gid, "profile_id": upper["id"]}
+                                        improved = True
+                            selected.append(target)
+                        if not improved and not explicit:
+                            return followup("constraint", "현재 자료로는 더 높은 성능을 검증할 공식 기준이 없어요. "
+                                            "기존 견적보다 빠르다고 단정할 수 없습니다.",
+                                            observation="NO_GLOBAL_PERFORMANCE_RANKING")
+                        configure_game_targets({"game_targets": selected, "game_target_mode": "replace"},
+                                               market, goal, goal)
+                        goal["performance_basis"] = "higher_official_profile"
+                    else:
+                        goal.pop("performance_basis", None)
                     delegated = goal.get("execution") == "delegate"
                     if delegated:
                         if not goal.get("inventory_confirmed"):
@@ -1986,7 +2037,7 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                 )
                 if code == "INVALID_CONVERSATION":
                     repair_payload["goal_repair"]["instruction"] += (
-                        " 응답 검증에서 탈락한 문장을 그대로 반복하지 않는다. "
+                        " 도구 실행이나 견적 변경 요청을 약속 문장으로 종료했다면 반드시 goal로 재분류해 현재 턴에서 실행한다. 응답 검증에서 탈락한 문장을 그대로 반복하지 않는다. "
                         "질문이나 최근 사용자 발언에 없는 숫자를 모두 빼고, 기술 이름에 붙은 버전 숫자도 생략한다. "
                         "마크다운과 줄바꿈 없이 직접 답한다."
                     )
