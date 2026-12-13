@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from streamlit.testing.v1 import AppTest
 from app import recovery_options
+from rescue_recovery import APPROVE, DECLINE
 from rescue_agent import ProviderError, run_agent, budget_evidence
 from rescue_build import AssemblyMarket, SLOTS
 from test_decisions import Scripted
@@ -40,6 +41,19 @@ SCENARIOS = dict(
     change=decision(LOW,"none",game_id="pubg",budget_krw=50000),
     save=decision(SAVE,"none",game_id="valorant",budget_krw=500000),
 )
+
+
+def decide_conditions(app, *approved):
+    """Choose every proposal, then confirm the batch once."""
+    index = len(app.session_state.turns) - 1
+    proposals = recovery_options(app.session_state.turns[-1][1])
+    if len(proposals) == 1:
+        app.button(key=f"condition_{'yes' if 0 in approved else 'no'}_{index}_0").click().run()
+        return
+    for position in range(len(proposals)):
+        app.radio(key=f"condition_decision_{index}_{position}").set_value(
+            APPROVE if position in approved else DECLINE).run()
+    app.button(key=f"condition_apply_{index}").click().run()
 
 
 class TestList(unittest.TestCase):
@@ -93,10 +107,9 @@ class TestList(unittest.TestCase):
                 comp=first["budget_comparison"]
                 self.assertEqual(comp["gap"],comp["total"]-50000)
                 self.assertGreater(comp["gap"],0)
-                self.assertTrue(a.button(key="condition_no_0_0"))
-                self.assertTrue(a.button(key="condition_yes_0_0"))
+                self.assertTrue(recovery_options(first))
                 if name=="change":
-                    a.button(key="condition_yes_0_0").click().run()
+                    decide_conditions(a, 0)
                     self.assertEqual(a.session_state.goal["budget_krw"],comp["total"])
             if name!="low":
                 row=self.verified(a)
@@ -294,7 +307,7 @@ class TestList(unittest.TestCase):
             a.chat_input[0].set_value(LOW).run()
             total=a.session_state.turns[0][1]["budget_comparison"]["total"]
             self.client.return_value.__enter__.return_value=Outage({})
-            a.button(key="condition_yes_0_0").click().run()
+            decide_conditions(a, 0)
             self.assertEqual(a.session_state.goal["budget_krw"],total)
             self.assertEqual(a.session_state.turns[-1][1]["status"],"ERROR")
             self.client.return_value.__enter__.return_value=Scripted({})
@@ -322,10 +335,16 @@ class TestList(unittest.TestCase):
         with ctx:
             a.run()
             a.chat_input[0].set_value(LOW).run()
-            a.button(key="condition_no_0_0").click().run()
+            calls = self.client.call_count
+            a.radio(key="condition_decision_0_0").set_value(DECLINE).run()
             self.assertEqual(a.session_state.goal["budget_krw"],50000)
-            self.assertEqual(len(recovery_options(a.session_state.turns[-1][1])),1)
-            a.button(key="condition_yes_1_0").click().run()
+            self.assertEqual(self.client.call_count, calls)
+            self.assertTrue(a.button(key="condition_apply_0").disabled)
+            a.radio(key="condition_decision_0_1").set_value(APPROVE).run()
+            self.assertEqual(self.client.call_count, calls)
+            self.assertEqual(len(a.session_state.turns), 1)
+            a.button(key="condition_apply_0").click().run()
+            self.assertEqual(self.client.call_count, calls + 1)
             r=a.session_state.turns[-1][1]
             self.assertEqual(r["goal"]["budget_krw"],50000)
             self.assertEqual(r["goal"]["game_targets"][0]["profile_id"],"pubg.minimum")
@@ -335,20 +354,19 @@ class TestList(unittest.TestCase):
             self.assertGreater(r["budget_comparison"]["gap"],0)
             self.assertTrue(a.chat_input)
 
-    def test_09_approved_profile_leaves_new_budget_proposal(self):
+    def test_09_approved_profile_and_budget_apply_together(self):
         a,ctx=self.session(SCENARIOS["low"])
         with ctx:
             a.run()
             a.chat_input[0].set_value(LOW).run()
             original=a.session_state.turns[0][1]
-            a.button(key="condition_yes_0_1").click().run()
+            calls = self.client.call_count
+            decide_conditions(a, 0, 1)
             revised=a.session_state.turns[-1][1]
-            self.assertFalse(revised["rows"])
-            self.assertNotEqual(original["budget_comparison"]["total"],revised["budget_comparison"]["total"])
-            self.assertEqual([item[1] for item in recovery_options(revised)],
-                             [{"budget_krw":revised["budget_comparison"]["total"]}])
-            a.button(key="condition_yes_1_0").click().run()
-            self.assertEqual(self.verified(a)["total"],revised["budget_comparison"]["total"])
+            self.assertEqual(self.client.call_count, calls + 1)
+            self.assertEqual(revised["goal"]["budget_krw"], original["budget_comparison"]["total"])
+            self.assertEqual(revised["goal"]["game_targets"][0]["profile_id"], "pubg.minimum")
+            self.assertLessEqual(self.verified(a)["total"], revised["goal"]["budget_krw"])
 
     def test_16_cancel_then_new_quote(self):
         a,ctx=self.session(SCENARIOS["normal"])

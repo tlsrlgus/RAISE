@@ -9,7 +9,7 @@ from pathlib import Path
 from time import monotonic, sleep
 from unittest.mock import patch
 
-from test_testlist import TestList, SCENARIOS, GPU
+from test_testlist import TestList, SCENARIOS, GPU, decide_conditions, recovery_options
 import rescue_agent
 from rescue_gemini import Gemini
 
@@ -72,10 +72,9 @@ def scenario(tester, name, question, live):
             comparison = first["budget_comparison"]
             tester.assertGreater(comparison["gap"], 0)
             tester.assertEqual(comparison["gap"], comparison["total"] - 50000)
-            app.button(key="condition_no_0_0")
-            app.button(key="condition_yes_0_0")
+            tester.assertTrue(recovery_options(first))
             if name == "change":
-                app.button(key="condition_yes_0_0").click().run()
+                decide_conditions(app, 0)
                 tester.assertEqual(app.session_state.goal["budget_krw"], comparison["total"])
         if name != "low":
             row = tester.verified(app)

@@ -15,6 +15,7 @@ from rescue_context import private_text, recent_history
 from rescue_decisions import session_view, short_polarity
 from rescue_dialogue import GENERAL_RESPONSES, checked_ui
 from rescue_gemini import DEFAULT_MODEL, Gemini
+from rescue_recovery import APPROVE, DECLINE, UNDECIDED, combine_proposals, proposal_key
 
 ROOT = Path(__file__).resolve().parent
 EXAMPLES = (
@@ -329,13 +330,6 @@ def profile_change(goal, choice):
     return {"mode": "optimize", "game_targets": [choice["target"]], "game_target_mode": mode}
 
 
-def proposal_key(patch):
-    # A declined budget increase stays declined even if the new floor changes.
-    if "budget_krw" in patch:
-        return "budget_krw"
-    return patch
-
-
 def recovery_options(reply):
     if reply.get("condition_options") is not None:
         return reply["condition_options"]
@@ -367,7 +361,7 @@ def recovery_options(reply):
     for choice in reply.get("profile_choices", []):
         options.append((f"{choice['label']} 기준으로 다시 찾을까요?", profile_change(goal, choice)))
     return [(label, patch) for label, patch in options
-            if proposal_key(patch) not in reply.get("declined", ())]
+            if proposal_key(patch, goal) not in reply.get("declined", ())]
 
 
 def render_model_ui(ui, index):
@@ -450,7 +444,7 @@ def render_choices(need, goal, index, reply=None):
     ui = checked_ui((reply or {}).get("ui"), need, goal)
     if need == "game" and not ui:
         ui = {"kind":"game_catalog", "need":"game"}
-    if ui:
+    if ui and need != "recover_conditions":
         render_model_ui(ui, index)
         return
     # Optional model UI may be absent. Only provide a neutral input control,
@@ -474,15 +468,33 @@ def render_choices(need, goal, index, reply=None):
                       type="primary" if first else "secondary", width="stretch",
                       args=(f"{choice['label']}로 비교해줘", profile_change(goal, choice)))
     elif need == "recover_conditions":
-        st.caption("상담 조건 변경 · 선택한 제안만 적용해 다시 계산합니다.")
-        for position, (question, _) in enumerate(recovery_options(reply)):
-            with st.container(border=True):
-                st.write(f"{position + 1}. {question}")
-                buttons = st.container(horizontal=True)
-                buttons.button("이 조건으로 다시 계산", key=f"condition_yes_{index}_{position}", on_click=follow_up,
-                               args=("조건 변경 적용", {"ui_event": "accept_conditions", "turn": index, "position": position}))
-                buttons.button("현재 조건 유지", key=f"condition_no_{index}_{position}", on_click=follow_up,
-                               args=("조건 변경하지 않기", {"ui_event": "decline_conditions", "turn": index, "position": position}))
+        proposals = recovery_options(reply)
+        if len(proposals) == 1 and not reply.get("condition_decisions"):
+            question, _ = proposals[0]
+            st.write(question)
+            buttons = st.container(horizontal=True)
+            buttons.button("이 조건으로 다시 계산", key=f"condition_yes_{index}_0", on_click=follow_up,
+                           args=("조건 변경 적용", {"ui_event": "accept_conditions", "turn": index, "position": 0}))
+            buttons.button("현재 조건 유지", key=f"condition_no_{index}_0", on_click=follow_up,
+                           args=("조건 변경하지 않기", {"ui_event": "decline_conditions", "turn": index, "position": 0}))
+            return
+        st.caption("각 조건을 승인하거나 유지한 뒤 한 번에 확정하세요. 선택 중에는 계산하지 않습니다.")
+        decisions = []
+        defaults = reply.get("condition_decisions", [UNDECIDED] * len(proposals))
+        for position, (question, _) in enumerate(proposals):
+            decisions.append(st.radio(f"{position + 1}. {question}", (UNDECIDED, APPROVE, DECLINE),
+                                      index=(UNDECIDED, APPROVE, DECLINE).index(defaults[position]),
+                                      key=f"condition_decision_{index}_{position}", horizontal=True))
+        error = None
+        try:
+            combine_proposals(goal, proposals, decisions, reply.get("declined", ()))
+        except ValueError as exc:
+            error = str(exc)
+        if error:
+            st.caption(error)
+        st.button("선택 확정 및 재계산", key=f"condition_apply_{index}", type="primary",
+                  disabled=error is not None, on_click=follow_up,
+                  args=("조건 변경 결정 확정", {"ui_event": "apply_conditions", "turn": index, "decisions": decisions}))
     elif need == "benchmark_budget":
         st.button("같은 설정으로 필요한 예산 보기", key=f"benchmark_budget_{index}", on_click=follow_up,
                   args=("같은 설정으로 예산 상한 없이 필요한 비용을 확인해줘",
@@ -888,7 +900,9 @@ def resolve_short_chat(question, turns, state):
             return None, local_reply("이전 조건 변경 제안은 더 이상 유효하지 않아요. 현재 조건으로 다시 요청해 주세요.")
         options = recovery_options(latest)
         if answer == "no":
-            return None, local_reply("제안한 조건 변경은 적용하지 않았어요.", goal=latest.get("goal"))
+            return None, local_reply("제안한 조건 변경은 적용하지 않았어요.", goal=latest.get("goal"),
+                                     declined=combine_proposals(latest["goal"], options, [DECLINE] * len(options),
+                                                                latest.get("declined", ()))[2])
         if len(options) == 1:
             return {"ui_event": "accept_conditions",
                     "turn": index, "position": 0}, None
@@ -1115,23 +1129,34 @@ def main():
         goal_change = {"locked_options": {slot: ref}}
         event = None
     declined = turns[-1][1].get("declined", []) if turns and goal_change == {} else []
-    if event in ("accept_conditions", "decline_conditions"):
+    recovery_retry = None
+    if event in ("accept_conditions", "decline_conditions", "apply_conditions"):
         latest = turns[-1][1] if turns else {}
         proposals = recovery_options(latest)
-        position = goal_change["position"]
-        if (goal_change["turn"] != len(turns) - 1 or latest.get("goal") != st.session_state.goal
-                or not 0 <= position < len(proposals)):
+        if (goal_change.get("turn") != len(turns) - 1 or latest.get("goal") != st.session_state.goal
+                or not proposals):
             turns.append((question, local_reply("이전 조건 변경 제안 · 적용되지 않음")))
             st.rerun()
-        declined = list(latest.get("declined", []))
-        if event == "decline_conditions":
-            declined.append(proposal_key(proposals[position][1]))
-            turns.append(("조건 유지 · " + proposals[position][0], local_reply(
-                "현재 상담 조건을 유지했어요.", goal=latest["goal"], declined=declined,
-                condition_options=proposals[:position] + proposals[position + 1:])))
+        if event == "apply_conditions":
+            decisions = goal_change.get("decisions", [])
+        elif len(proposals) == 1 and goal_change.get("position") == 0:
+            decisions = [APPROVE if event == "accept_conditions" else DECLINE]
+        else:
+            decisions = []
+        try:
+            goal_change, labels, declined = combine_proposals(latest["goal"], proposals, decisions,
+                                                               latest.get("declined", ()))
+        except ValueError as exc:
+            turns.append((question, local_reply(str(exc), goal=latest["goal"],
+                          condition_options=proposals, declined=latest.get("declined", []))))
             st.rerun()
-        proposal, goal_change = proposals[position]
-        question = "조건 변경 적용 · " + proposal
+        if not labels:
+            turns.append(("조건 변경하지 않기", local_reply("현재 상담 조건을 유지했어요.",
+                          goal=latest["goal"], declined=declined, condition_options=[])))
+            st.rerun()
+        recovery_retry = {"condition_options": proposals, "condition_decisions": decisions,
+                          "declined": latest.get("declined", [])}
+        question = "조건 변경 적용 · " + " / ".join(labels)
         event = None
     local, change = (shopping_action(event, turns, source_turn=goal_change.get("turn"),
                                      approval_token=goal_change.get("approval_token")) if event else (None, None))
@@ -1147,7 +1172,7 @@ def main():
     execution_goal = st.session_state.goal
     if goal_change is not None and "_confirmed_ui" in goal_change:
         execution_goal = {**(execution_goal or {}), **goal_change["_confirmed_ui"]}
-        goal_change = {}
+        goal_change = {k: v for k, v in goal_change.items() if k != "_confirmed_ui"}
     history = recent_history(turns, STATUS, safe_text, api_key)
     with conversation.container(key=f"chat_turn_{len(turns)}"):
         user_message(question)
@@ -1198,6 +1223,8 @@ def main():
             if result["goal"] != st.session_state.goal:
                 st.session_state.pop("approval_index", None)
             st.session_state.goal = result["goal"]
+        if recovery_retry and not result.get("retain_goal"):
+            result.update(recovery_retry, goal=st.session_state.goal)
         result["retry_chat"] = goal_change is None or bool(result.get("retain_goal"))
         turns.append((question, result))
         st.rerun()
