@@ -353,7 +353,8 @@ class AssemblyTests(unittest.TestCase):
             app.chat_input[0].set_value("30만원까지 쓸 수 있어요.").run()
             self.assertEqual(app.session_state.turns[-1][1]["needs"], "game")
             self.assertEqual(app.session_state.goal["budget_krw"], 300000)
-            app.button(key="game_0_valorant").click().run()
+            app.selectbox(key="model_game_0").set_value("valorant").run()
+            app.button(key="model_game_submit_0").click().run()
             self.assertEqual(app.session_state.turns[-1][1]["needs"], "inventory")
             self.assertEqual(app.session_state.goal["game_id"], "valorant")
             self.assertEqual(app.session_state.goal["budget_krw"], 300000)
@@ -390,7 +391,9 @@ class AssemblyTests(unittest.TestCase):
             next(button for button in app.button if button.label == "새 대화").click().run()
             next(button for button in app.button if button.label == "부품이 서로 맞는지 확인").click().run()
             self.assertEqual(app.session_state.turns[-1][1]["needs"], "pair")
-            app.button(key="pair_0").click().run()
+            client.return_value.__enter__.return_value = choose(
+                {"mode":"compatibility","compatibility_plan":{"gpu":"GPU11","case":"AC01"}})
+            app.chat_input[0].set_value("GPU11이랑 AC01 확인해줘").run()
         inspection = app.session_state.turns[-1][1]
         self.assertEqual(inspection["rows"][0]["checks"]["GPU 길이"], "FAIL")
         self.assertEqual([log["tool"] for log in inspection["logs"]], ["search_documents", "check_compatibility"])

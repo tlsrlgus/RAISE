@@ -329,6 +329,13 @@ def profile_change(goal, choice):
     return {"mode": "optimize", "game_targets": [choice["target"]], "game_target_mode": mode}
 
 
+def proposal_key(patch):
+    # A declined budget increase stays declined even if the new floor changes.
+    if "budget_krw" in patch:
+        return "budget_krw"
+    return patch
+
+
 def recovery_options(reply):
     if reply.get("condition_options") is not None:
         return reply["condition_options"]
@@ -345,11 +352,22 @@ def recovery_options(reply):
     for slot, allowed in goal.get("purchase_conditions", {}).items():
         if set(allowed) == {"new", "used"}:
             continue
-        options.append((f"{PART_NAMES[slot]}은 새 제품과 중고를 모두 포함해 찾을까요?",
+        options.append((f"{PART_NAMES[slot]} 구매 조건에 새 제품과 중고를 모두 포함할까요?",
                         {"purchase_conditions": {slot: None}}))
+    brands = goal.get("chip_brands", {})
+    for slot, brand in brands.items():
+        others = {k:v for k,v in brands.items() if k != slot}
+        options.append((f"{PART_NAMES[slot]}는 {brand} 이외의 제품도 포함할까요?",
+                        {"_confirmed_ui":{"chip_brands":others}}))
+    excluded = goal.get("excluded_platforms", [])
+    for platform in excluded:
+        others = [p for p in excluded if p != platform]
+        options.append((f"{platform} 매물도 포함할까요?",
+                        {"_confirmed_ui":{"excluded_platforms":others}}))
     for choice in reply.get("profile_choices", []):
         options.append((f"{choice['label']} 기준으로 다시 찾을까요?", profile_change(goal, choice)))
-    return options
+    return [(label, patch) for label, patch in options
+            if proposal_key(patch) not in reply.get("declined", ())]
 
 
 def render_model_ui(ui, index):
@@ -393,6 +411,8 @@ def model_ui_selection(event, turns, current_goal, games=None):
         return None
     need = dialogue_need(latest)
     ui = checked_ui(latest.get("ui"), need, current_goal)
+    if not ui and need == "game":
+        ui = checked_ui({"kind":"game_catalog", "need":"game"}, need, current_goal)
     if not ui and need == "budget":
         ui = checked_ui({"kind":"budget", "need":"budget"}, need, current_goal)
     if not ui:
@@ -412,13 +432,24 @@ def model_ui_selection(event, turns, current_goal, games=None):
     if action == "model_game" and ui["kind"] == "game_catalog" and games is not None:
         game = event.get("game_id")
         if set(event) == {"ui_event", "turn", "game_id"} and isinstance(game, str) and game in games.games:
-            return f"{games.name(game)}를 하고 싶어요.", None
+            direct = current_goal and current_goal.get("mode") == "optimize" and not current_goal.get("game_targets")
+            return f"{games.name(game)}를 하고 싶어요.", ({"game_id":game} if direct else None)
     return None
 
 
 def render_choices(need, goal, index, reply=None):
     # Explicit consent and verified result selections remain server-owned.
+    if need == "inventory" and not goal.get("owned_inventory") and not goal.get("inventory_confirmed"):
+        st.button("가진 부품 없이 찾아보기", key=f"all_new_{index}", on_click=follow_up,
+                  args=("가진 부품 없이 찾아보기", {"ui_event":"inventory", "turn":index}))
+    if need == "price_kind":
+        for kind in SLOTS:
+            st.button(PART_NAMES[kind], key=f"price_{index}_{kind}", on_click=follow_up,
+                      args=(PART_NAMES[kind] + " 가격 비교", {"mode":"price_compare", "price_kind":kind}))
+        return
     ui = checked_ui((reply or {}).get("ui"), need, goal)
+    if need == "game" and not ui:
+        ui = {"kind":"game_catalog", "need":"game"}
     if ui:
         render_model_ui(ui, index)
         return
@@ -612,6 +643,14 @@ def render_reply(result, index, latest, enabled):
             st.caption(f"이 조합에서 지원이 확인된 BIOS 버전 · {bios['version']}")
             st.markdown(f"[{bios['source']['title']}]({bios['source']['url']}) · {bios['source']['location']}")
         part_list(best, show_price=False)
+        if "replacement_candidates" in best:
+            st.caption("단품 장착 검사 · 표시된 부품 간 호환 범위만 확인하며 성능 향상은 미확인")
+            for candidate in best["replacement_candidates"]:
+                part = candidate["part"]
+                st.text(f"{part['after']} · {part['cost']:,}원 · {part['platform']} · {part['seller']}")
+                if bios := candidate["bios_reference"]:
+                    st.caption(f"설치 버전 확인 필요 · 지원 BIOS {bios['version']}")
+                    st.markdown(f"[{bios['source']['title']}]({bios['source']['url']}) · {bios['source']['location']}")
     elif mode == "price_compare":
         if rows:
             st.caption("시연 매물 가격")
@@ -854,7 +893,7 @@ def resolve_short_chat(question, turns, state):
             return {"ui_event": "accept_conditions",
                     "turn": index, "position": 0}, None
         return None, dict(local_reply("어떤 조건을 바꿀지 아래에서 선택해 주세요. 아직 조건은 변경하지 않았어요."),
-                          goal=latest.get("goal"), condition_options=options)
+                          goal=latest.get("goal"), condition_options=options, declined=latest.get("declined", []))
     if need == "confirm_parts" and latest.get("goal") == state.get("goal"):
         return None, dict(local_reply("실제 보유품 확인은 아래 버튼으로 진행하거나, 잘못된 부품 이름을 채팅으로 알려주세요."),
                           goal=latest.get("goal"), needs=need)
@@ -983,6 +1022,12 @@ def main():
                     facts.append(("게임", game))
                 if goal.get("budget_krw") is not None:
                     facts.append(("예산", f"{goal['budget_krw']:,}원"))
+                for slot, brand in goal.get("chip_brands", {}).items():
+                    facts.append((PART_NAMES[slot] + " 제조사", brand))
+                if goal.get("excluded_platforms"):
+                    facts.append(("제외 장터", ", ".join(goal["excluded_platforms"])))
+                for slot, allowed in goal.get("purchase_conditions", {}).items():
+                    facts.append((PART_NAMES[slot] + " 구매 조건", " / ".join(CONDITION[v] for v in allowed)))
                 if names := goal.get("reported_inventory"):
                     for slot, name in names.items():
                         facts.append((PART_NAMES.get(slot, "가진 부품"), name))
@@ -1014,7 +1059,7 @@ def main():
                                         render_choices(need, st.session_state.goal or {}, index, reply)
                                 if reply.get("retry_chat"):
                                     st.button("같은 질문 다시 보내기", key=f"retry_chat_{index}",
-                                              on_click=follow_up, args=(question, None))
+                                              on_click=follow_up, args=(question, {} if reply.get("retain_goal") else None))
             need = dialogue_need(turns[-1][1]) if turns else None
             with st.container(key="composer"):
                 if (approval := active_approval(turns, st.session_state)) is not None and not waiting and not need:
@@ -1022,9 +1067,9 @@ def main():
                         st.markdown("**견적서 저장 확인**")
                         st.caption(f"추가 구입비 {approval[2]:,}원 · 이 세션에 견적서만 저장하며 실제 구매는 하지 않습니다.")
                         controls = st.container(horizontal=True)
-                        controls.button("견적서 저장", key=f"approve_quote_{approval[0]}", type="primary", on_click=follow_up,
+                        controls.button("예, 견적서 확정", key=f"approve_quote_{approval[0]}", type="primary", on_click=follow_up,
                                         args=("현재 견적서 저장", {"ui_event":"approve", "approval_token":approval}))
-                        controls.button("저장 취소", key=f"cancel_quote_{approval[0]}", on_click=follow_up,
+                        controls.button("아니요", key=f"cancel_quote_{approval[0]}", on_click=follow_up,
                                         args=("견적서 저장 취소", {"ui_event":"cancel", "approval_token":approval}))
                 hint = "예) 더 싸게 찾아줘" if panel is not None else "PC 도우미에게 물어보세요"
                 prompt = st.chat_input(CHAT_HINTS.get(need, hint), key="chat_message",
@@ -1069,6 +1114,7 @@ def main():
             st.rerun()
         goal_change = {"locked_options": {slot: ref}}
         event = None
+    declined = turns[-1][1].get("declined", []) if turns and goal_change == {} else []
     if event in ("accept_conditions", "decline_conditions"):
         latest = turns[-1][1] if turns else {}
         proposals = recovery_options(latest)
@@ -1077,8 +1123,12 @@ def main():
                 or not 0 <= position < len(proposals)):
             turns.append((question, local_reply("이전 조건 변경 제안 · 적용되지 않음")))
             st.rerun()
+        declined = list(latest.get("declined", []))
         if event == "decline_conditions":
-            turns.append(("조건 유지 · " + proposals[position][0], local_reply("현재 상담 조건을 유지했어요.")))
+            declined.append(proposal_key(proposals[position][1]))
+            turns.append(("조건 유지 · " + proposals[position][0], local_reply(
+                "현재 상담 조건을 유지했어요.", goal=latest["goal"], declined=declined,
+                condition_options=proposals[:position] + proposals[position + 1:])))
             st.rerun()
         proposal, goal_change = proposals[position]
         question = "조건 변경 적용 · " + proposal
@@ -1087,6 +1137,8 @@ def main():
                                      approval_token=goal_change.get("approval_token")) if event else (None, None))
     current_panel = panel if panel is not None and turns[panel][1].get("goal") == st.session_state.goal else None
     session = session_view(turns, current_panel, active_approval(turns, st.session_state)) if not event else {}
+    if declined:
+        session["declined"] = declined
     if local:
         turns.append((question, local))
         st.rerun()
@@ -1132,6 +1184,8 @@ def main():
 
     activity.finish(result["status"])
     result["activity"] = activity.steps
+    if declined:
+        result["declined"] = declined
     if result.get("read_only") and turns:
         # Preserve an unanswered protected profile question only for the same goal.
         prior = turns[-1][1]
@@ -1144,7 +1198,7 @@ def main():
             if result["goal"] != st.session_state.goal:
                 st.session_state.pop("approval_index", None)
             st.session_state.goal = result["goal"]
-        result["retry_chat"] = goal_change is None
+        result["retry_chat"] = goal_change is None or bool(result.get("retain_goal"))
         turns.append((question, result))
         st.rerun()
     if result.get("read_only"):

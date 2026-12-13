@@ -14,6 +14,18 @@ from rescue_goal_contract import CORE_SLOTS, LEGACY_SLOTS, SLOTS
 SLOT_LABELS = {**LABELS, "cooler": "냉각 장치", "bundle": "CPU·보드·쿨러 묶음"}
 CONDITIONS = ("new", "used")
 PLATFORMS = ("당근마켓", "번개장터", "중고나라")
+CHIP_BRANDS = {
+    "AMD": ("amd", "라이젠", "ryzen", "라데온", "radeon"),
+    "Intel": ("intel", "인텔", "arc"),
+    "NVIDIA": ("nvidia", "엔비디아", "지포스", "geforce"),
+}
+
+
+def chip_brand(kind, product):
+    label = product.get("gpu_chip" if kind == "gpu" else "model", "").casefold()
+    return next((brand for brand, names in CHIP_BRANDS.items() if label.startswith(names)), None)
+
+
 ASSEMBLY_RULES = ("RULE_ASM_BIOS", "RULE_ASM_COOLER", "RULE_ASM_OS_SCENARIO")
 CASE_FIELDS = {"gpu_clearance_mm", "gpu_height_limit_mm", "gpu_thickness_limit_mm",
                "psu_depth_limit_mm", "sata_25_bays", "cooler_height_limit_mm"}
@@ -196,6 +208,25 @@ class AssemblyMarket(Market):
         matches = self._model_index[kind].get(norm(value), set())
         return next(iter(matches)) if len(matches) == 1 else "unknown"
 
+    def inspection_matches(self, kind, label):
+        """A family can disprove fit, but never establishes a specific owned SKU."""
+        if kind not in ("cpu", "board") or kind not in self.slots:
+            return []
+        key = norm(label)
+        if len(key) < 4 or not any(c.isdigit() for c in key):
+            return []
+        matches = []
+        for pid in self.products(kind):
+            name = self.product_name(kind, pid)
+            tokens = re.findall(r"[a-z0-9]+", name.casefold())
+            if kind == "board":
+                if any(token == key or token == key + "m" for token in tokens):
+                    matches.append(pid)
+            elif tokens and (key == tokens[-1] or key in (norm(name), norm(name.removeprefix("AMD ")))
+                             or any(key == prefix + tokens[-1] for prefix in tokens[:-1])):
+                matches.append(pid)
+        return matches
+
     def mentioned_products(self, text):
         """A single full name or ID must resolve uniquely to confirm ownership."""
         compact = norm(text)
@@ -224,7 +255,7 @@ class AssemblyMarket(Market):
         catalog_keys = pd.DataFrame([(kind, pid) for kind in self.slots for pid in self.products(kind)],
                                     columns=["kind", "product_id"])
         rows = self.offers.reset_index().merge(catalog_keys, on=["kind", "product_id"], validate="many_to_one")
-        rows = rows.loc[~rows.availability.eq("sold_out")]
+        rows = rows.loc[~rows.availability.eq("sold_out") & ~rows.platform.isin(goal.get("excluded_platforms", []))]
         for kind in self.slots:
             part_rows = rows.loc[rows.kind.eq(kind)]
             allowed = conditions.get(kind)
@@ -245,6 +276,11 @@ class AssemblyMarket(Market):
                 ref = "OWN-" + kind.upper()
                 group[ref] = dict(ref=ref, product=owned[kind], price=0, condition="owned",
                                   availability="available", source="ASM_SIM", owned=True)
+            brand = goal.get("chip_brands", {}).get(kind)
+            if brand:
+                catalog = self.products(kind)
+                group = {ref: item for ref, item in group.items()
+                         if chip_brand(kind, catalog.get(item["product"], {})) == brand}
             if kind in locks:
                 ref = locks[kind]
                 group = {ref: group[ref]} if ref in group else {}
@@ -253,7 +289,8 @@ class AssemblyMarket(Market):
 
     def inspection_selection(self, goal):
         selection = {}
-        full_options = self.options({**goal, "locked_options": {}, "purchase_conditions": {}, "reuse": {}, "eligible_reuse": goal["owned_inventory"]})
+        full_options = self.options({**goal, "locked_options": {}, "purchase_conditions": {}, "reuse": {},
+                                     "chip_brands": {}, "excluded_platforms": [], "eligible_reuse": goal["owned_inventory"]})
         for kind, ref in goal["compatibility_plan"].items():
             if ref in full_options[kind]:
                 selection[kind] = full_options[kind][ref]
@@ -282,6 +319,33 @@ class AssemblyMarket(Market):
         if self.bundles:
             ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
         return pc, ids
+
+    def replacement_reports(self, selection, goal, rules):
+        """Inspect only the requested slot. Never turn a partial fit into a PC quote."""
+        slot = goal["replace_slot"]
+        fixed = {k:v for k,v in selection.items() if k != slot}
+        if not fixed or any(item["product"] == "unknown" for item in fixed.values()):
+            return []
+        original = selection.get(slot, {})
+        excluded = {original.get("product"), *self.inspection_matches(slot, original.get("ref", ""))}
+        budget = goal.get("budget_krw")
+        matches = []
+        for item in self.options(goal)[slot].values():
+            if (item["owned"] or item["product"] in excluded or item["availability"] != "available"
+                    or item["price"] is None or budget is not None and item["price"] > budget
+                    or slot in goal["purchase_conditions"] and item["condition"] == "unknown"):
+                continue
+            report = self.build_report({**fixed, slot:item}, goal, rules, partial=True)
+            related = [v for k,v in report["checks"].items() if slot in self.relations.get(k, set())]
+            if not related or report["status"] == "FAIL":
+                continue
+            if report["status"] != "PASS" and not (report.get("bios_reference") and all(
+                    state == "PASS" or name == "BIOS 지원" for name,state in report["checks"].items())):
+                continue
+            matches.append(dict(part=report["parts"][-1], checks=report["checks"],
+                                bios_reference=report["bios_reference"], sources=report["sources"]))
+        matches.sort(key=lambda r:(r["part"]["cost"],r["part"]["option"]))
+        return matches[:goal["top_n"]]
 
     def assembly_game_checks(self, selection, goal, rules):
         pc, ids = self.build_context(selection, goal, rules)
@@ -334,6 +398,19 @@ class AssemblyMarket(Market):
 
     def build_report(self, selection, goal, rules, *, partial=False):
         checks = self.build_checks(selection, goal, rules, partial=partial)
+        families = {}
+        if partial:
+            for kind, item in selection.items():
+                if item["product"] == "unknown":
+                    matches = self.inspection_matches(kind, item["ref"])
+                    if matches:
+                        families[kind] = matches
+            if families and "CPU 소켓" in checks:
+                sockets = [{self.catalog[k].get(pid, {}).get("socket")
+                            for pid in families.get(k, [selection[k]["product"]])}
+                           for k in ("cpu", "board")]
+                if not any(missing(s) for group in sockets for s in group) and sockets[0].isdisjoint(sockets[1]):
+                    checks["CPU 소켓"] = "FAIL"
         plan = {kind: row["ref"] for kind, row in selection.items()}
         parts = [dict(part=SLOT_LABELS[kind], after=self.product_name(kind, row["product"]), option=row["ref"],
                       origin="보유" if row["owned"] else "조회 사양" if row["condition"] == "reference" else "구매",
@@ -345,6 +422,10 @@ class AssemblyMarket(Market):
         source_ids = {v for k, pid in refs.items() for field,v in self.catalog[k].get(pid, {}).items()
                       if field.endswith("source_id")}
         source_ids.update(v for key,v in bundle.items() if key.endswith("source_id"))
+        for kind, matches in families.items():
+            parts[list(selection).index(kind)]["after"] = selection[kind]["ref"] + " (세부 모델 미확인)"
+            source_ids.update(v for pid in matches for field,v in self.catalog[kind][pid].items()
+                              if field.endswith("source_id"))
         pair = (refs.get("cpu"), refs.get("board"))
         cooling_pair = (refs.get("cpu"), refs.get("cooler"))
         for table, key, source in ((self.bios_support, pair, "bios_source_id"),
