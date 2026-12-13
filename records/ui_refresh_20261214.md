@@ -1,0 +1,6 @@
+# UI refresh (2026-12-14)
+
+- Redesigned the landing page, header, chat, composer, condition decisions, current requirements, quote summary, listing cards, and quote page. Kept the existing dark visual direction, original image asset and native Streamlit controls. Desktop layout is wider, with a single-column layout at 900px or less.
+- Kept the existing agent, dataset, model configuration, approval callbacks, and optimization logic. Added a display-only decision counter and separated the existing budget/balance values visually. No new package dependencies or network calls.
+- `python -m py_compile app.py`: passed. CSS parsed using tinycss2: no errors. Local Chromium layout fixture using actual HTML/CSS and representative Streamlit-like wrapper classes: landing and workspace each passed no-horizontal-overflow and column-count checks at 1440, 1024, 390px (6 checks). This fixture is not a running Streamlit application.
+- `PYTHONPATH=.:tests python -m unittest test_recovery_batch test_dialogue -q`: 17 passed. Attempted `test_activity` and `test_adaptive_ui` but imports failed because Streamlit and google-genai are not installed in the execution environment. Actual Streamlit/LLM/browser integration and full suite not verified.

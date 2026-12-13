@@ -189,6 +189,8 @@ def chart(rows, budget, key):
                    range=[0, 1.12 * max(1, budget or 0, *(row["total"] for row in rows))]),
         yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=-0.2),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#c7cbd7", family="Inter, system-ui, Malgun Gothic, sans-serif"),
+        hoverlabel=dict(bgcolor="#20232c", font_color="#f7f8f8"),
     )
     st.plotly_chart(fig, key=f"chart_{key}", config={"displayModeBar": False})
 
@@ -490,6 +492,8 @@ def render_choices(need, goal, index, reply=None):
             combine_proposals(goal, proposals, decisions, reply.get("declined", ()))
         except ValueError as exc:
             error = str(exc)
+        decided = sum(value != UNDECIDED for value in decisions)
+        st.html(f'<div class="decision-summary"><span>결정 완료</span><strong>{decided} / {len(proposals)}</strong></div>')
         if error:
             st.caption(error)
         st.button("선택 확정 및 재계산", key=f"condition_apply_{index}", type="primary",
@@ -723,13 +727,18 @@ def can_save_quote(result, row):
 def market_panel(result, index, enabled):
     best = result["rows"][0]
     goal = result["goal"]
+    st.html('<div class="section-kicker">BUILD OVERVIEW</div>')
     st.subheader("추천 매물")
     st.caption("시연용 데이터 · 실제 등록 매물과 실시간 가격이 아닙니다.")
     with st.container(key="market_total"):
         st.metric("추가로 드는 부품값", f"{best['total']:,}원")
         remaining = goal.get("budget_krw")
         if remaining is not None:
-            st.caption(f"예산 {remaining:,}원 · 남는 금액 {remaining - best['total']:,}원")
+            balance = remaining - best["total"]
+            balance_label = "남는 금액" if balance >= 0 else "초과 금액"
+            st.html(f'<div class="budget-summary"><div><span>예산</span><strong>{remaining:,}원</strong></div>'
+                    f'<div><span>{balance_label}</span><strong class="{"budget-over" if balance < 0 else "budget-left"}">'
+                    f'{abs(balance):,}원</strong></div></div>')
         if "owned_inventory" in goal:
             badge = "호환 확인" if result["status"] == "VERIFIED" else "호환 확인 · 전체 최저가 미확정"
             badge_class = "verified" if result["status"] == "VERIFIED" else "pending-price"
@@ -751,7 +760,7 @@ def market_panel(result, index, enabled):
     actions.button("더 싸게 찾기", key=f"cheaper_{index}", on_click=follow_up,
                    args=("같은 조건으로 더 저렴한 구성도 찾아주세요.", {"ui_event":"cheaper", "turn":index}), disabled=not enabled or not best["total"])
     with st.container(key="market_list", height=360, border=False, autoscroll=False):
-        st.markdown(f"**구입할 매물 {len(purchases)}개**")
+        st.html(f'<div class="parts-heading"><strong>구입할 매물</strong><span>{len(purchases)}개</span></div>')
         with st.container(key=f"offer_grid_{index}"):
             for part in purchases:
                 offer_card(part)
@@ -803,8 +812,10 @@ def quote_page():
     if st.button("상담으로 돌아가기"):
         st.session_state.show_quote = False
         st.rerun()
+    st.html('<div class="section-kicker">MY BUILD</div>')
     st.title("내 PC 견적서")
-    st.metric("추가 구입비", f"{quote['total']:,}원")
+    with st.container(key="quote_total"):
+        st.metric("추가 구입비", f"{quote['total']:,}원")
     st.caption("시연용 견적 · 매물과 판매자, 가격은 예시입니다.")
     bought = [part for part in quote["parts"] if part["origin"] == "구매"]
     with st.container(key="quote_grid"):
@@ -928,7 +939,11 @@ def resolve_short_chat(question, turns, state):
 
 
 def assistant_label():
-    st.html('<div class="chat-speaker"><span class="helper-icon" aria-hidden="true">PC</span>PC 도우미</div>')
+    st.html('<div class="chat-speaker"><span class="helper-icon" aria-hidden="true">'
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+            'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/>'
+            '<path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>'
+            '<path d="m9 12 2 2 4-4"/></svg></span>PC 도우미</div>')
 
 
 def user_message(question):
@@ -938,7 +953,8 @@ def user_message(question):
 
 def chat_header():
     with st.container(key="chat_header", horizontal=True, vertical_alignment="center"):
-        st.html('<h2 class="chat-title">상담 채팅</h2>')
+        st.html('<div class="section-heading"><span class="section-kicker">WORKSPACE</span>'
+                '<h2 class="chat-title">PC 상담</h2></div>')
         if st.toggle("큰 글씨", key="large_text"):
             st.html("<style>.st-key-chat_column,.st-key-intake_guide {--chat-size:20px;--chat-small:17px}</style>")
 
@@ -950,25 +966,28 @@ def composer_hint():
 
 def render_welcome(enabled):
     intro, entry = st.columns([1.1, 1], gap="large", vertical_alignment="center")
-    intro.html('<section class="rescue-hero"><h1>내 컴퓨터, 어디부터<br>바꾸면 좋을까요?</h1>'
-               '<p>하고 싶은 게임을 알려주세요. 가진 부품을 살리면서 필요한 중고 매물을 찾아드려요.</p>'
-               f'<img src="data:image/webp;base64,{hero_art()}" alt="" width="640" height="240"></section>')
+    intro.html('<section class="rescue-hero"><div class="hero-eyebrow"><span></span> AI PC BUILD ASSISTANT</div>'
+               '<h1>내 예산에 맞는 PC,<br><span>부품부터 제대로.</span></h1>'
+               '<p>하고 싶은 게임과 예산을 알려주세요. 가진 부품은 살리고, 필요한 부품은 호환되는 매물로 찾아드려요.</p>'
+               f'<div class="hero-image"><img src="data:image/webp;base64,{hero_art()}" alt="" width="640" height="240"></div>'
+               '<div class="hero-features"><span><i>01</i> 게임 사양 비교</span>'
+               '<span><i>02</i> 부품 호환성 검사</span><span><i>03</i> 구매 비용 계산</span></div></section>')
     with entry.container(key="welcome_entry"):
         assistant_label()
-        st.subheader("어떤 게임을 하고 싶으세요?")
-        st.write("게임 이름만 알아도 괜찮아요. 필요한 정보는 하나씩 여쭤볼게요.")
+        st.subheader("어떤 PC를 원하세요?")
+        st.write("게임 이름이나 지금 겪는 문제를 자유롭게 알려주세요.")
         prompt = st.chat_input("예시) 배그가 자꾸 끊겨요. 뭘 바꾸면 될까요?", key="chat_message",
                                max_chars=1000, disabled=not enabled)
         composer_hint()
         with st.container(key="welcome_examples"):
-            st.html('<div class="example-divider">이렇게 시작해도 좋아요</div>')
+            st.html('<div class="example-divider">추천 시작 질문</div>')
             for label, message, target in EXAMPLES:
                 st.button(label, width="stretch", disabled=not enabled, on_click=follow_up, args=(message, target))
     return prompt
 
 
 def main():
-    st.set_page_config(page_title="PC RESCUE · 컴퓨터 부품 도우미", page_icon="🖥️", layout="centered")
+    st.set_page_config(page_title="PC RESCUE · 컴퓨터 부품 도우미", page_icon="🖥️", layout="wide")
     st.html(ROOT / "app.css")
     try:
         adapter, api_key, model_name, options, limits = settings()
@@ -985,7 +1004,13 @@ def main():
     turns = st.session_state.turns
 
     with st.container(key="shell_header", horizontal=True, vertical_alignment="center"):
-        st.html('<div class="rescue-brand"><span class="brand-mark" aria-hidden="true">▣</span> PC RESCUE</div>')
+        st.html('<div class="rescue-brand"><span class="brand-mark" aria-hidden="true">'
+                '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" '
+                'stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="18" height="22" rx="4"/>'
+                '<path d="M11 10h10M11 14h10M11 19h4"/><circle cx="20" cy="21" r="2"/></svg></span>'
+                '<span class="brand-copy"><strong>PC<span> RESCUE</span></strong><small>게임 맞춤 PC 견적 도우미</small></span></div>')
+        if enabled:
+            st.html('<span class="header-tag"><span></span> AI 상담</span>')
         if st.session_state.get("quote") and st.button("내 PC 견적서"):
             st.session_state.show_quote = True
             st.rerun()
@@ -1031,6 +1056,7 @@ def main():
             with sidebar.container(key="intake_guide"):
                 reply = turns[-1][1] if turns else {}
                 goal = st.session_state.goal or {}
+                st.html('<div class="section-kicker">YOUR REQUIREMENTS</div>')
                 st.subheader("내 상담 조건")
                 intake_status = st.empty()
                 facts = []
@@ -1059,7 +1085,8 @@ def main():
                                     for label, value in facts)
                     st.html(f'<dl class="goal-list">{items}</dl>')
                 elif not waiting:
-                    st.caption("게임, 예산, 가지고 계신 부품을 확인하면 여기에 정리해 드려요.")
+                    st.html('<div class="empty-requirements"><strong>아직 확인된 조건이 없어요.</strong>'
+                            '<p>상담 중 확인한 게임, 예산, 보유 부품이 여기에 정리됩니다.</p></div>')
                 if waiting:
                     intake_status.caption("알려주신 내용을 확인하고 있어요.")
         with chat.container(key="chat_column"):
