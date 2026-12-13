@@ -699,13 +699,19 @@ def render_reply(result, index, latest, enabled):
 
 def offer_card(part):
     platform = part["platform"]
-    accent = {"당근마켓": "carrot", "번개장터": "bunjang", "중고나라": "joonggonara"}.get(platform, "")
     label = DISPLAY_PART.get(part["part"], part["part"])
-    st.html(f'<article class="offer-card"><div class="offer-label">{escape(label)}</div>'
-            f'<div class="offer-model">{escape(part["after"])}</div>'
-            f'<strong class="offer-price">{part["cost"]:,}원</strong>'
-            f'<div class="offer-source"><span class="platform {accent}">{escape(platform)}</span>'
-            f'<span>판매자 {escape(part["seller"])}</span></div></article>')
+    name = part["after"]
+    example = name.startswith("가상 ")
+    shown_name = name.removeprefix("가상 ")
+    condition = CONDITION.get(part.get("condition"), "상태 미확인")
+    seller = part.get("seller") or "판매자 미확인"
+    example_label = '<span class="offer-example">사양 예시</span>' if example else ''
+    st.html(f'<article class="offer-card"><div class="offer-top"><span class="offer-label">{escape(label)}</span>'
+            f'<span class="offer-condition">{escape(condition)}</span></div>'
+            f'<div class="offer-model">{escape(shown_name)} {example_label}</div>'
+            f'<strong class="offer-price">{part["cost"]:,}<span>원</span></strong>'
+            f'<div class="offer-source"><span class="platform">{escape(platform)}</span>'
+            f'<span class="offer-seller">{escape(seller)}</span></div></article>')
 
 
 def can_save_quote(result, row):
@@ -718,6 +724,7 @@ def market_panel(result, index, enabled):
     best = result["rows"][0]
     goal = result["goal"]
     st.subheader("추천 매물")
+    st.caption("시연용 데이터 · 실제 등록 매물과 실시간 가격이 아닙니다.")
     with st.container(key="market_total"):
         st.metric("추가로 드는 부품값", f"{best['total']:,}원")
         remaining = goal.get("budget_krw")
@@ -726,7 +733,7 @@ def market_panel(result, index, enabled):
         if "owned_inventory" in goal:
             badge = "호환 확인" if result["status"] == "VERIFIED" else "호환 확인 · 전체 최저가 미확정"
             badge_class = "verified" if result["status"] == "VERIFIED" else "pending-price"
-            st.html(f'<span class="{badge_class}">{badge}</span><span class="demo-label">시연용 가상 매물</span>')
+            st.html(f'<span class="{badge_class}">{badge}</span>')
             if remaining and 0 <= best["total"] <= remaining:
                 st.progress(best["total"] / remaining)
         if result.get("benchmark_details"):
@@ -766,7 +773,7 @@ def market_panel(result, index, enabled):
             with st.expander("함께 쓸 수 있는 다른 매물"):
                 for ref, (kind, part) in alternatives.items():
                     st.write(f"**{part['after']}** · {part['cost']:,}원")
-                    st.caption(f"{part['platform']} · 판매자 {part['seller']}")
+                    st.caption(f"{part['platform']} · {CONDITION.get(part.get('condition'), '상태 미확인')} · {part['seller']}")
                     st.button("이 매물로 다시 계산", key=f"alt_{index}_{ref}", on_click=pin_option,
                               args=(kind, ref, part["after"], index))
         edit_build(goal, best, index)
@@ -798,7 +805,7 @@ def quote_page():
         st.rerun()
     st.title("내 PC 견적서")
     st.metric("추가 구입비", f"{quote['total']:,}원")
-    st.caption("시연용 견적 · 매물, 가격, 판매자는 가상입니다.")
+    st.caption("시연용 견적 · 매물과 판매자, 가격은 예시입니다.")
     bought = [part for part in quote["parts"] if part["origin"] == "구매"]
     with st.container(key="quote_grid"):
         for part in bought:
@@ -1089,7 +1096,7 @@ def main():
                 prompt = st.chat_input(CHAT_HINTS.get(need, hint), key="chat_message",
                                        max_chars=1000, disabled=not enabled)
                 composer_hint()
-    st.html('<p class="app-footnote">AI 답변은 틀릴 수 있어요. 매물·가격과 일부 부품 정보는 가상입니다. '
+    st.html('<p class="app-footnote">AI 답변은 틀릴 수 있어요. 매물·판매자·가격 및 일부 사양은 시연용 예시입니다. '
             '실제 사양과 장착 여부를 확인해 주세요. 배송비·조립비·Windows 비용은 별도입니다.</p>')
     message = st.session_state.pop("pending", "") or prompt
     goal_change = st.session_state.pop("goal_change", None)

@@ -30,14 +30,14 @@ class IndividualListingTests(unittest.TestCase):
     def test_small_exhaustive_cost_and_single_component_reuse(self):
         # Expected subset computed from independently entered listing amounts.
         subsets = {
-            "cpu": {"L-CPU0001-1":30000, "L-CPU0001-2":33500},
-            "board": {"L-MB0001-1":35000, "L-MB0001-2":38500},
-            "cooler": {"L-CL0001-1":15000, "L-CL0001-2":18500},
-            "gpu": {"L-G01":50000}, "ram":{"L-R01":15000}, "storage":{"L-S01":20000},
-            "psu":{"L-P01":35000}, "case":{"L-C01":18000},
+            "cpu": {"L-CPU0001-1":33000, "L-CPU0001-2":35000},
+            "board": {"L-MB0001-1":62000, "L-MB0001-2":57000},
+            "cooler": {"L-CL0001-1":27000, "L-CL0001-2":25000},
+            "gpu": {"L-G01":58000}, "ram":{"L-R01":50000}, "storage":{"L-S01":34000},
+            "psu":{"L-P01":33000}, "case":{"L-C01":18000},
         }
         for owned in (False, True):
-            goal = parse_assembly_goal({"type":"goal","game_id":"valorant","budget_krw":300000}, self.market)
+            goal = parse_assembly_goal({"type":"goal","game_id":"valorant","budget_krw":350000}, self.market)
             if owned:
                 goal.update(owned_inventory={"cpu":"CPU09"}, eligible_reuse=["cpu"])
             options = self.market.options(goal)
@@ -55,7 +55,7 @@ class IndividualListingTests(unittest.TestCase):
             best = result["rows"][0]
             self.assertEqual(best["total"],expected)
             self.assertEqual(best["plan"]["cpu"], "OWN-CPU" if owned else "L-CPU0001-1")
-            self.assertEqual(best["plan"]["board"], "L-MB0001-1")
+            self.assertEqual(best["plan"]["board"], "L-MB0001-2")
             self.assertEqual(best["checks"]["BIOS 지원"], "PASS")
 
     def test_board_bios_is_bound_to_each_listing(self):
@@ -73,10 +73,10 @@ class IndividualListingTests(unittest.TestCase):
         self.assertEqual(report["checks"]["CPU 소켓"],"FAIL")
 
     def test_budget_comparison_keeps_unknown_and_rechecks_exact_threshold(self):
-        # 30 + 35 + 15 + 50 + 15 + 20 + 35 + 18 = 218 thousand won.
+        # 33 + 62 + 27 + 58 + 50 + 34 + 33 + 18 = 315 thousand won.
         refs = ["L-CPU0001-1", "L-MB0001-1", "L-CL0001-1", "L-G01",
                 "L-R01", "L-S01", "L-P01", "L-C01"]
-        goal = parse_assembly_goal(dict(type="goal", game_id="valorant", budget_krw=210000), self.market)
+        goal = parse_assembly_goal(dict(type="goal", game_id="valorant", budget_krw=307000), self.market)
         options = self.market.options(goal)
         subset = {k:{ref:options[k][ref]} for k, ref in zip(SLOTS, refs, strict=True)}
         board = subset["board"][refs[1]]
@@ -85,14 +85,14 @@ class IndividualListingTests(unittest.TestCase):
         result = self.market.optimize_builds(subset, goal, rules, monotonic()+5)
         self.assertEqual(result["rows"], [])
         self.assertEqual(result["status"], "NEEDS_INFO")
-        self.assertEqual(result["budget_comparison"], {"total":218000, "gap":8000})
+        self.assertEqual(result["budget_comparison"], {"total":315000, "gap":8000})
         self.assertEqual(result["unknown"][0]["reasons"], ["BIOS 지원"])
-        self.assertEqual(goal["budget_krw"], 210000)
-        revised = dict(goal, budget_krw=218000)
+        self.assertEqual(goal["budget_krw"], 307000)
+        revised = dict(goal, budget_krw=315000)
         result = self.market.optimize_builds(subset, revised, rules, monotonic()+5)
         self.assertIsNone(result["budget_comparison"])
         self.assertEqual(result["rows"][0]["status"], "PASS")
-        self.assertEqual(result["rows"][0]["total"], 218000)
+        self.assertEqual(result["rows"][0]["total"], 315000)
         self.assertEqual(result["status"], "NEEDS_INFO")
         del subset["board"][refs[1]]
         result = self.market.optimize_builds(subset, goal, rules, monotonic()+5)

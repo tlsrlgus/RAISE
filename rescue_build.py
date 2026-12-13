@@ -80,7 +80,9 @@ class AssemblyMarket(Market):
         self.bundles = (read_options(data / "bundles.csv", "bundle_id",
                                      {"installed_bios": str, "supported_bios": str}).to_dict("index")
                         if legacy_bundles else {})
-        self.offers = read_options(data / "listings.csv", "listing_id",
+        # The legacy bundle mode exists only to reproduce historical regression cases.
+        listings = data / "legacy_single_listings.csv" if legacy_bundles else data / "listings.csv"
+        self.offers = read_options(listings, "listing_id",
                                    {"price_krw": str, "installed_bios": str})
         self.bios_support, self.cooling_support = {}, {}
         if legacy_bundles:

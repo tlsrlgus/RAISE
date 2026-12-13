@@ -240,7 +240,7 @@ def available_gpus(limit):
     import csv
     from pathlib import Path
 
-    with (Path(__file__).resolve().parents[1] / "data/assembly/listings.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/assembly/legacy_single_listings.csv").open(
         encoding="utf-8-sig"
     ) as src:
         offers = sorted(

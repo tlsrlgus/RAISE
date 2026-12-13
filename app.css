@@ -22,7 +22,7 @@
 [data-testid="stHeader"] { display: none; }
 [data-testid="stMainBlockContainer"] {
     max-width: 1560px;
-    min-width: 880px;
+    min-width: 0;
     padding: 1.2rem clamp(1rem, 3vw, 3rem) 1.5rem;
 }
 .st-key-shell_header {
@@ -113,8 +113,8 @@
 }
 [data-testid="stButton"] button p { font-size: 16px; line-height: 1.4; }
 [data-testid="stButton"] button:enabled {
-    border-radius: 9999px;
-    padding-inline: 20px;
+    border-radius: 8px;
+    padding-inline: 16px;
     font-weight: 510;
 }
 button[data-testid="stBaseButton-primary"]:enabled {
@@ -305,9 +305,10 @@ button[data-testid="stBaseButton-secondary"]:enabled:hover { background: var(--r
 .goal-fact dd { margin: 0; font-weight: 590; }
 .st-key-market_total {
     gap: .3rem;
-    background: var(--rescue-tint);
-    border-radius: var(--rescue-radius);
-    padding: .85rem 1rem;
+    background: #171922;
+    border: 1px solid #34394e;
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
 }
 [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
 [data-testid="stMetricValue"] p { font-size: clamp(29px, 2.6vw, 40px); font-weight: 700; }
@@ -481,3 +482,27 @@ ul.part-list li { padding: .6rem 0; border-bottom: 1px solid var(--rescue-line);
 .work-step.retry .work-status, .work-step.retry i { color: #aebdff; border-color: #545f91; }
 .work-step.done .work-status { color: #a8d9be; border-color: #476757; }
 .st-key-quote_approval { border: 1px solid #596484; border-radius: 12px; padding: .75rem; background: rgba(115, 130, 196, .07); }
+
+/* Compact marketplace cards, accessible hierarchy and a single-column mobile layout. */
+.offer-card { min-height: 146px; padding: .9rem; gap: .55rem; background: #16171b; border-color: #30323a; border-radius: 11px; }
+.offer-top { display: flex; align-items: center; justify-content: space-between; gap: .45rem; flex-wrap: wrap; }
+.offer-label { font-size: 12px; font-weight: 650; letter-spacing: .025em; color: #abb1c0; }
+.offer-condition, .offer-example { color: #bfc4d1; font-size: 11px; font-weight: 550; border: 1px solid #3b3e48; border-radius: 5px; padding: .15rem .35rem; white-space: nowrap; }
+.offer-model { font-size: 15px; font-weight: 600; line-height: 1.45; color: #f1f3f6; }
+.offer-price { font-size: 23px; font-weight: 720; letter-spacing: -.6px; color: #f8f9fb; }
+.offer-price span { font-size: 14px; font-weight: 550; margin-left: 2px; }
+.offer-source { padding-top: .5rem; border-top: 1px solid #2d3038; font-size: 12px; align-items: center; justify-content: space-between; }
+.offer-source .platform { padding: 0; border-radius: 0; background: transparent; color: #b9c3ec; font-size: 12px; font-weight: 650; }
+.offer-seller { color: #aeb3bf; overflow-wrap: anywhere; }
+.st-key-quote_grid .offer-card { padding: .35rem; }
+@media (max-width: 760px) {
+    [data-testid="stMainBlockContainer"] { min-width: 0; padding: .85rem .85rem 1.2rem; }
+    .st-key-workspace > [data-testid="stHorizontalBlock"], .st-key-welcome > [data-testid="stHorizontalBlock"] { grid-template-columns: minmax(0,1fr); }
+    .st-key-chat_column { height: clamp(420px, 73dvh, 820px) !important; }
+    .st-key-market_offers { height: auto !important; overflow: visible; }
+    .st-key-market_offers > [data-testid="stLayoutWrapper"]:has(> .st-key-market_list) { flex: 0 1 auto; }
+    .st-key-market_list { height: auto !important; max-height: 75dvh; }
+    .st-key-quote_grid { grid-template-columns: minmax(0,1fr); }
+    .st-key-shell_header [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+    .st-key-market_actions [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+}
