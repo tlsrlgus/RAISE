@@ -1,5 +1,4 @@
 """Conversational Streamlit interface for the read-only PC RESCUE agent."""
-import base64
 import os
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -137,14 +136,6 @@ def goal_games(goal):
     if gid:
         return GAME_NAMES.get(gid, gid) + " " + LEVELS.get(goal.get("target_level"), "")
     return ""
-
-
-@st.cache_data(show_spinner=False)
-def hero_art():
-    hero_path = ROOT / "demo/gpu-hero.webp"
-    if not hero_path.exists():
-        return ""
-    return base64.b64encode(hero_path.read_bytes()).decode("ascii")
 
 
 def setting(name, default=""):
@@ -727,7 +718,6 @@ def can_save_quote(result, row):
 def market_panel(result, index, enabled):
     best = result["rows"][0]
     goal = result["goal"]
-    st.html('<div class="section-kicker">BUILD OVERVIEW</div>')
     st.subheader("추천 매물")
     st.caption("시연용 데이터 · 실제 등록 매물과 실시간 가격이 아닙니다.")
     with st.container(key="market_total"):
@@ -812,7 +802,6 @@ def quote_page():
     if st.button("상담으로 돌아가기"):
         st.session_state.show_quote = False
         st.rerun()
-    st.html('<div class="section-kicker">MY BUILD</div>')
     st.title("내 PC 견적서")
     with st.container(key="quote_total"):
         st.metric("추가 구입비", f"{quote['total']:,}원")
@@ -939,11 +928,7 @@ def resolve_short_chat(question, turns, state):
 
 
 def assistant_label():
-    st.html('<div class="chat-speaker"><span class="helper-icon" aria-hidden="true">'
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
-            'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/>'
-            '<path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>'
-            '<path d="m9 12 2 2 4-4"/></svg></span>PC 도우미</div>')
+    st.html('<div class="chat-speaker">PC 도우미</div>')
 
 
 def user_message(question):
@@ -953,42 +938,31 @@ def user_message(question):
 
 def chat_header():
     with st.container(key="chat_header", horizontal=True, vertical_alignment="center"):
-        st.html('<div class="section-heading"><span class="section-kicker">WORKSPACE</span>'
-                '<h2 class="chat-title">PC 상담</h2></div>')
+        st.html('<h2 class="chat-title">채팅</h2>')
         if st.toggle("큰 글씨", key="large_text"):
             st.html("<style>.st-key-chat_column,.st-key-intake_guide {--chat-size:20px;--chat-small:17px}</style>")
 
 
 def composer_hint():
-    st.html('<div class="compose-hint"><span>이름이나 연락처는 적지 마세요.</span>'
-            '<span class="keyboard-help"><kbd>Enter</kbd> 전송 <kbd>Shift + Enter</kbd> 줄바꿈</span></div>')
+    st.html('<div class="compose-hint">개인정보는 입력하지 마세요.</div>')
 
 
 def render_welcome(enabled):
-    intro, entry = st.columns([1.1, 1], gap="large", vertical_alignment="center")
-    intro.html('<section class="rescue-hero"><div class="hero-eyebrow"><span></span> AI PC BUILD ASSISTANT</div>'
-               '<h1>내 예산에 맞는 PC,<br><span>부품부터 제대로.</span></h1>'
-               '<p>하고 싶은 게임과 예산을 알려주세요. 가진 부품은 살리고, 필요한 부품은 호환되는 매물로 찾아드려요.</p>'
-               f'<div class="hero-image"><img src="data:image/webp;base64,{hero_art()}" alt="" width="640" height="240"></div>'
-               '<div class="hero-features"><span><i>01</i> 게임 사양 비교</span>'
-               '<span><i>02</i> 부품 호환성 검사</span><span><i>03</i> 구매 비용 계산</span></div></section>')
-    with entry.container(key="welcome_entry"):
-        assistant_label()
-        st.subheader("어떤 PC를 원하세요?")
-        st.write("게임 이름이나 지금 겪는 문제를 자유롭게 알려주세요.")
-        prompt = st.chat_input("예시) 배그가 자꾸 끊겨요. 뭘 바꾸면 될까요?", key="chat_message",
+    with st.container(key="welcome_entry"):
+        st.html('<h1 class="welcome-title">어떤 PC를 원하세요?</h1>')
+        prompt = st.chat_input("게임, 예산 또는 궁금한 점을 입력하세요", key="chat_message",
                                max_chars=1000, disabled=not enabled)
         composer_hint()
-        with st.container(key="welcome_examples"):
-            st.html('<div class="example-divider">추천 시작 질문</div>')
+        with st.container(key="welcome_examples", horizontal=True):
             for label, message, target in EXAMPLES:
-                st.button(label, width="stretch", disabled=not enabled, on_click=follow_up, args=(message, target))
+                st.button(label, disabled=not enabled, on_click=follow_up, args=(message, target))
     return prompt
 
 
 def main():
     st.set_page_config(page_title="PC RESCUE · 컴퓨터 부품 도우미", page_icon="🖥️", layout="wide")
     st.html(ROOT / "app.css")
+    st.html(ROOT / "chat_scroll.html", unsafe_allow_javascript=True)
     try:
         adapter, api_key, model_name, options, limits = settings()
     except (ValueError, TypeError):
@@ -1004,13 +978,7 @@ def main():
     turns = st.session_state.turns
 
     with st.container(key="shell_header", horizontal=True, vertical_alignment="center"):
-        st.html('<div class="rescue-brand"><span class="brand-mark" aria-hidden="true">'
-                '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" '
-                'stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="18" height="22" rx="4"/>'
-                '<path d="M11 10h10M11 14h10M11 19h4"/><circle cx="20" cy="21" r="2"/></svg></span>'
-                '<span class="brand-copy"><strong>PC<span> RESCUE</span></strong><small>게임 맞춤 PC 견적 도우미</small></span></div>')
-        if enabled:
-            st.html('<span class="header-tag"><span></span> AI 상담</span>')
+        st.html('<div class="rescue-brand">PC RESCUE</div>')
         if st.session_state.get("quote") and st.button("내 PC 견적서"):
             st.session_state.show_quote = True
             st.rerun()
@@ -1056,7 +1024,6 @@ def main():
             with sidebar.container(key="intake_guide"):
                 reply = turns[-1][1] if turns else {}
                 goal = st.session_state.goal or {}
-                st.html('<div class="section-kicker">YOUR REQUIREMENTS</div>')
                 st.subheader("내 상담 조건")
                 intake_status = st.empty()
                 facts = []
@@ -1085,13 +1052,14 @@ def main():
                                     for label, value in facts)
                     st.html(f'<dl class="goal-list">{items}</dl>')
                 elif not waiting:
-                    st.html('<div class="empty-requirements"><strong>아직 확인된 조건이 없어요.</strong>'
-                            '<p>상담 중 확인한 게임, 예산, 보유 부품이 여기에 정리됩니다.</p></div>')
+                    st.caption("아직 확인된 조건이 없어요.")
                 if waiting:
                     intake_status.caption("알려주신 내용을 확인하고 있어요.")
         with chat.container(key="chat_column"):
             chat_header()
-            conversation = st.container(key="conversation", height=490, border=False, autoscroll=True)
+            # CSS sizes the viewport; chat_scroll.html follows new content and respects manual scrolling.
+            conversation = st.container(key="conversation", width="stretch", height=490,
+                                        border=False, autoscroll=False)
             with conversation:
                 for index, (question, reply) in enumerate(turns):
                     with st.container(key=f"chat_turn_{index}"):

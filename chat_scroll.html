@@ -1,0 +1,46 @@
+<script>
+(() => {
+    // Static, local UI code. No user text, API calls, or agent state is read.
+    if (window.__pcRescueChatFollow) return;
+    window.__pcRescueChatFollow = true;
+    let box = null, pinned = true, turns = 0, frame = 0;
+    const selector = '.st-key-chat_column .st-key-conversation';
+    const nearBottom = () => box && box.scrollHeight - box.clientHeight - box.scrollTop <= 48;
+    const countTurns = () => box.querySelectorAll('[class*="st-key-chat_turn_"]').length;
+    const onScroll = () => { pinned = nearBottom(); };
+    const schedule = () => {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (box && box.isConnected && pinned) box.scrollTop = box.scrollHeight;
+        });
+    };
+    const sizes = new ResizeObserver(schedule);
+    const watchSizes = () => {
+        sizes.disconnect();
+        if (!box) return;
+        sizes.observe(box);
+        for (const child of box.children) sizes.observe(child);
+    };
+    const sync = () => {
+        const next = document.querySelector(selector);
+        if (next !== box) {
+            if (box) box.removeEventListener('scroll', onScroll);
+            box = next;
+            pinned = true;
+            turns = box ? countTurns() : 0;
+            if (box) box.addEventListener('scroll', onScroll, {passive: true});
+        } else if (box) {
+            const total = countTurns();
+            if (total > turns) pinned = true;
+            turns = total;
+        }
+        watchSizes();
+        schedule();
+    };
+    new MutationObserver(records => {
+        if (!box || !box.isConnected || records.some(r => box.contains(r.target))) sync();
+    }).observe(document.body, {childList: true, subtree: true, characterData: true});
+    sync();
+})();
+</script>
