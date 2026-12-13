@@ -19,7 +19,24 @@
     background: var(--rescue-bg);
     font-family: Inter, system-ui, "Malgun Gothic", sans-serif;
 }
-[data-testid="stHeader"] { display: none; }
+/* PC RESCUE supplies its own header and execution feedback.
+   Hide only framework chrome, never the agent trace, error alerts or consent controls. */
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stToolbarActions"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"],
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"],
+[data-testid="stFooter"],
+#MainMenu,
+.stAppDeployButton,
+.stApp > footer,
+.viewerBadge_container,
+[class^="viewerBadge_container__"],
+[class*=" viewerBadge_container__"] {
+    display: none !important;
+}
 [data-testid="stMainBlockContainer"] {
     max-width: 1560px;
     min-width: 0;

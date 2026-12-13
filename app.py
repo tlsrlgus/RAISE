@@ -139,7 +139,7 @@ def goal_games(goal):
     return ""
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def hero_art():
     hero_path = ROOT / "demo/gpu-hero.webp"
     if not hero_path.exists():
