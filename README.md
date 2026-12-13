@@ -186,7 +186,7 @@ python -X utf8 -m scripts.check_agent gemini
 python -X utf8 -m scripts.check_agent gemini --extended
 ```
 
-기본 추론 minimal, 최대 생성 2048토큰이며 실제 측정은 첫 스트림 이벤트, 첫 JSON 텍스트, 전체 시간, 입력·출력·추론 토큰과 성공 여부를 기록합니다. 검증 오류나 동일 요청 재시도에서만 제한적으로 추론/한도를 올립니다. 실제 속도 향상은 실계정으로 검증해야 합니다.
+요청 해석과 도구 선택의 기본 추론은 high, 최대 생성은 2048토큰입니다. 안내 문구 생성은 minimal로 유지합니다. 실제 측정은 첫 스트림 이벤트, 첫 JSON 텍스트, 전체 시간, 입력·출력·추론 토큰과 성공 여부를 기록합니다. 환경 변수 또는 Streamlit Secrets의 GEMINI_THINKING_LEVEL로 변경할 수 있습니다. 검증 오류나 동일 요청 재시도에서 생성 한도를 제한적으로 올립니다.
 
 공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 전체 저장소에는 학교 PDF가 있어 배포용 파일만 별도로 준비합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
 

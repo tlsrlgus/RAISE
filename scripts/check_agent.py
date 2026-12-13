@@ -43,7 +43,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('provider', nargs='?', default='gemini', choices=['gemini'])
     parser.add_argument('--temperature', type=float, default=.2)
-    parser.add_argument('--thinking', choices=['minimal','low','medium','high'], default='minimal')
+    parser.add_argument('--thinking', choices=['minimal','low','medium','high'], default='high')
     parser.add_argument('--max-tokens', type=int, default=2048)
     parser.add_argument('--extended', action='store_true')
     args = parser.parse_args()

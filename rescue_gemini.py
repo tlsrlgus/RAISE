@@ -196,7 +196,7 @@ class Gemini:
     decision_protocol = True
     adaptive_dialogue = True
 
-    def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2, max_tokens=2048, thinking_level="minimal"):
+    def __init__(self, api_key, model=DEFAULT_MODEL, *, temperature=0.2, max_tokens=2048, thinking_level="high"):
         if model.removeprefix("models/") != DEFAULT_MODEL:
             raise ValueError("This adapter only uses Gemini 3.5 Flash-Lite")
         if thinking_level not in ("minimal", "low", "medium", "high") or not 256 <= max_tokens <= 8192:

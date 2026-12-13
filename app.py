@@ -155,7 +155,7 @@ def settings():
                     int(setting("AGENT_TIMEOUT_SECONDS", defaults.total_seconds)),
                     int(setting("AGENT_MAX_LLM_CALLS", defaults.calls)),
                     int(setting("AGENT_MAX_TOOL_CALLS", defaults.tools)))
-    options = dict(thinking_level=str(setting("GEMINI_THINKING_LEVEL", "minimal")).lower(),
+    options = dict(thinking_level=str(setting("GEMINI_THINKING_LEVEL", "high")).lower(),
                    max_tokens=int(setting("GEMINI_MAX_TOKENS", 2048)))
     return Gemini, key, DEFAULT_MODEL, options, limits
 

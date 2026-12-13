@@ -91,14 +91,14 @@ class AdapterTests(unittest.TestCase):
         self.wait = self.enterContext(patch('rescue_gemini.sleep', side_effect=advance))
         self.enterContext(patch('rescue_gemini._next_request_at', 0.0))
 
-    def make_model(self, streams):
+    def make_model(self, streams, **options):
         calls=[]
         def stream(**kwargs):
             calls.append(kwargs)
             return iter(streams.pop(0))
         fake=NS(models=NS(generate_content_stream=stream), close=lambda:None)
         with patch('rescue_gemini.genai.Client', return_value=fake):
-            model=Gemini('test-key')
+            model=Gemini('test-key', **options)
         return model,calls
 
     def test_batch_and_stream_timing(self):
@@ -106,13 +106,13 @@ class AdapterTests(unittest.TestCase):
         model,calls=self.make_model([[event('private',thought=True), event(json.dumps(answer),finish='STOP',usage=NS(prompt_token_count=200,candidates_token_count=80,thoughts_token_count=10))]])
         self.assertEqual(model('planner',state(),10,'action'),answer)
         self.assertEqual(calls[0]['model'],DEFAULT_MODEL)
-        self.assertEqual(model.metrics[0]['thinking_level'],'minimal')
+        self.assertEqual(model.metrics[0]['thinking_level'],'high')
         self.assertIsNotNone(model.metrics[0]['first_text_seconds'])
         self.assertEqual(model.metrics[0]['reasoning'],10)
         self.assertNotIn('private',str(model.metrics))
 
     def test_bad_json_retry_uses_low(self):
-        model,calls=self.make_model([[event('{',finish='STOP')],[event('{"type":"clarify","question":"예산?"}',finish='STOP')]])
+        model,calls=self.make_model([[event('{',finish='STOP')],[event('{"type":"clarify","question":"예산?"}',finish='STOP')]], thinking_level='minimal')
         with self.assertRaises(ProviderError) as exc:
             model('goal',{'question':'발로'},10,'goal')
         self.assertTrue(exc.exception.retryable)
