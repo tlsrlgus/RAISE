@@ -673,6 +673,13 @@ def render_reply(result, index, latest, enabled):
     else:
         st.caption(STATUS[status])
 
+    if result.get("conditional_rows"):
+        candidate = result["conditional_rows"][0]
+        st.markdown(f"**보유 GPU 유지 기준 잠정 견적 · {candidate['total']:,}원**")
+        st.caption("보유 GPU 구매비는 0원입니다. 나머지 부품은 검사했지만 GPU의 실제 장착·전원·게임 사양을 확인하기 전에는 완성 견적이나 구매 추천으로 확정하지 않습니다.")
+        part_list(candidate)
+        st.caption("확인할 항목: " + " / ".join(k for k,v in candidate["checks"].items() if v == "UNKNOWN"))
+        display_details(result, candidate)
     if result.get("profile_evidence"):
         with st.expander("비교에 쓴 자료와 시험 조건"):
             for ref in result["profile_evidence"]:

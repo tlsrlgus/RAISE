@@ -199,7 +199,18 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     # search enforces the budget independently so it can also report the
     # closest fully checked cost outside it. Report rows use the original goal.
     unbounded = {**goal, "budget_krw": None}
-    def check(selection):return market.build_checks(selection,unbounded,rules)
+    provisional_gpu = bool(goal.get("deferred_owned_gpu")
+                           and set(options.get("gpu", {})) == {"OWN-GPU"}
+                           and options["gpu"]["OWN-GPU"]["product"] == "unknown")
+    def remainder_checks(states):
+        # Only a calculation of the remaining parts, not a full-build verdict.
+        # Known failures and every non-GPU UNKNOWN remain constraints.
+        if not provisional_gpu:
+            return states
+        return {name: state for name, state in states.items()
+                if not (state == "UNKNOWN" and "gpu" in deps.get(name, ()))}
+    def check(selection):
+        return remainder_checks(market.build_checks(selection,unbounded,rules))
     def ident(k,v):return v['ref']
     def cost(k,v):return v['price'] if v['price'] is not None else 0
     def is_owned(k,v):return v['owned']
@@ -210,8 +221,8 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     hardware_goal = {**unbounded, "game_id": None, "game_targets": []}
     if game_deps:
         hardware_reader = relation_reader(hardware_deps, order,
-                                          lambda selection: market.build_checks(selection, hardware_goal, rules), key_for)
-        game_reader = relation_reader(game_deps, order, lambda selection: market.assembly_game_checks(selection, goal, rules),
+                                          lambda selection: remainder_checks(market.build_checks(selection, hardware_goal, rules)), key_for)
+        game_reader = relation_reader(game_deps, order, lambda selection: remainder_checks(market.assembly_game_checks(selection, goal, rules)),
                                       lambda slot, row: (row["product"], row["owned"]))
     else:
         hardware_reader = relation_reader(deps, order, check, key_for)
@@ -274,10 +285,24 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     result=search({k:list(options[k].values()) for k in slots},order,relation,check,cost,ident,is_owned,goal['budget_krw'],deadline,
                   unary=unary, forward=forward, probe_budget=True)
     rows=[market.build_report({k:sel[k] for k in slots},goal,rules) for _,sel,_ in result['best']]
+    conditional_rows = []
+    if provisional_gpu:
+        for row in rows:
+            # Full original checks are restored here and must not be relabeled PASS.
+            if row["status"] != "UNKNOWN" or any(state == "FAIL" for state in row["checks"].values()):
+                continue
+            if any(state == "UNKNOWN" and "gpu" not in deps.get(name, ())
+                   for name, state in row["checks"].items()):
+                continue
+            for part in row["parts"]:
+                if part["option"] == "OWN-GPU":
+                    part["after"] = goal["reported_inventory"]["gpu"] + " (장착 사양 미확인)"
+            conditional_rows.append(row)
+        rows = []
     unknown=[dict(pc_id=' · '.join(sel[k]['ref'] for k in slots),total=key[0],reasons=[k for k,v in checks.items() if v=='UNKNOWN']) for key,sel,checks in result['unknown'] if not rows or key[0]<=rows[0]['total']]
     cost_lower_bound = sum(min((v["price"] or 0) for v in options[k].values()) for k in slots) if all(
         options[k] for k in slots) else None
-    status='NEEDS_INFO' if unknown else 'VERIFIED' if rows else 'INFEASIBLE'
+    status='NEEDS_INFO' if unknown or conditional_rows or provisional_gpu else 'VERIFIED' if rows else 'INFEASIBLE'
     notes = ["부품 기준 견적입니다. 운영체제·보안 설정·실제 설치 여유 공간은 별도 확인이 필요합니다."]
     for target in goal.get("game_targets", []):
         profile = market.games.profiles[target["profile_id"]]
@@ -303,11 +328,11 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
             if part.get("product") in market.catalog[kind]:
                 notes.append("실측 참고 (" + advisory["title"] + "): " + advisory["finding"] + " " + advisory["guidance"])
     budget_comparison = None
-    if result["comparison"] is not None:
+    if result["comparison"] is not None and not provisional_gpu:
         comparison = market.build_report(result["comparison"], unbounded, rules)
         if comparison["status"] != "PASS" or comparison["total"] <= goal["budget_krw"]:
             raise ValueError("Invalid budget comparison")
         total = comparison["total"]
         budget_comparison = dict(total=total, gap=total - goal["budget_krw"])
-    return dict(status=status,rows=rows,unknown=unknown,budget_comparison=budget_comparison,
+    return dict(status=status,rows=rows,conditional_rows=conditional_rows,unknown=unknown,budget_comparison=budget_comparison,
                 blockers=result["blockers"], failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=" ".join(notes),cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)

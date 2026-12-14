@@ -110,6 +110,9 @@ class GameLibrary:
                     raise ValueError("Invalid or duplicate GPU benchmark model")
                 self.gpu_bands[key] = int(band)
         cpu_path = root / "data/cpu_performance.json"
+        local_cpu_path = root / "data/cpu_performance.local.json"
+        if local_cpu_path.exists():
+            cpu_path = local_cpu_path
         self.cpu_source = json.loads(cpu_path.read_text(encoding="utf-8")) if cpu_path.exists() else {}
         if self.cpu_source and (not self.cpu_source.get("checked_date") or not self.cpu_source.get("location")
                                 or urlsplit(self.cpu_source.get("url", "")).hostname != "www.cpubenchmark.net"):

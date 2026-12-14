@@ -151,6 +151,104 @@
       "multi": 4236,
       "snapshot": "2026-12-11",
       "url": "https://www.cpubenchmark.net/cpu.php?id=1781"
+    },
+    {
+      "model": "AMD Ryzen 5 4500",
+      "single": 2585,
+      "multi": 15944,
+      "snapshot": "2026-08-13",
+      "url": "https://www.cpubenchmark.net/compare/3243vs3481vs4816vs4807vs4811/AMD-Ryzen-5-2600-vs-AMD-Ryzen-5-3600-vs-AMD-Ryzen-5-4500-vs-AMD-Ryzen-5-5500-vs-AMD-Ryzen-5-5600"
+    },
+    {
+      "model": "Intel Core i5-9400F",
+      "single": 2420,
+      "multi": 9459,
+      "snapshot": "2026-09-23",
+      "url": "https://www.cpubenchmark.net/compare/Intel-i5-9400F-vs-Intel-i5-10400F-vs-Intel-i5-11400F/3397vs3767vs4226"
+    },
+    {
+      "model": "Intel Core i5-10400F",
+      "single": 2540,
+      "multi": 12094,
+      "snapshot": "2026-09-23",
+      "url": "https://www.cpubenchmark.net/compare/Intel-i5-9400F-vs-Intel-i5-10400F-vs-Intel-i5-11400F/3397vs3767vs4226"
+    },
+    {
+      "model": "Intel Core i5-11400F",
+      "single": 2979,
+      "multi": 16867,
+      "snapshot": "2026-09-23",
+      "url": "https://www.cpubenchmark.net/compare/Intel-i5-9400F-vs-Intel-i5-10400F-vs-Intel-i5-11400F/3397vs3767vs4226"
+    },
+    {
+      "model": "AMD Ryzen 7 5700X",
+      "single": 3386,
+      "multi": 26536,
+      "snapshot": "2026-12-07",
+      "url": "https://www.cpubenchmark.net/compare/4814vs3869vs3859vs4823/AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5800X-vs-AMD-Ryzen-5-5600X-vs-AMD-Ryzen-7-5800X3D"
+    },
+    {
+      "model": "AMD Ryzen 7 5800X",
+      "single": 3449,
+      "multi": 27648,
+      "snapshot": "2026-12-07",
+      "url": "https://www.cpubenchmark.net/compare/4814vs3869vs3859vs4823/AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5800X-vs-AMD-Ryzen-5-5600X-vs-AMD-Ryzen-7-5800X3D"
+    },
+    {
+      "model": "AMD Ryzen 5 5600X",
+      "single": 3366,
+      "multi": 21819,
+      "snapshot": "2026-12-07",
+      "url": "https://www.cpubenchmark.net/compare/4814vs3869vs3859vs4823/AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5800X-vs-AMD-Ryzen-5-5600X-vs-AMD-Ryzen-7-5800X3D"
+    },
+    {
+      "model": "AMD Ryzen 7 5800X3D",
+      "single": 3235,
+      "multi": 28293,
+      "snapshot": "2026-12-07",
+      "url": "https://www.cpubenchmark.net/compare/4814vs3869vs3859vs4823/AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5800X-vs-AMD-Ryzen-5-5600X-vs-AMD-Ryzen-7-5800X3D"
+    },
+    {
+      "model": "AMD Ryzen 7 5700",
+      "single": 3299,
+      "multi": 24178,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/4968vs4814vs5884vs3869/AMD-Ryzen-7-5700-vs-AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5700X3D-vs-AMD-Ryzen-7-5800X"
+    },
+    {
+      "model": "AMD Ryzen 7 5700X3D",
+      "single": 2969,
+      "multi": 26308,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/4968vs4814vs5884vs3869/AMD-Ryzen-7-5700-vs-AMD-Ryzen-7-5700X-vs-AMD-Ryzen-7-5700X3D-vs-AMD-Ryzen-7-5800X"
+    },
+    {
+      "model": "AMD Ryzen 5 7500F",
+      "single": 3823,
+      "multi": 26488,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/5648vs5172vs5033vs6590vs6199/AMD-Ryzen-5-7500F-vs-AMD-Ryzen-5-7600-vs-AMD-Ryzen-5-7600X-vs-AMD-Ryzen-5-9600-vs-AMD-Ryzen-5-9600X"
+    },
+    {
+      "model": "AMD Ryzen 5 7600X",
+      "single": 4127,
+      "multi": 28250,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/5648vs5172vs5033vs6590vs6199/AMD-Ryzen-5-7500F-vs-AMD-Ryzen-5-7600-vs-AMD-Ryzen-5-7600X-vs-AMD-Ryzen-5-9600-vs-AMD-Ryzen-5-9600X"
+    },
+    {
+      "model": "AMD Ryzen 5 9600",
+      "single": 4379,
+      "multi": 29262,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/5648vs5172vs5033vs6590vs6199/AMD-Ryzen-5-7500F-vs-AMD-Ryzen-5-7600-vs-AMD-Ryzen-5-7600X-vs-AMD-Ryzen-5-9600-vs-AMD-Ryzen-5-9600X"
+    },
+    {
+      "model": "AMD Ryzen 5 9600X",
+      "single": 4569,
+      "multi": 30000,
+      "snapshot": "2026-12-13",
+      "url": "https://www.cpubenchmark.net/compare/5648vs5172vs5033vs6590vs6199/AMD-Ryzen-5-7500F-vs-AMD-Ryzen-5-7600-vs-AMD-Ryzen-5-7600X-vs-AMD-Ryzen-5-9600-vs-AMD-Ryzen-5-9600X"
     }
   ]
 }

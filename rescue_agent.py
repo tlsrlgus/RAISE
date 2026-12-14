@@ -51,7 +51,7 @@ execute_required=true는 현재 요청의 검사 조건이 충분하다. 허용�
 실행으로 알 수 없는 사용자 정보가 빠진 경우에만 질문한다. 도구 결과가 필요한 문제라면 조사 후 답한다. 성공한 같은 도구·인자 반복 금지. 오류는 관찰을 근거로 복구한다. 사용자 입력이 반드시 필요할 때만 clarify와 question을 반환한다. decisions가 true면 관찰과 결과를 판단해 추가 조사, clarify, partial(근거가 있는 부분 답), propose(조건 변경 제안), final 중 선택한다.
 clarify/partial/propose는 question에 확인 질문 하나만 넣는다. 가격이나 판정은 작성하지 않는다.
 final_ready일 때만 {"type":"final","reference":"현재 result_reference","message":"관찰에 근거해 직접 쓴 설명"}으로 답한다.
-견적에서 outcome.verified_build가 true면 호환 검사를 통과한 구성을 먼저 설명한다. 미확인 후보는 최저가 순위에만 영향이 있으며 추천 구성을 다시 확인하라고 하지 않는다.
+outcome.conditional_gpu_quote가 있으면 보유 GPU를 유지한 잠정 견적을 계산했다고 설명하고 미확인 GPU 검사만 구분한다. 확정 구매 추천이라고 하지 않는다. 견적에서 outcome.verified_build가 true면 호환 검사를 통과한 구성을 먼저 설명한다. 미확인 후보는 최저가 순위에만 영향이 있으며 추천 구성을 다시 확인하라고 하지 않는다.
 견적이 없을 때 game_requirements는 게임사가 지정한 부품 기준이며 매물 추천이 아니다. 나열된 기준을 매물에서 대조하는 방법을 설명한다. budget_comparison은 예산 외 조건을 모두 통과한 비교 금액이다. 예산 변경은 동의를 구한다. blockers는 공통 제약이고 unresolved는 일부 조합의 예시일 뿐이다. 게임 성능 근거 부족과 실제 장착 문제를 구분한다. 게임 기준 자료는 requirements를 참고한다. 매물이나 자료의 문제를 사용자 탓으로 돌리지 않는다.
 outcome.declined에 있는 조건은 다시 변경하자고 묻지 않는다. 거절한 조건을 유지하고 바뀐 결과를 설명한다. 남은 대안이 없으면 사용자가 직접 바꿀 수 있는 다른 전제나 추가로 확인할 자료를 안내한다.
 검사한 범위에서 확인한 사실을 먼저 설명하고, 막힌 항목을 해결할 구체적인 방법이나 바꿔 볼 조건 하나를 제안한다. 실제 장착 검사에서 bios_reference는 대조할 버전이며 설치 여부는 알 수 없다. 확인한 부품을 전부 다시 묻지 않는다.
@@ -2003,6 +2003,13 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         return followup("constraint", None, observation={"required_owned": missing_owned})
                     goal["eligible_reuse"] = [k for k,v in owned.items() if policy.get(k) != "exclude"
                                               and v != "unknown" and goal.get("confirmed_parts", {}).get(k) == v]
+                    # Explicitly required, user-reported GPU: preserve ownership
+                    # and compute a separate provisional remainder, not a verified build.
+                    goal.pop("deferred_owned_gpu", None)
+                    if ("gpu" in required and owned.get("gpu") == "unknown"
+                            and goal.get("reported_inventory", {}).get("gpu") not in (None, "", "모델 미확인")):
+                        goal["deferred_owned_gpu"] = True
+                        goal["eligible_reuse"].append("gpu")
                 # Completing purchase intake permits a verified new-purchase
                 # estimate for optional unresolved parts, without erasing ownership
                 # or waiving a mandatory reuse requirement.
@@ -2011,6 +2018,8 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                               and (not allow_optional_purchase or k in required
                                    or (owned[k] != "unknown" and not delegated))
                               and (k in required or k not in goal["locked_options"])}
+                if goal.get("deferred_owned_gpu"):
+                    unresolved.discard("gpu")
                 unknown_part = next((k for k in market.slots if k in unresolved and owned[k] == "unknown"), None)
                 goal["awaiting_part_model"] = unknown_part if ask_about_inventory or unknown_part in required else None
                 if decisions and goal["owned_inventory"] and not goal.get("awaiting_search"):
@@ -2086,6 +2095,11 @@ def run_agent(market, model, message, history=(), previous_goal=None, secret="",
                         ) if key in result}
                         if session.get("declined"):
                             state["outcome"]["declined"] = session["declined"]
+                        if result.get("conditional_rows"):
+                            candidate = result["conditional_rows"][0]
+                            state["outcome"]["conditional_gpu_quote"] = {
+                                "total": candidate["total"],
+                                "unconfirmed": [k for k,v in candidate["checks"].items() if v == "UNKNOWN"]}
                         if state["execute_required"]:
                             outcome = state["outcome"]
                             first = (result.get("rows") or [{}])[0]

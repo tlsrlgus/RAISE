@@ -4,3 +4,5 @@ __pycache__/
 .env
 .env.*
 .streamlit/secrets.toml
+/data/cpu_performance.local.json
+/data/cpu_performance.local.tmp
