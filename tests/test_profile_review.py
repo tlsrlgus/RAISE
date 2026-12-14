@@ -11,7 +11,7 @@ from google.genai import types
 from streamlit.testing.v1 import AppTest
 
 from rescue_agent import AssemblyRun, Limits, RequestError, parse_assembly_goal, run_agent
-from rescue_build import AssemblyMarket
+from historical_market import BundleMarket
 from rescue_gemini import Gemini
 from test_assembly import choose
 
@@ -24,7 +24,7 @@ def search(query, top_k=5):
 class ProfileReviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket(legacy_bundles=True)
+        cls.market = BundleMarket()
 
     def review(self, message, previous=None, **fields):
         result = run_agent(self.market, choose(fields), message, previous_goal=previous, ask_about_inventory=True)

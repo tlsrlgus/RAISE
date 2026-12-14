@@ -8,9 +8,9 @@ from google import genai
 from google.genai import types
 from streamlit.testing.v1 import AppTest
 
-from rescue_agent import RequestError, Run, run_agent
+from rescue_agent import RequestError, run_agent
 from rescue_gemini import Gemini
-from rescue_market import Market
+from historical_market import Market, Run
 
 
 def goal(mode="optimize", game="fortnite", budget=400000, pcs=None, excluded=None, plan=None):

@@ -75,11 +75,11 @@ class RealHarnessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         try:
-            from rescue_build import AssemblyMarket
+            from historical_market import BundleMarket
             from rescue_agent import run_agent
         except ModuleNotFoundError as exc:
             raise unittest.SkipTest('Requires full project: '+str(exc))
-        cls.market=AssemblyMarket(legacy_bundles=True)
+        cls.market=BundleMarket()
         cls.run_agent=staticmethod(run_agent)
 
     def test_goal_with_question_and_nulls_no_retry(self):

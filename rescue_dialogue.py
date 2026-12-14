@@ -153,11 +153,7 @@ def fresh_reply(value, question, recent, secret="", *, evidence=""):
     if not text:
         return None
 
-    def canonical(line):
-        return re.sub(r"[\W_]+", "", line.casefold())
-
-    key = canonical(text)
-    if not key or key == canonical(question) or (recent and key == canonical(recent[-1].get("assistant", ""))):
+    if text == question or (recent and text == recent[-1].get("assistant")):
         return None
     return text
 

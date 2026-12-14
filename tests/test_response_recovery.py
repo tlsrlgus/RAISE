@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 
 from rescue_agent import run_agent
 from rescue_activity import Activity
-from rescue_build import AssemblyMarket
+from historical_market import BundleMarket
 from rescue_gemini import Gemini
 from test_decisions import Scripted
 from test_gemini_fast import event
@@ -14,7 +14,7 @@ from test_gemini_fast import event
 class RecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket(legacy_bundles=True)
+        cls.market = BundleMarket()
 
     def run_goal(self, q, **raw):
         return run_agent(self.market, Scripted(dict(type="goal", game_id="valorant", **raw)),

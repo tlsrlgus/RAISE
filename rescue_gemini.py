@@ -341,7 +341,7 @@ class Gemini:
             if monotonic() - started >= timeout:
                 raise TimeoutError
             if finish == "MAX_TOKENS":
-                raise ProviderError("Gemini 출력 한도에 도달했습니다.", retryable=True, delay=0)
+                raise ProviderError("Gemini 출력 한도에 도달했습니다.", retryable=True, delay=0, cause="output")
             if finish != "STOP":
                 raise ProviderError("Gemini 응답이 정상 종료되지 않았습니다.")
             answer = json.loads("".join(chunks))
@@ -359,18 +359,19 @@ class Gemini:
             if code == 429:
                 daily = "perday" in re.sub(r"[_\s]+", "", str(exc).lower())
                 raise ProviderError("Gemini API 사용 한도에 도달했습니다. AI Studio 할당량을 확인해 주세요.",
-                                    retryable=not daily, delay=_quota_retry_delay(exc)) from None
+                                    retryable=not daily, delay=_quota_retry_delay(exc), cause="quota") from None
             if code in (401, 403, 404):
                 raise ProviderError("Gemini API 키 또는 모델 접근 권한을 확인해 주세요.") from None
             if code == 400:
                 raise ProviderError("Gemini 요청 또는 설정이 거절되었습니다 (HTTP 400).") from None
-            raise ProviderError(f"Gemini 서비스 응답 오류 (HTTP {code}).", retryable=code in (500, 502, 503, 504)) from None
+            raise ProviderError(f"Gemini 서비스 응답 오류 (HTTP {code}).", retryable=code in (500, 502, 503, 504),
+                                cause="overload" if code == 503 else "service") from None
         except (httpx.TimeoutException, TimeoutError):
             raise ProviderError("Gemini 응답 시간이 초과되었습니다.") from None
         except httpx.RequestError:
             raise ProviderError("Gemini 연결에 실패했습니다.", retryable=True) from None
         except (ValueError, TypeError):
-            raise ProviderError("Gemini JSON 응답이 완전하지 않습니다.", retryable=True, delay=0) from None
+            raise ProviderError("Gemini JSON 응답이 완전하지 않습니다.", retryable=True, delay=0, cause="json") from None
         finally:
             close = getattr(stream, "close", None)
             if callable(close):

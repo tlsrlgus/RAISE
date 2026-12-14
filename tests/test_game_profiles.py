@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from rescue_agent import RequestError, parse_assembly_goal, reconcile_game_intent, run_agent
-from rescue_build import AssemblyMarket
+from historical_market import BundleMarket
 from rescue_games import GameLibrary
 from test_assembly import choose
 
@@ -14,7 +14,7 @@ LIBRARY = GameLibrary(ROOT)
 class GameProfilesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.market = AssemblyMarket(legacy_bundles=True)
+        cls.market = BundleMarket()
 
     def parse(self, targets, **kw):
         return parse_assembly_goal(dict(type="goal", game_targets=targets, budget_krw=500000, **kw), self.market)

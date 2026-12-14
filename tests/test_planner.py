@@ -5,7 +5,7 @@ from unittest.mock import patch
 import httpx
 
 from rescue_agent import Limits, ProviderError, run_agent
-from rescue_build import AssemblyMarket
+from historical_market import BundleMarket
 from rescue_exaone import Exaone
 from test_assembly import choose, mock_action
 
@@ -15,7 +15,7 @@ class PlannerTests(unittest.TestCase):
     def setUpClass(cls):
         from test_assembly import make_baseline_dir
         cls._tmp, base = make_baseline_dir()
-        cls.market = AssemblyMarket(base, legacy_bundles=True)
+        cls.market = BundleMarket(base)
 
     @classmethod
     def tearDownClass(cls):

@@ -17,8 +17,23 @@ FPS_METRICS = {"average": "평균", "percentile_1": "하위 프레임(1% 기준)
 RESOLUTION_LABELS = {(1920, 1080): "FHD", (2560, 1440): "QHD", (3840, 2160): "4K"}
 BENCHMARK_DEPS = {"실측 비교 CPU": ("cpu",), "실측 비교 GPU": ("gpu",), "실측 비교 메모리": ("ram",)}
 PART_DEPS = {"CPU": ("cpu",), "GPU": ("gpu",), "RAM": ("ram",), "VRAM": ("gpu",),
-             "저장장치 용량": ("storage",), "설치 여유 공간": ("storage",), "저장장치 유형": ("storage",),
-             "DirectX": ("gpu",), "CPU 명령어": ("cpu",), "운영체제": (), "Windows 빌드": (), "TPM 2.0": ()}
+             "저장장치 용량": ("storage",), "저장장치 유형": ("storage",),
+             "DirectX": ("gpu",), "CPU 명령어": ("cpu",)}
+
+
+# Only these documented runtime conditions are deferred. Unknown hardware
+# requirements, including newly added ones, still block the hardware verdict.
+RUNTIME_CHECKS = frozenset({
+    "설치 여유 공간", "현재 설치 여유 공간 확인", "OS 세부 버전", "실행 조건",
+    "DirectX Feature Level 11_0", "Shader Model 3.0", "Shader Model 5.0",
+    "그래픽 설정 및 시험 환경", "그래픽 기능",
+})
+
+
+def hardware_requirements(profile):
+    return set(profile.get("remaining_checks", ())) - RUNTIME_CHECKS
+
+
 def display_fold(value):
     return re.sub(r"[\u00C0-\u024F]", lambda m: unicodedata.normalize("NFD", m[0])[0], value)
 
@@ -80,6 +95,20 @@ class GameLibrary:
         self.games = {}
         self.profiles = {}
         self.aliases = defaultdict(set)
+        performance_path = root / "data/gpu_performance.json"
+        self.gpu_source = json.loads(performance_path.read_text(encoding="utf-8")) if performance_path.exists() else {}
+        if self.gpu_source and (not self.gpu_source.get("checked_date") or not self.gpu_source.get("location")
+                                or urlsplit(self.gpu_source.get("url", "")).hostname != "www.videocardbenchmark.net"):
+            raise ValueError("Invalid GPU performance evidence")
+        self.gpu_bands = {}
+        for band, names in self.gpu_source.pop("bands", {}).items():
+            if not band.isdecimal() or not isinstance(names, list):
+                raise ValueError("Invalid GPU benchmark band")
+            for name in names:
+                key, = anchor_keys(name, "gpu")
+                if not key or key in self.gpu_bands:
+                    raise ValueError("Invalid or duplicate GPU benchmark model")
+                self.gpu_bands[key] = int(band)
         comparison_path = root / "data/hardware_comparisons.json"
         self.comparisons = json.loads(comparison_path.read_text(encoding="utf-8")) if comparison_path.exists() else []
         for path in sorted((root / "data/games").glob("*.json")):
@@ -232,6 +261,29 @@ class GameLibrary:
             return upper
         return None
 
+    @staticmethod
+    def comparison_rule(rid):
+        return "RULE_G3D_" + rid.removeprefix("RULE_PROFILE_")
+
+    def gpu_references(self, profile):
+        # Synthetic throughput cannot substitute for a tested FPS, preset or RT result.
+        if (profile["level"] not in ("minimum", "recommended") or profile.get("benchmark")
+                or any(profile.get(k) for k in ("fps", "frame_generation", "upscaling_mode", "ray_tracing"))
+                or self.games[profile["game_id"]].get("legacy")):
+            return []
+        references = []
+        for label in profile["gpu"]:
+            for key in sorted(requirement_keys(label, "gpu")):
+                memory = key.endswith("gb")
+                # Split memory only at a real chip boundary, never truncate model digits.
+                candidates = [(name, int(key[len(name):-2])) for name in self.gpu_bands
+                              if memory and key.startswith(name) and key[len(name):-2].isdigit()]
+                chip, gb = max(candidates, key=lambda item: len(item[0]), default=(key, 0))
+                band = self.gpu_bands.get(key, self.gpu_bands.get(chip))
+                if band is not None:
+                    references.append((label, band, max(gb, profile.get("vram_gb") or 0)))
+        return references
+
     def index(self, tokens):
         for pid, p in self.profiles.items():
             game = self.games[p["game_id"]]
@@ -282,7 +334,12 @@ class GameLibrary:
             rule = dict(rule_id=rid, source_id=srcid, location=location,
                         subject=title, unit="profile", value=summary, field="profile_id", operator="==",
                         applicability={"profile_id": pid}, review_status="source_checked")
-            yield srcid, source, rid, rule, (title, summary, [rid], tokens(title + " " + summary))
+            ids = [rid]
+            if refs := self.gpu_references(p):
+                # Retrieve the publisher and comparison rule together, preserving separate attribution.
+                ids.append(self.comparison_rule(rid))
+                summary += ". GPU 성능 비교 " + ", ".join(f"{name} 구간 {band}" for name, band, _ in refs)
+            yield srcid, source, rid, rule, (title, summary, ids, tokens(title + " " + summary))
             if p.get("additional_source"):
                 related = dict(source, url=p["additional_source"], title=game["name"] + " · 보충 공식 자료")
                 secondary = dict(rule, rule_id=rid + "_ADDITIONAL", source_id=srcid + "_ADDITIONAL",
@@ -305,10 +362,37 @@ class ProfileChecks:
                     self.accepted[pid][kind].update(self.anchors[superior["id"]][kind])
         self.names = {kind: {pid: hardware_names(kind, row) for pid, row in catalog[kind].items()}
                       for kind in ("cpu", "gpu")}
+        self.references = {pid: library.gpu_references(p) for pid, p in library.profiles.items()}
+        self.gpu_comparison = lru_cache(maxsize=16384)(self._gpu_comparison)
         self.compare_part = lru_cache(maxsize=16384)(self._compare_part)
 
+    def _gpu_comparison(self, pid, part):
+        row = self.catalog["gpu"].get(part, {})
+        gb = row.get("vram_gb")
+        if (not self.references[pid] or type(gb) is not int
+                or self.accepted[pid]["gpu"] & self.names["gpu"].get(part, set())):
+            return None
+        key, = anchor_keys(row.get("gpu_chip", ""), "gpu")
+        bands = self.library.gpu_bands
+        band = bands.get(f"{key}{gb}gb", bands.get(key))
+        if band is None:
+            return None
+        for label, ref, required in self.references[pid]:
+            if gb >= required and band * 10 >= (ref + 1) * 11:
+                return f"{row['gpu_chip']} 구간 {band} / 기준 {label} 구간 {ref}"
+        return None
+
+    def gpu_label_comparison(self, pid, label):
+        keys = anchor_keys(label, "gpu") - {""}
+        matches = [part for part, names in self.names["gpu"].items() if keys & names]
+        # A bare chip label can cover several memory variants. Do not select one for the user.
+        options = {self.gpu_comparison(pid, part) for part in matches}
+        return options.pop() if len(options) == 1 else None
+
     def _compare_part(self, pid, kind, part):
-        return "PASS" if (self.accepted[pid][kind] & self.names[kind].get(part, set())) - {""} else "UNKNOWN"
+        if (self.accepted[pid][kind] & self.names[kind].get(part, set())) - {""}:
+            return "PASS"
+        return "PASS" if kind == "gpu" and self.gpu_comparison(pid, part) else "UNKNOWN"
 
     def compare_label(self, pid, kind, text):
         return "PASS" if (self.anchors[pid][kind] & anchor_keys(text, kind)) - {""} else "UNKNOWN"
@@ -317,7 +401,7 @@ class ProfileChecks:
         return next((row for key, row in self.library.profiles[pid]["samples"].items()
                      if key in self.names["gpu"].get(gpu_id, ())), None)
 
-    def check(self, pid, ids, pc, *, free_gb=None, target=None):
+    def check(self, pid, ids, pc, *, free_gb=None, target=None, hardware_only=False):
         p = self.library.profiles[pid]
         gpu = self.catalog["gpu"].get(ids.get("gpu"), {})
         cpu = self.catalog["cpu"].get(ids.get("cpu"), {})
@@ -342,7 +426,7 @@ class ProfileChecks:
                 checks[label] = threshold(value, p[field])
         if p.get("storage_gb"):
             checks["저장장치 용량"] = threshold(disk.get("capacity_gb"), p["storage_gb"])
-            if checks["저장장치 용량"] != "FAIL":
+            if not hardware_only and checks["저장장치 용량"] != "FAIL":
                 checks["설치 여유 공간"] = threshold(free_gb, p["storage_gb"])
         if p.get("storage_type"):
             allowed = {"NVMe", "SATA"} if p["storage_type"] == "SSD" else {p["storage_type"]}
@@ -351,6 +435,9 @@ class ProfileChecks:
             support = cpu.get("instruction_support")
             checks["CPU 명령어"] = ("UNKNOWN" if not support or support == "unknown" else
                                   "PASS" if set(p["isa_any"]) & set(support.split(",")) else "FAIL")
+        if hardware_only:
+            checks.update(dict.fromkeys(hardware_requirements(p), "UNKNOWN"))
+            return checks
         os_name = pc.get("os")
         if p.get("os_names"):
             checks["운영체제"] = equality(os_name, p["os_names"])

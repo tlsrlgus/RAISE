@@ -6,7 +6,7 @@ from math import prod
 from time import monotonic
 from collections import Counter
 from bisect import insort
-from rescue_games import BENCHMARK_DEPS, PART_DEPS
+from rescue_games import BENCHMARK_DEPS, PART_DEPS, hardware_requirements, RUNTIME_CHECKS
 
 # Relations refer to the actual server's checks, not an LLM judgement.
 BASE_DEPS = {
@@ -178,7 +178,7 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
         return tuple("bundle" if "bundle" in slots and k in ("cpu", "board", "cooler") else k
                      for k in fields)
     deps={name:dependencies(fields)
-          for name,fields in BASE_DEPS.items() if name not in ('가상 판매 상태','기본 구성 부팅 가정')}
+          for name,fields in BASE_DEPS.items() if fields}
     deps.update(relations)
     for target in goal.get("game_targets", []):
         pid = target["profile_id"]
@@ -189,10 +189,9 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
         if p.get("benchmark"):
             fields = {**fields, **BENCHMARK_DEPS}
         deps.update({f"{label} · {name}": dependencies(parts) for name, parts in fields.items()})
-        deps.update({f"{label} · {name}": () for name in p.get("remaining_checks", [])})
+        deps.update({f"{label} · {name}": () for name in hardware_requirements(p)})
     if goal.get("game_targets"):
         deps["게임 합계 저장장치 용량"] = ("storage",)
-        deps["게임 합계 설치 여유 공간"] = ("storage",)
     # The old RELATIONS entry for CPU power used bundle+PSU. Actual check depends on PSU only;
     # keeping the conservative superset is safe. Per-option availability and price never improve later.
     deps.update({labels[k]+' 판매 상태':(k,) for k in slots})
@@ -279,10 +278,17 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
     cost_lower_bound = sum(min((v["price"] or 0) for v in options[k].values()) for k in slots) if all(
         options[k] for k in slots) else None
     status='NEEDS_INFO' if unknown else 'VERIFIED' if rows else 'INFEASIBLE'
-    runtime=goal.get('runtime_profile')
-    os_basis=('시연에서는 Windows 10 22H2(64비트)가 설치된 것으로 가정했어요.' if runtime is None else '말씀하신 운영체제로 확인했어요. '+runtime.get('os','버전 미확인'))
-    if goal.get("game_targets"):
-        os_basis += " 신규 SSD는 표시 용량의 90%에서 시스템용 64GB를 뺀 공간을 시연에 적용했어요. 보유 SSD의 실제 남은 용량은 확인이 필요해요."
+    notes = ["부품 기준 견적입니다. 운영체제·보안 설정·실제 설치 여유 공간은 별도 확인이 필요합니다."]
+    for target in goal.get("game_targets", []):
+        profile = market.games.profiles[target["profile_id"]]
+        if rows and (offer := options["gpu"].get(rows[0]["plan"]["gpu"])):
+            gpu = offer["product"]
+            if comparison := market.profile_checks.gpu_comparison(profile["id"], gpu):
+                notes.append(market.games.label(profile["id"]) + " · PassMark G3D Mark 추정 비교(천 점 단위) · "
+                             + comparison + ". 실제 게임 성능은 다를 수 있습니다.")
+        details = [*profile.get("os_names", []), *sorted(RUNTIME_CHECKS.intersection(profile.get("remaining_checks", [])))]
+        if details:
+            notes.append(market.games.label(profile["id"]) + " 실행 조건 · " + ", ".join(details))
     budget_comparison = None
     if result["comparison"] is not None:
         comparison = market.build_report(result["comparison"], unbounded, rules)
@@ -291,28 +297,4 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
         total = comparison["total"]
         budget_comparison = dict(total=total, gap=total - goal["budget_krw"])
     return dict(status=status,rows=rows,unknown=unknown,budget_comparison=budget_comparison,
-                blockers=result["blockers"], failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=os_basis,cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)
-
-
-def legacy_optimize(market,candidates,goal,rules,deadline,replace,parts):
-    catalog=market.replacements(goal);best=[];unknown=[];failures=[];evaluated=pruned=0
-    for candidate in candidates:
-        if monotonic()>=deadline:raise TimeoutError
-        pc_id=candidate['pc_id'];pc=market.pcs[pc_id]
-        domains={k:sorted(set(catalog.get(k,{}))|{pc[k+'_id']}) for k in replace}
-        # All fixed original hardware stays present, while undecided replacement slots are unknown.
-        def checks(selection):
-            ids={k:pc[k+'_id'] if k not in replace else selection.get(k,'unknown') for k in parts}
-            return market.checks(pc,ids,goal,rules)
-        reader=relation_reader(BASE_DEPS,replace,checks,lambda k,v:v)
-        result=search(domains,replace,reader,checks,lambda k,v:market.cost(pc,k,v),lambda k,v:v,
-                      lambda k,v:v==pc[k+'_id'],goal['budget_krw'],deadline,limit=1,base=candidate['base'])
-        evaluated+=result['evaluated'];pruned+=result['pruned']
-        if result['best']:
-            _,sel,_=result['best'][0];plan={k:v for k,v in sel.items() if v!=pc[k+'_id']};best.append(market.report(pc_id,plan,goal,rules))
-        if result['unknown']:
-            key,_,cs=result['unknown'][0];unknown.append(dict(pc_id=pc_id,total=key[0],reasons=[k for k,v in cs.items() if v=='UNKNOWN']))
-        if not result['best'] and result['failures']:failures.append(dict(pc_id=pc_id,reasons=list(result['failures'])))
-    best.sort(key=lambda row:(row['total'],len(row['plan']),row['pc_id']));unknown.sort(key=lambda row:(row['total'],row['pc_id']))
-    pending=bool(unknown and (not best or unknown[0]['total']<=best[0]['total']))
-    return dict(status='NEEDS_INFO' if pending else 'VERIFIED' if best else 'INFEASIBLE',rows=best,unknown=unknown,failures=failures,evaluated=evaluated,pruned=pruned,count=len(candidates),complete=True)
+                blockers=result["blockers"], failure_counts=result['failures'],missing_slots=[labels[k] for k in slots if not options[k]],count=result['count'],evaluated=result['evaluated'],pruned=result['pruned'],complete=True,tied_count=result['tied_count'],os_scenario=" ".join(notes),cost_lower_bound=cost_lower_bound,reference_floor=reference_floor)

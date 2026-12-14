@@ -16,8 +16,8 @@ from rescue_model_families import generic_support, says_model
 class ModelRecognitionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from rescue_build import AssemblyMarket, LEGACY_SLOTS as SLOTS
-        cls.market = AssemblyMarket(legacy_bundles=True)
+        from historical_market import BundleMarket, LEGACY_SLOTS as SLOTS
+        cls.market = BundleMarket()
         cls.catalog = {k: {pid: cls.market.product_name(k, pid) for pid in cls.market.products(k)}
                        for k in SLOTS}
 

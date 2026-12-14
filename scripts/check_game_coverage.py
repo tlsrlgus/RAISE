@@ -9,11 +9,8 @@ from rescue_build import AssemblyMarket, SLOTS
 FINDINGS_BY_SLOT = {
     "bundle": {"CPU", "CPU 명령어"}, "cpu": {"CPU", "CPU 명령어"}, "board": set(), "cooler": set(),
     "gpu": {"GPU", "VRAM", "DirectX"}, "ram": {"RAM"},
-    "storage": {"저장장치 용량", "설치 여유 공간", "저장장치 유형"}, "case": set(), "psu": set(),
+    "storage": {"저장장치 용량", "저장장치 유형"}, "case": set(), "psu": set(),
 }
-EXECUTION_CHECKS = (" · 운영체제", " · Windows 빌드", " · TPM 2.0")
-
-
 def coverage(market):
     profiles = market.games.profiles
     # Game requirements do not affect the underlying options. Use the same market for all profiles.
@@ -42,10 +39,6 @@ def coverage(market):
         _, rules = market.required_rules(goal)
         options = base
         if not game.get("legacy"):
-            if profile.get("remaining_checks") or any(state != "PASS"
-                    for key, state in market.assembly_game_checks({}, goal, rules).items()
-                    if key.endswith(EXECUTION_CHECKS)):
-                continue
             options = {}
             for slot in SLOTS:
                 options[slot] = {ref: row for ref, row in base[slot].items() if all(state == "PASS"

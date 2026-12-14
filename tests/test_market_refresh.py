@@ -1,5 +1,6 @@
 """Independent checks of the refreshed production market, no API required."""
 import unittest
+from historical_market import BundleMarket
 from time import monotonic
 
 from rescue_build import AssemblyMarket
@@ -56,6 +57,6 @@ class MarketRefreshTests(unittest.TestCase):
                 self.assertLessEqual(best['total'], budget)
 
     def test_legacy_mode_uses_frozen_prices(self):
-        legacy = AssemblyMarket(legacy_bundles=True)
+        legacy = BundleMarket()
         self.assertEqual(int(legacy.offers.loc['L-G03', 'price_krw']), 220000)
         self.assertEqual(int(self.market.offers.loc['L-G03', 'price_krw']), 385000)

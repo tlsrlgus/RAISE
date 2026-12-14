@@ -7,9 +7,9 @@ import re
 import numpy as np
 import pandas as pd
 
-from rescue_market import LABELS, Market, ROOT, judge, missing, verdict, words
+from rescue_market import LABELS, ComponentCatalog, ROOT, judge, missing, verdict, words
 
-from rescue_goal_contract import CORE_SLOTS, LEGACY_SLOTS, SLOTS
+from rescue_goal_contract import CORE_SLOTS, SLOTS
 
 SLOT_LABELS = {**LABELS, "cooler": "냉각 장치", "bundle": "CPU·보드·쿨러 묶음"}
 CONDITIONS = ("new", "used")
@@ -26,30 +26,32 @@ def chip_brand(kind, product):
     return next((brand for brand, names in CHIP_BRANDS.items() if label.startswith(names)), None)
 
 
-ASSEMBLY_RULES = ("RULE_ASM_BIOS", "RULE_ASM_COOLER", "RULE_ASM_OS_SCENARIO")
+ASSEMBLY_RULES = ("RULE_ASM_BIOS", "RULE_ASM_COOLER")
 CASE_FIELDS = {"gpu_clearance_mm", "gpu_height_limit_mm", "gpu_thickness_limit_mm",
                "psu_depth_limit_mm", "sata_25_bays", "cooler_height_limit_mm"}
 # Each partial inspection evaluates only relations represented in the requested parts.
-LEGACY_RELATIONS = {
-    "CPU 소켓": {"bundle"}, "묶음 BIOS": {"bundle"}, "쿨러 소켓": {"bundle"}, "쿨러 냉각 적합성": {"bundle"},
-    "쿨러 높이": {"bundle", "case"}, "RAM 규격": {"bundle", "ram"}, "RAM 슬롯": {"bundle", "ram"},
-    "RAM 용량 한도": {"bundle", "ram"}, "메인보드 장착": {"bundle", "case"},
-    "GPU 길이": {"gpu", "case"}, "GPU 높이": {"gpu", "case"}, "GPU 두께": {"gpu", "case"},
-    "파워 규격": {"psu", "case"}, "파워 깊이": {"psu", "case"}, "파워 정격 출력": {"gpu", "psu"},
-    "GPU 전원 커넥터": {"gpu", "psu"}, "CPU 보조 전원": {"bundle", "psu"},
-    "NVMe 장착": {"bundle", "storage"}, "SATA 포트": {"bundle", "storage"},
-    "SATA 전원": {"psu", "storage"}, "SATA 베이": {"case", "storage"},
-}
-
-
 RELATIONS = {
-    **{key: {"board" if part == "bundle" else part for part in parts}
-       for key, parts in LEGACY_RELATIONS.items() if key not in {"묶음 BIOS", "CPU 소켓"}},
-    "CPU 소켓": {"cpu", "board"},
-    "BIOS 지원": {"cpu", "board"},
-    "쿨러 소켓": {"cpu", "cooler"},
-    "쿨러 냉각 적합성": {"cpu", "cooler"},
-    "쿨러 높이": {"cooler", "case"},
+    "쿨러 소켓": {"cooler", "cpu"},
+    "쿨러 냉각 적합성": {"cooler", "cpu"},
+    "쿨러 높이": {"case", "cooler"},
+    "RAM 규격": {"board", "ram"},
+    "RAM 슬롯": {"board", "ram"},
+    "RAM 용량 한도": {"board", "ram"},
+    "메인보드 장착": {"board", "case"},
+    "GPU 길이": {"case", "gpu"},
+    "GPU 높이": {"case", "gpu"},
+    "GPU 두께": {"case", "gpu"},
+    "파워 규격": {"case", "psu"},
+    "파워 깊이": {"case", "psu"},
+    "파워 정격 출력": {"gpu", "psu"},
+    "GPU 전원 커넥터": {"gpu", "psu"},
+    "CPU 보조 전원": {"board", "psu"},
+    "NVMe 장착": {"board", "storage"},
+    "SATA 포트": {"board", "storage"},
+    "SATA 전원": {"psu", "storage"},
+    "SATA 베이": {"case", "storage"},
+    "CPU 소켓": {"board", "cpu"},
+    "BIOS 지원": {"board", "cpu"},
 }
 
 
@@ -64,12 +66,13 @@ def normalized(name):
     return re.sub(r"[\W_]+", "", name.casefold())
 
 
-class AssemblyMarket(Market):
+class AssemblyMarket(ComponentCatalog):
     workflow = "assembly"
 
-    def __init__(self, root=ROOT, *, legacy_bundles=False):
-        self.slots = LEGACY_SLOTS if legacy_bundles else SLOTS
-        self.relations = LEGACY_RELATIONS if legacy_bundles else RELATIONS
+    slots = SLOTS
+    relations = RELATIONS
+
+    def __init__(self, root=ROOT):
         super().__init__(root)
         data = root / "data/assembly"
         for kind, filename in (("board", "boards"), ("case", "cases"), ("cooler", "coolers")):
@@ -77,25 +80,9 @@ class AssemblyMarket(Market):
             if self.catalog.get(kind, {}).keys() & extra.keys():
                 raise ValueError("Duplicate assembly product IDs")
             self.catalog.setdefault(kind, {}).update(extra)
-        self.bundles = (read_options(data / "bundles.csv", "bundle_id",
-                                     {"installed_bios": str, "supported_bios": str}).to_dict("index")
-                        if legacy_bundles else {})
-        # The legacy bundle mode exists only to reproduce historical regression cases.
-        listings = data / "legacy_single_listings.csv" if legacy_bundles else data / "listings.csv"
-        self.offers = read_options(listings, "listing_id",
-                                   {"price_krw": str, "installed_bios": str})
+        self.bundles = {}
         self.bios_support, self.cooling_support = {}, {}
-        if legacy_bundles:
-            archive = read_options(data / "legacy_bundle_listings.csv", "listing_id", {"price_krw": str})
-            self.offers = pd.concat([self.offers[self.offers.kind.isin(self.slots)], archive], verify_integrity=True)
-        else:
-            for name, field, target in (("cpu_board_support", "board_id", self.bios_support),
-                                         ("cpu_cooler_support", "cooler_id", self.cooling_support)):
-                rows = pd.read_csv(data / f"{name}.csv", dtype=str, keep_default_na=False)
-                indexed = rows.set_index(["cpu_id", field])
-                if not indexed.index.is_unique:
-                    raise ValueError(f"Duplicate component pairs in {name}.csv")
-                target.update(indexed.to_dict("index"))
+        self._load_offers(data)
         added_sources = read_options(data / "sources.csv", "source_id").to_dict("index")
         if self.sources.keys() & added_sources.keys():
             raise ValueError("Duplicate assembly source IDs")
@@ -105,9 +92,9 @@ class AssemblyMarket(Market):
         for rule in config["rules"]:
             if rule["review_status"] == "source_checked":
                 self.rules[rule["rule_id"]] = rule
-        self.chunks = [(title, contents, [rid for rid in ids if rid != "RULE_HW_CPU_BOOT"], index)
+        self.chunks = [(title, contents, [rid for rid in ids if rid not in {"RULE_HW_CPU_BOOT", "RULE_VAL_OS", "RULE_FN_OS"}], index)
                        for title, contents, ids, index in self.chunks]
-        title = "CPU 메인보드 BIOS 쿨러 냉각 케이스 운영체제 조립"
+        title = "CPU 메인보드 BIOS 쿨러 냉각 케이스 조립"
         doc = (root / "docs/hardware_compatibility.md").read_text(encoding="utf-8")
         passage = doc.split("## CPU·메인보드·쿨러 호환성\n", 1)[1].split("\n## ", 1)[0].strip()
         self.chunks.append((title, passage[:480], list(ASSEMBLY_RULES), words(title + " " + passage)))
@@ -124,15 +111,18 @@ class AssemblyMarket(Market):
             self._model_index[kind] = index
             self._exact_names[kind] = names
 
+    def _load_offers(self, data):
+        self.offers = read_options(data / "listings.csv", "listing_id",
+                                   {"price_krw": str, "installed_bios": str})
+        for name, field, target in (("cpu_board_support", "board_id", self.bios_support),
+                                     ("cpu_cooler_support", "cooler_id", self.cooling_support)):
+            rows = pd.read_csv(data / f"{name}.csv", dtype=str, keep_default_na=False)
+            indexed = rows.set_index(["cpu_id", field])
+            if not indexed.index.is_unique:
+                raise ValueError(f"Duplicate component pairs in {name}.csv")
+            target.update(indexed.to_dict("index"))
+
     def _audit_assembly(self):
-        for key, bundle in self.bundles.items():
-            if any(bundle[kind + "_id"] not in self.catalog[kind] for kind in ("cpu", "board", "cooler")):
-                raise ValueError(f"Invalid bundle reference {key}")
-            if (bundle["installed_bios"] != bundle["supported_bios"] or not bundle["installed_bios"]
-                    or len({self.catalog[k][bundle[k + "_id"]]["socket"] for k in ("cpu", "board", "cooler")}) != 1):
-                raise ValueError(f"Unverified purchase bundle {key}")
-            if any(bundle[name] not in self.sources for name in ("bios_source_id", "cooling_source_id", "scenario_source_id")):
-                raise ValueError(f"Invalid bundle evidence {key}")
         for mapping, kind, source in ((self.bios_support, "board", "bios_source_id"),
                                       (self.cooling_support, "cooler", "cooling_source_id")):
             for (cpu, other), proof in mapping.items():
@@ -171,9 +161,10 @@ class AssemblyMarket(Market):
         ids, rules = super().required_rules(goal)
         if goal.get("pending_profile"):
             return ids, rules
-        ids = [key for key in ids if key != "RULE_HW_CPU_BOOT"]
+        for key in ("RULE_HW_CPU_BOOT", "RULE_VAL_OS", "RULE_FN_OS"):
+            rules.pop(key, None)
+        ids = list(rules)
         ids.extend(ASSEMBLY_RULES)
-        rules.pop("RULE_HW_CPU_BOOT", None)
         rules.update({key: self.rules[key] for key in ASSEMBLY_RULES})
         return ids, rules
 
@@ -308,17 +299,7 @@ class AssemblyMarket(Market):
 
     def build_context(self, selection, goal, rules):
         bundle = self.bundles.get(selection.get("bundle", {}).get("product"), {})
-        runtime = goal.get("runtime_profile")
-        if runtime is None:
-            runtime = rules["RULE_ASM_OS_SCENARIO"]["value"]
-        pc = {key: runtime.get(key, "unknown") for key in
-              ("os", "os_build", "os_arch", "tpm_enabled", "tpm_version", "secure_boot")}
-        pc["availability"] = "available"
-        drive = selection.get("storage", {})
-        capacity = self.catalog["storage"].get(drive.get("product"), {}).get("capacity_gb")
-        if goal.get("game_targets") and drive and not drive["owned"] and type(capacity) is int:
-            # Conservative space budget for the demo's single freshly installed system drive.
-            pc["scenario_free_gb"] = max(0, capacity * 9 // 10 - 64)
+        pc = {"availability": "available"}
         ids = {kind: selection.get(kind, {}).get("product", "unknown") for kind in self.slots if kind != "bundle"}
         if self.bundles:
             ids.update({kind: bundle.get(kind + "_id", "unknown") for kind in ("cpu", "board")})
@@ -353,7 +334,7 @@ class AssemblyMarket(Market):
 
     def assembly_game_checks(self, selection, goal, rules):
         pc, ids = self.build_context(selection, goal, rules)
-        return self.game_checks(pc, ids, goal, rules)
+        return self.game_checks(pc, ids, goal, rules, hardware_only=True)
 
     def build_checks(self, selection, goal, rules, *, partial=False):
         missing_slots = set(self.slots) - selection.keys()
@@ -447,9 +428,16 @@ class AssemblyMarket(Market):
             source_ids.add("SRC_EXP_GAME")
         costs = {kind: row["price"] for kind, row in selection.items()}
         total = None if partial or None in costs.values() else int(np.sum(list(costs.values()), dtype=np.int64))
+        evidence = self.evidence(rules)
+        for item in evidence:
+            if item["rule_id"].startswith("RULE_G3D_"):
+                profile = rules[item["rule_id"]]["applicability"]["profile_id"]
+                comparison = self.profile_checks.gpu_comparison(profile, refs.get("gpu"))
+                if comparison:
+                    item["value"] = comparison + ". " + item["value"]
         return dict(pc_id=" · ".join(plan.values()), total=total, base=0, plan=plan, costs=costs, parts=parts,
                     status=verdict(checks) if checks else "UNKNOWN", checks=checks or {"검사 대상 부품 정보":"UNKNOWN"},
-                    evidence=self.evidence(rules), sources=[self.sources[src] for src in sorted(source_ids)],
+                    evidence=evidence, sources=[self.sources[src] for src in sorted(source_ids)],
                     partial=partial, bios_reference=bios_reference)
 
     def optimize_builds(self, options, goal, rules, deadline):

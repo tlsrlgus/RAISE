@@ -146,7 +146,10 @@ class Activity:
             self.task, self.detail = "결과 확인", "작업 결과를 상담 조건과 대조하고 있어요."
         elif event == "retry":
             self.task = "연결 재시도"
-            self.detail = f"응답이 지연돼 {data['delay']:.1f}초 뒤에 다시 연결해요."
+            reason = {"quota": "API 호출 한도", "overload": "모델 서버 과부하",
+                      "output": "모델 출력 한도", "json": "응답 JSON 오류",
+                      "service": "모델 서비스 오류"}.get(data.get("cause"), "연결 오류")
+            self.detail = f"{reason} · {data['delay']:.1f}초 뒤에 다시 시도해요."
             self.add(self.task, self.detail, "retry")
         elif event == "rejected":
             code = data["code"]

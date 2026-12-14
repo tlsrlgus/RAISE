@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest
 import rescue_build
 from build_dataset import ROOT as DATASET_ROOT
 from rescue_agent import AssemblyRun, RequestError, parse_assembly_goal, run_agent
-from rescue_build import LEGACY_SLOTS as SLOTS
+from historical_market import BundleMarket, LEGACY_SLOTS as SLOTS
 
 
 def mock_action(tool, payload):
@@ -84,7 +84,7 @@ class AssemblyTests(unittest.TestCase):
     def setUpClass(cls):
         cls._tmp, base = make_baseline_dir()
         orig = rescue_build.AssemblyMarket
-        cls.market = orig(base, legacy_bundles=True)
+        cls.market = BundleMarket(base)
         cls._patch = patch.object(
             rescue_build,
             "AssemblyMarket",
@@ -161,8 +161,9 @@ class AssemblyTests(unittest.TestCase):
     def test_user_os_does_not_inherit_demo_security_state(self):
         result = self.query("윈도우 11 64비트 쓰고 있어요.", game_id="valorant", budget_krw=300000,
                             runtime_profile={"os":"Windows 11","os_arch":"x64"})
-        self.assertEqual((result["status"], result["rows"]), ("NEEDS_INFO", []))
-        self.assertTrue(any("TPM 버전" in row["reasons"] for row in result["unknown"]))
+        self.assertEqual(result["rows"][0]["status"], "PASS")
+        self.assertNotIn("TPM 버전", result["rows"][0]["checks"])
+        self.assertIn("별도 확인", result["os_scenario"])
 
     def test_recommendation_and_ungrounded_fields_do_not_create_device_specs(self):
         first = self.query(game_id="valorant", budget_krw=300000)

@@ -2,7 +2,7 @@
 
 import re
 
-from rescue_dialogue import checked_message
+from rescue_dialogue import checked_commentary, checked_message
 from rescue_build import CHIP_BRANDS, PLATFORMS
 from rescue_goal_contract import enum, STRING, INTEGER, CONTRACT_SLOTS, slot_map
 from rescue_model_families import FAMILIES, CPU_PATTERN, GPU_PATTERN, norm, says_model
@@ -110,16 +110,11 @@ def session_view(turns, panel=None, pending=None):
 
 
 def checked_question(value, question, secret):
-    msg = checked_message(value, secret=secret)
-    if not msg or len(msg) < 2 or msg in question or not msg.endswith("?") or msg.count("?") != 1:
+    # Clarification may be a polite request with no question mark. A separate
+    # claim or an invented price/performance figure is not a clarification.
+    if isinstance(value, str) and re.search(r"[.!。]\s+\S", value):
         return None
-    if re.search(r"[.!。](?:\s|$)", msg):
-        return None
-    # A question can refer back to user-supplied identifiers, never invent figures.
-    tokens = r"\d+(?:[.,]\d+)*(?:\s*(?:만\s*원|원|fps|gb|w|프레임|기가))?"
-    if set(re.findall(tokens, msg.casefold())) - set(re.findall(tokens, question.casefold())):
-        return None
-    return msg
+    return checked_commentary(value, secret=secret, context=question)
 
 
 def _same_utterance(quote, question):
@@ -130,7 +125,7 @@ def _same_utterance(quote, question):
     # Permit presentation changes only in the whole utterance, never substring IDs.
     def fold(text):
         return re.sub(r"[\s‐‑–—-]+", "", text.casefold()).replace("기가", "gb")
-    return fold(quote) == fold(question)
+    return fold(quote).strip(".,!?。") == fold(question).strip(".,!?。")
 
 
 def _device_label(kind, value, question):
@@ -244,10 +239,8 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
                 excluded.discard(platform)
         if excluded != prior_excluded:
             previous["excluded_platforms"] = sorted(excluded)
-    if intent.get("preference"):
-        pref = intent["preference"]
-        if not isinstance(pref, str) or pref not in question:
-            raise error("INVALID_PREFERENCE")
+    pref = intent.get("preference")
+    if isinstance(pref, str) and pref and pref in question:
         previous["preference"] = pref
     execution = intent.get("execution")
     if execution not in (None, "estimate", "delegate"):
@@ -272,10 +265,13 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
     inventory = intent.get("inventory", "unchanged")
     if inventory not in ("none", "include_missing", "unchanged"):
         raise error("INVALID_INVENTORY")
+    if inventory == "none" and isinstance(intent.get("facts"), dict) and "owned" in intent["facts"].values():
+        inventory = "include_missing"
     if inventory == "none":
         previous.pop("delegated_inventory", None)
         if previous.get("owned_inventory"):
-            previous["reuse"] = {**previous.get("reuse", {}), **dict.fromkeys(previous["owned_inventory"], "exclude")}
+            # Completing the inventory does not revoke an existing reuse constraint.
+            previous["allow_missing_purchases"] = True
         previous.update(inventory_confirmed=True, awaiting_inventory=False)
     if inventory == "include_missing" and action != "diagnose":
         declared = patch.get("owned_inventory") or {}
@@ -311,6 +307,19 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
                 and value == previous["owned_inventory"][kind] and not _same_utterance(quote, question)):
             # Repetition of an existing fact is not a new ownership claim.
             continue
+        if fact == "owned" and not _device_label(kind, value, question):
+            family = quoted_family(kind, question)
+            # Repeated session descriptions are not updates. A missing or paraphrased
+            # echo of an unresolved model must not stall a delegated purchase.
+            if (not family and previous.get("owned_inventory", {}).get(kind) == "unknown"
+                    and previous.get("reuse", {}).get(kind) != "required"
+                    and (previous.get("allow_missing_purchases") or previous.get("execution") == "delegate")
+                    and not _device_label(kind, quote, question)):
+                continue
+            if family:
+                reported[kind] = family
+                patch.setdefault("owned_inventory", {})[kind] = "unknown"
+                continue
         if kind not in owners or not _same_utterance(quote, question):
             if fact == "withdrawn":
                 unresolved.append(kind)
@@ -373,8 +382,19 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
                                       quoted_family(kind, quote) or "모델 미확인")
                 value = "unknown"
         patch.setdefault("owned_inventory", {})[kind] = value
-    if owners.keys() - facts.keys():
-        raise error("INVALID_OWNERSHIP")
+    # Some responses fill the ownership field but omit its redundant fact tag.
+    # Intake can retain a grounded label only. Never authorize a free SKU here.
+    for kind in owners.keys() - facts.keys():
+        if kind in previous.get("owned_inventory", {}) or owners[kind] is None:
+            continue
+        label = _device_label(kind, owners[kind], question) or quoted_family(kind, question)
+        if (label and inventory != "none" and
+                (session.get("need") in ("inventory", "remaining_inventory", "part_model")
+                 or _same_utterance(quotes.get(kind), question))):
+            reported[kind] = label
+            patch.setdefault("owned_inventory", {})[kind] = "unknown"
+        else:
+            unresolved.append(kind)
     if patch.get("owned_inventory"):
         previous["confirmed_parts"] = {
             k: v for k, v in previous.get("confirmed_parts", {}).items() if k not in patch["owned_inventory"]
@@ -385,7 +405,7 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
                  "storage":"저장장치", "psu":"전원 장치", "case":"케이스"}
         missing = ", ".join(names[k] for k in unresolved)
         return patch, previous, dict(needs="constraint", unresolved=unresolved, message=(
-            f"{missing}을 이번 컴퓨터에 다시 쓰실 건가요? 쓰실 거라면 제품에 적힌 이름을 알려주세요."))
+            f"이번 컴퓨터에 다시 쓸 부품이 {missing} 맞나요? 쓰실 거라면 제품에 적힌 이름을 알려주세요."))
     if action in ("search", "diagnose"):
         if action == "search" and not previous.get("awaiting_search"):
             raise error("INVALID_SEARCH_CONSENT")
@@ -426,7 +446,7 @@ def apply_intent(intent, raw, previous, question, market, session, error, secret
         return patch, previous, dict(event="cancel")
     if action == "ask":
         wording = intent.get("question")
-        if isinstance(wording, str) and wording.count("?") == 1:
+        if isinstance(wording, str):
             wording = re.split(r"[.!。]\s+", wording)[-1].strip()
         msg = checked_question(wording, question, secret)
         need = intent.get("need")

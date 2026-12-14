@@ -130,7 +130,7 @@ class GeneralDiagnosisTests(unittest.TestCase):
                                    ask_about_inventory=True)
                 self.assertEqual(result["needs"], "budget")
                 self.assertEqual(result["goal"]["game_id"], "pubg")
-                expected = query if request == question else "컴퓨터에 얼마까지 쓰실 생각인가요?"
+                expected = query if request == question else "예산을 알려주세요."
                 self.assertEqual(result["message"], expected)
                 self.assertEqual(result["calls"], 2)
                 self.assertEqual(result["goal_validation_errors"][0]["code"], "INVALID_REGISTERED_GAME_FALLBACK")

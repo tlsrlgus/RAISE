@@ -164,7 +164,8 @@ class IndividualListingTests(unittest.TestCase):
         self.assertEqual(result["status"], "NEEDS_INFO")
         self.assertFalse(result["rows"])
         self.assertIsNone(result["budget_comparison"])
-        self.assertTrue(any("DirectX Feature Level 11_0" in check
+        self.assertIn("DirectX Feature Level 11_0", result["os_scenario"])
+        self.assertFalse(any("DirectX Feature Level 11_0" in check
                             for b in result["blockers"] for check in b["checks"]))
         self.assertTrue(result["requirement_evidence"])
         facts = result["game_requirements"][0]
@@ -203,12 +204,13 @@ class IndividualListingTests(unittest.TestCase):
             comparison = reply["budget_comparison"]
             self.assertGreater(comparison["gap"], 0)
             calls = client.call_count
-            app.button(key="condition_no_0_0").click().run()
+            from test_testlist import decide_conditions
+            decide_conditions(app)
             self.assertEqual(client.call_count, calls)
             self.assertEqual(app.session_state.goal["budget_krw"], 10000)
             self.assertNotIn("quote", app.session_state)
             app.chat_input[0].set_value(q).run()
-            app.button(key="condition_yes_2_0").click().run()
+            decide_conditions(app, 0)
             self.assertFalse(app.exception)
             revised = app.session_state.turns[-1][1]
             self.assertEqual(revised["goal"]["budget_krw"], comparison["total"])

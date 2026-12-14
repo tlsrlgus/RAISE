@@ -17,10 +17,10 @@ PARTS = {"cpu":"cpus", "gpu":"gpus", "board":"motherboards", "ram":"ram",
          "storage":"storage", "psu":"psus", "case":"cases"}
 
 
-def load_tables(root=ROOT):
+def load_tables(root=ROOT, *, components_only=False):
     manifest = json.loads((root / "data/manifest.json").read_text(encoding="utf-8"))
     return {name:pd.read_csv(root / "data" / f"{name}.csv", keep_default_na=False)
-            for name in manifest["tables"]}
+            for name in manifest["tables"] if not components_only or name != "used_pcs"}
 
 
 def allocate_connectors(gpu, psu):
@@ -124,8 +124,9 @@ def evaluate(tables, pc_id, upgrades=None, game=None, level="recommended", budge
     return dict(status=status, total_krw=total, checks=checks, scope="synthetic_dataset_only")
 
 
-def audit(root=ROOT):
-    tables = load_tables(root)
+def audit(root=ROOT, *, tables=None):
+    if tables is None:
+        tables = load_tables(root)
     manifest = json.loads((root / "data/manifest.json").read_text(encoding="utf-8"))
     errors = []
     source_ids = set(tables["sources"].source_id)
@@ -143,30 +144,34 @@ def audit(root=ROOT):
                 numeric = pd.to_numeric(known, errors="coerce")
                 if numeric.isna().any() or (numeric < 0).any() or (numeric % 1 != 0).any():
                     errors.append(f"{name}.{col}: invalid nonnegative integer")
-    pcs = tables["used_pcs"]
-    for category, name in PARTS.items():
-        col = category + "_id"
-        known = pcs[col] != "unknown"
-        if not pcs.loc[known, col].isin(tables[name][col]).all():
-            errors.append(f"used_pcs.{col}: broken reference")
+    pcs = tables.get("used_pcs")
+    if pcs is not None:
+        for category, name in PARTS.items():
+            col = category + "_id"
+            known = pcs[col] != "unknown"
+            if not pcs.loc[known, col].isin(tables[name][col]).all():
+                errors.append(f"used_pcs.{col}: broken reference")
     ram = tables["ram"]
     if (ram.total_gb != ram.module_count * ram.module_gb).any():
         errors.append("ram: inconsistent kit capacity")
     for path, digest in manifest["sha256"].items():
+        if pcs is None and path == "data/used_pcs.csv":
+            continue
         if hashlib.sha256((root / path).read_bytes()).hexdigest() != digest:
             errors.append(f"{path}: hash mismatch")
     initial_unknown = []
-    # One snapshot per audit. A price or inventory update always rebuilds these indexes.
-    keys = {name: category + "_id" for category, name in PARTS.items()}
-    keys["used_pcs"] = "pc_id"
-    indexes = {name: tables[name].set_index(key).to_dict("index") for name, key in keys.items()}
-    for pc_id in pcs.pc_id:
-        result = evaluate(tables, pc_id, indexes=indexes)
-        failures = [name for name, status in result["checks"].items() if status == "FAIL" and name != "availability"]
-        if failures:
-            errors.append(f"{pc_id}: initial hardware mismatch {failures}")
-        if "UNKNOWN" in result["checks"].values():
-            initial_unknown.append(pc_id)
+    if pcs is not None:
+        # One snapshot per audit. A price or inventory update always rebuilds these indexes.
+        keys = {name: category + "_id" for category, name in PARTS.items()}
+        keys["used_pcs"] = "pc_id"
+        indexes = {name: tables[name].set_index(key).to_dict("index") for name, key in keys.items()}
+        for pc_id in pcs.pc_id:
+            result = evaluate(tables, pc_id, indexes=indexes)
+            failures = [name for name, status in result["checks"].items() if status == "FAIL" and name != "availability"]
+            if failures:
+                errors.append(f"{pc_id}: initial hardware mismatch {failures}")
+            if "UNKNOWN" in result["checks"].values():
+                initial_unknown.append(pc_id)
     support = tables["game_hardware_support"]
     # The legacy matrix covers the game/profile pairs defined in the reviewed rules.
     pairs = {(scope["game_id"], scope["target_level"]) for rule in json.loads(
@@ -196,7 +201,7 @@ def audit(root=ROOT):
         errors.append(f"games: {exc}")
         game_counts = {}
     return dict(game_counts=game_counts, dataset_version=manifest["dataset_version"], tables={n:len(t) for n,t in tables.items()},
-                available_pcs=int(pcs.availability.eq("available").sum()),
+                available_pcs=int(pcs.availability.eq("available").sum()) if pcs is not None else None,
                 initial_hardware_unknown=initial_unknown, errors=errors)
 
 
