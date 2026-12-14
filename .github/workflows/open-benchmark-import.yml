@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m scripts.probe_open_benchmarks
       - run: python -m scripts.import_open_benchmarks
       - run: python -m unittest discover -s tests -p test_benchmark_lookup.py
       - run: python -m unittest discover -s tests -p test_open_benchmark_snapshot.py
