@@ -59,6 +59,9 @@ def records(o):
     if isinstance(o,list):
         for i in o: yield from records(i)
         return
+    if isinstance(o,dict) and isinstance(o.get("data"),list):
+        yield from records(o["data"])
+        return
     d=unwrap(o)
     if not d: return
     v=d.get("blender_version")
@@ -82,9 +85,12 @@ def records(o):
         if not isinstance(b,dict): continue
         scene=b.get("scene") or d.get("scene")
         if isinstance(scene,dict): scene=scene.get("name")
-        stats=b.get("stats") or b.get("statistics") or b
+        stats=b.get("stats") or b.get("statistics") or d.get("stats") or b
         if not isinstance(stats,dict): continue
         score=stats.get("samples_per_minute")
+        if score is None:
+            try: score=60*float(stats["number_of_samples"])/float(stats["time_for_samples"])
+            except (KeyError,TypeError,ValueError,ZeroDivisionError): pass
         if scene not in ("monster","junkshop","classroom"): continue
         try: score=float(score)
         except (TypeError,ValueError): continue
@@ -105,6 +111,10 @@ def full(date):
                         try: obj=json.loads(line)
                         except (ValueError,UnicodeError): continue
                         if n==0: print("First snapshot keys:",list(obj)[:30] if isinstance(obj,dict) else type(obj).__name__,flush=True)
+                        if n==0 or ("4.5.0" in str(obj) and not getattr(full,"printed",False)):
+                            d=unwrap(obj)
+                            print("Snapshot sample:",repr({k:v for k,v in d.items() if k in ("blender_version","device_info","benchmark","scene","stats","results","device_name","device_type","data")})[:4500],flush=True)
+                            if "4.5.0" in str(obj): full.printed=True
                         n+=1
                         for kind,name,backend,scene,score in records(obj):
                             values[kind,name,backend,scene].append(score)
