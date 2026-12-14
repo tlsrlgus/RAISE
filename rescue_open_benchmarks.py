@@ -4,15 +4,14 @@ import math
 import re
 from collections import defaultdict
 
-LICENSE = "CC BY 4.0"
-LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
-SOURCE_URL = "https://fpshq.com/en/api-docs/"
-RANKING_URLS = {kind: f"https://fpshq.com/en/data/{kind}-rating/" for kind in ("cpu", "gpu")}
+LICENSE = "CC0-1.0"
+LICENSE_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
+SOURCE_URL = "https://opendata.blender.org/"
 
 
 def source(kind):
-    return dict(title=f"Source: FPSHQ · {'CPU Gaming Score' if kind == 'cpu' else 'GPU Bench Score'} (CC BY 4.0)",
-                url=RANKING_URLS[kind], location="공개 게임 성능 지표 / FPSHQ API 및 순위표",
+    return dict(title="Blender Open Data 4.5.0 · " + kind.upper() + " (CC0)",
+                url=SOURCE_URL, location="Blender 4.5.0 장면 렌더링 실측 점수",
                 source_kind="independent_benchmark", checked_date="2026-12-14")
 
 

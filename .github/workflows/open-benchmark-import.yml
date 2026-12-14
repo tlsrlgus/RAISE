@@ -4,6 +4,7 @@ on:
     branches: [benchmark-cc0-replacement]
     paths:
       - scripts/import_open_benchmarks.py
+      - rescue_open_benchmarks.py
       - .github/workflows/open-benchmark-import.yml
   workflow_dispatch:
 permissions:
