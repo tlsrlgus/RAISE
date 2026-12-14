@@ -1,4 +1,4 @@
-"""CPU comparison regressions with a synthetic benchmark fixture and real snapshots."""
+"""CPU comparison regressions with a test fixture and open benchmark snapshots."""
 import unittest
 from copy import copy
 from rescue_build import AssemblyMarket
@@ -10,7 +10,7 @@ class CpuPerformanceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.market = AssemblyMarket()
 
-    def test_real_sample_both_metrics_and_retrieval(self):
+    def test_real_sample_gaming_score_and_retrieval(self):
         market = self.market
         pid = "league_of_legends.recommended"
         cpu = next(k for k, row in market.catalog["cpu"].items() if row["model"] == "AMD Ryzen 5 5600")
@@ -33,12 +33,12 @@ class CpuPerformanceTests(unittest.TestCase):
                        cpu=["Reference 100"], gpu=[], ram_gb=8)
         library.profiles = {profile["id"]: profile}
         def score(model, single, multi):
-            return dict(model=model, single=single, multi=multi, snapshot="2026-12-14",
-                        url="https://www.cpubenchmark.net/compare/")
+            return dict(model=model, score=single, snapshot="2026-12-14",
+                        url="https://fpshq.com/en/data/cpu-rating/")
         library.cpu_scores = {"reference100": score("Reference 100", 100, 1000),
                               "sample100": score("Sample 100", 110, 1100),
-                              "sample200": score("Sample 200", 109, 5000),
-                              "sample300": score("Sample 300", 500, 1099)}
+                              "sample200": score("Sample 200", 99, 5000),
+                              "sample300": score("Sample 300", 99, 1099)}
         catalog = dict(cpu={key: {"model": name} for key, name in (
             ("same", "Reference 100"), ("fast", "Sample 100"), ("single", "Sample 200"),
             ("multi", "Sample 300"), ("unknown", "Unlisted 900"), ("suffix", "Sample 100U"))},

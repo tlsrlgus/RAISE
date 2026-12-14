@@ -50,3 +50,7 @@ CSV 지시문 무시·미등록 키 거부 테스트는 데이터 QA만 검증�
 
 ## 2026-12-12 증강 데이터
 기존 스냅샷에 증강 가상 사양과 가상 성능 분류를 추가했습니다. 데이터·실제 사양·성능 판정 범위와 재현 절차는 [EXPANSION.md](EXPANSION.md)를 확인하세요. 앞의 수치와 정책은 증강 전 스냅샷에 해당합니다.
+
+## 공개 성능 지표 교체
+
+`open_benchmarks.csv`는 FPSHQ 공식 공개 순위표 및 API에서 수집한 CPU Gaming Score와 GPU Bench Score를 저장한다. 가상 매물 데이터와 분리하며 임의의 성능 점수를 생성하지 않는다. [출처: FPSHQ](https://fpshq.com/en/data/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CPU/GPU 외 기존 사양 및 게임 요구 조건은 계속 사용한다. `python -m scripts.import_open_benchmarks`로 갱신한다.

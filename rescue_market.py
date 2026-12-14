@@ -63,15 +63,15 @@ class ComponentCatalog:
                 source = self.games.gpu_source
                 self.sources["SRC_G3D"] = source
                 self.rules[comparison] = dict(rule, rule_id=comparison, source_id="SRC_G3D",
-                    location=source["location"], unit="G3D Mark",
-                    value="1,000점 단위 구간으로 비교. 후보 하한이 기준 상한보다 10% 이상 높을 때만 성능 대안으로 사용. 게임별 FPS 보장 제외.")
+                    location=source["location"], unit="FPSHQ GPU Bench Score",
+                    value="FPSHQ 게임 성능 점수가 공식 GPU 대안 이상이고 요구 VRAM을 충족하면 일반 성능 대안으로 사용한다. 실측 FPS 프로필은 별도 적용한다.")
 
             if (cpu_comparison := self.games.cpu_comparison_rule(rid)) in chunk[2]:
                 source = self.games.cpu_source
                 self.sources["SRC_CPU_MARK"] = source
                 self.rules[cpu_comparison] = dict(rule, rule_id=cpu_comparison, source_id="SRC_CPU_MARK",
-                    location=source["location"], unit="CPU Mark / Single Thread",
-                    value="동일 공식 CPU 대안의 싱글·멀티스레드 점수를 모두 10% 이상 넘길 때만 일반 성능 대안으로 인정. FPS·실측 프로필 대체 금지.")
+                    location=source["location"], unit="FPSHQ CPU Gaming Score",
+                    value="FPSHQ Gaming Score가 공식 CPU 대안 이상이면 일반 성능 대안으로 인정한다. 실측 FPS 프로필은 별도 적용한다.")
         for row in self.games.performance_advice:
             self.sources[row["source_id"]] = {key: row[key] for key in
                 ("title", "url", "location", "source_kind", "checked_date")}

@@ -1,4 +1,5 @@
-"""Read-only benchmark lookup. Never establishes a purchase or physical SKU."""
+"""Read-only exact-model retrieval of open benchmark evidence."""
+from rescue_open_benchmarks import gpu_values
 
 
 def lookup_label(library, kind, label, keys_for, profile_id=None):
@@ -13,42 +14,27 @@ def lookup_label(library, kind, label, keys_for, profile_id=None):
         sample = library.cpu_scores.get(key)
         if not sample:
             return None
-        text = (f"{sample['model']}의 PassMark 싱글스레드 점수는 {sample['single']:,}, "
-                f"CPU Mark는 {sample['multi']:,}점이에요({sample['snapshot']} 자료).")
-        if profile:
-            for reference, ref in library.cpu_references(profile):
-                if all(sample[k] * 10 >= ref[k] * 11 for k in ("single", "multi")):
-                    text += f" 두 지표가 공식 비교 모델 {reference}보다 10% 이상 높아요."
-                    break
+        score = sample["score"]
+        text = f"{sample['model']}의 FPSHQ 게임 성능 점수는 {score:,}점이에요."
+        refs = [(name, row["score"]) for name, row in library.cpu_references(profile)] if profile else []
         source = dict(rule_id="SRC_CPU_MARK", title=library.cpu_source["title"],
                       url=sample["url"], location=library.cpu_source["location"])
     else:
-        bands = library.gpu_bands
-        # A full variant must match its own sample. A bare chip may cover several
-        # capacities: report the observed range, never select a physical variant.
-        sample_keys = [key] if key in bands else []
-        if not key.endswith("gb"):
-            sample_keys.extend(name for name in bands
-                               if name.startswith(key) and name.endswith("gb")
-                               and name[len(key):-2].isdigit())
-        samples = [bands[name] for name in sample_keys]
-        if not samples:
+        values = gpu_values(library.gpu_bands, key)
+        if not values:
             return None
-        low, high = min(samples), max(samples)
-        text = (f"{label}의 PassMark G3D Mark는 등록된 모델 자료 기준 "
-                f"{low * 1000:,}~{(high + 1) * 1000 - 1:,}점 구간이에요.")
-        history = getattr(library, "gpu_history", {})
-        dates = sorted({history[name]["snapshot"] for name in sample_keys if name in history})
-        if dates:
-            text += " 일부 또는 전체 점수는 " + ", ".join(dates) + " 보관 자료예요."
-        if low != high:
-            text += " 용량 등 변형별 점수가 달라 범위로 표시했어요."
-        if profile:
-            for reference, band, _ in library.gpu_references(profile):
-                if low * 10 >= (band + 1) * 11:
-                    text += f" 등록된 점수 구간은 공식 비교 모델 {reference}보다 높아요."
-                    break
+        score = min(values)
+        upper = max(values)
+        shown = f"{score:,}점" if score == upper else f"{score:,}~{upper:,}점"
+        text = f"{label}의 FPSHQ 게임 성능 점수는 {shown}이에요."
+        refs = [(name, ref) for name, ref, _ in library.gpu_references(profile)] if profile else []
         source = dict(rule_id="SRC_G3D", title=library.gpu_source["title"],
                       url=library.gpu_source["url"], location=library.gpu_source["location"])
-    text += " 종합 성능 참고 자료이며 실제 FPS, 메모리·장착·전원 조건이나 구매 가능 여부를 확정하지 않아요."
+    if refs:
+        label_ref, ref = min(refs, key=lambda r: r[1])
+        if score >= ref:
+            text += f" 공식 비교 모델 {label_ref}({ref:,}점) 이상의 성능으로 판단돼요."
+        else:
+            text += f" 공식 비교 모델 {label_ref}({ref:,}점)보다 점수가 낮아요."
+    text += " 출처: FPSHQ (CC BY 4.0)."
     return dict(text=text, source=source)

@@ -37,13 +37,9 @@
 
 공식 최소·권장 사양, 그래픽 설정별 공식 프로필, 미확인 하드웨어 조건은 게임별로 확인할 수 있습니다. 게임별 FPS 수치는 공식 문서의 목표를 표시합니다. [게임 데이터](data/games)
 
-게임사가 적은 그래픽카드와 다른 모델도 [PassMark G3D Mark](https://www.videocardbenchmark.net/gpu_list.php)의 데스크톱 성능 구간을 비교해 대안으로 찾습니다. 이 비교는 일반 사양의 성능 추정이며 게임별 FPS를 보증하지 않습니다. 수치가 비슷하거나 근거가 없으면 판단을 보류합니다. 적용 조건은 [SPEC](SPEC.md)에 정리했습니다.
 
-일반 최소·권장 프로필에서는 [PassMark CPU Mark 및 Single Thread Rating](https://www.cpubenchmark.net/compare/)의 검토된 모델 표본도 비교합니다. 메모리와 저장장치는 TechSpot 실제 게임 실험을 참고하되 다른 제품의 실측값으로 전용하거나 견적을 차단하지 않습니다. 측정 시점·원문 링크는 `data/cpu_performance.json`, `data/component_performance_context.json`에 있습니다.
 
-CPU Mega List 기반 보관 데이터(2026-11-25) 6,821행과 GPU 보관 데이터(2025-06-13) 2,702행의 모델·점수·출처를 별도 CSV에 기록합니다. 기존 GPU 구간을 보존하고, 단일 CPU의 두 유효 지표 및 중복 없는 GPU 모델을 견적 비교에 연결합니다. 데이터 시점·제외 내역·외부 원본은 `records/passmark_snapshot_20261214.md`를 참고하세요. 실제 부품 사양이나 매물의 신규 등록을 의미하지 않습니다.
 
-추가 사용 권한을 확보한 CPU 점수 CSV는 `python scripts/import_cpu_performance.py scores.csv --authorized`로 일괄 반영합니다. 입력 열은 model,single,multi,snapshot,url입니다. 로컬 전용 데이터는 Git에서 제외하며 공개 배포에는 별도 이용 권한을 확인해야 합니다.
 
 견적은 부품의 표시 용량과 하드웨어 호환성을 확인합니다. 설치할 Windows 버전과 빌드, 보안 기능 설정, 실제 남은 공간 등은 별도로 확인해야 합니다. 견적이 나와도 게임 실행이나 최저가가 보장되지는 않습니다. [실측과 검증 범위](records/structural_validation_20261214.md)를 참고하세요.
 
@@ -295,3 +291,7 @@ AI가 생성한 결과에는 오류가 있을 수 있으며, 실제 구매 전 �
 *From a cheaper listing to a smarter decision.*
 
 </div>
+
+## 공개 성능 벤치마크
+
+Source: [FPSHQ CPU Gaming Score](https://fpshq.com/en/data/cpu-rating/), [FPSHQ GPU Bench Score](https://fpshq.com/en/data/gpu-rating/) 및 [전체 API](https://fpshq.com/en/api-docs/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 원본 공개 지표를 `python -m scripts.import_open_benchmarks`로 받아 오프라인 RAG용 `data/open_benchmarks.csv`를 생성합니다. 실측 FPS 자체가 아니라 벤치마크 기반 게임 성능 지표입니다. 모델별 출처·수집일·라이선스를 유지합니다. PassMark 원본 및 파생 표는 현재 코드에서 제외합니다. 메모리·저장장치의 요구 용량·규격·호환성은 기존 자료와 실제 게임 실험 참고를 활용합니다.
