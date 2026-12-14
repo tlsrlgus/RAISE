@@ -32,7 +32,8 @@ def clean(name,kind):
     return " ".join(s.split())
 
 def row(kind,name,score,backend,count,url,date):
-    score=float(score)
+    try: score=float(score)
+    except (ValueError,TypeError): return None
     if kind not in ("cpu","gpu") or not name or not math.isfinite(score) or score<=0:
         return None
     return dict(kind=kind,model=clean(name,kind),score=round(score,3),memory_gb="",segment="",
