@@ -53,4 +53,4 @@ CSV 지시문 무시·미등록 키 거부 테스트는 데이터 QA만 검증�
 
 ## 공개 성능 지표 교체
 
-`open_benchmarks.csv`는 FPSHQ 공식 공개 순위표 및 API에서 수집한 CPU Gaming Score와 GPU Bench Score를 저장한다. 가상 매물 데이터와 분리하며 임의의 성능 점수를 생성하지 않는다. [출처: FPSHQ](https://fpshq.com/en/data/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CPU/GPU 외 기존 사양 및 게임 요구 조건은 계속 사용한다. `python -m scripts.import_open_benchmarks`로 갱신한다.
+`open_benchmarks.csv`는 Blender Open Data 4.5.0 실측 렌더링 점수(CC0)를 저장한다. 원본 데이터의 장면별 중앙값 합계이며, CPU/GPU 각각 비교한다. 초기 집계는 CPU GPU Match의 CC0 공개 표를 사용하며, `python -m scripts.import_open_benchmarks --full`은 공식 원본 전체를 직접 집계한다. 게임 FPS와 다른 지표이다. 기존 RAM·저장장치 사양 및 게임 조건은 유지한다.

@@ -294,4 +294,4 @@ AI가 생성한 결과에는 오류가 있을 수 있으며, 실제 구매 전 �
 
 ## 공개 성능 벤치마크
 
-Source: [FPSHQ CPU Gaming Score](https://fpshq.com/en/data/cpu-rating/), [FPSHQ GPU Bench Score](https://fpshq.com/en/data/gpu-rating/) 및 [전체 API](https://fpshq.com/en/api-docs/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 원본 공개 지표를 `python -m scripts.import_open_benchmarks`로 받아 오프라인 RAG용 `data/open_benchmarks.csv`를 생성합니다. 실측 FPS 자체가 아니라 벤치마크 기반 게임 성능 지표입니다. 모델별 출처·수집일·라이선스를 유지합니다. PassMark 원본 및 파생 표는 현재 코드에서 제외합니다. 메모리·저장장치의 요구 용량·규격·호환성은 기존 자료와 실제 게임 실험 참고를 활용합니다.
+Source: [Blender Open Data](https://opendata.blender.org/download/) (CC0 1.0), [CPU GPU Match CC0 aggregate](https://cpugpumatch.com/benchmarks/sources/). `python -m scripts.import_open_benchmarks`는 실제 4.5.0 렌더링 측정치를 저장한다. `--full`은 공식 전체 원본을 직접 집계한다. 모델별 버전·백엔드·표본 수·출처를 기록한다. 렌더링은 게임 FPS와 별개이며 상대 성능 참고 지표로 사용한다. PassMark 표는 제외한다.

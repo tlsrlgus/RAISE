@@ -11,13 +11,12 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m scripts.probe_open_benchmarks
       - run: python -m scripts.import_open_benchmarks
       - run: python -m unittest discover -s tests -p test_benchmark_lookup.py
       - run: python -m unittest discover -s tests -p test_open_benchmark_snapshot.py
@@ -25,7 +24,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/open_benchmarks.csv
-          if ! git diff --cached --quiet; then
-            git commit -m "Import licensed FPSHQ benchmark snapshot"
-            git push
-          fi
+          git diff --cached --quiet || git commit -m "Import validated CC0 Blender benchmark snapshot"
+          git push
+      - run: python -m scripts.import_open_benchmarks --full
+      - run: python -m unittest discover -s tests -p test_open_benchmark_snapshot.py
+      - run: |
+          git add data/open_benchmarks.csv
+          git diff --cached --quiet || git commit -m "Expand CC0 benchmarks from official Blender raw snapshot"
+          git push

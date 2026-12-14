@@ -24,6 +24,12 @@ def gpu_values(scores, key):
     if not key.endswith("gb"):
         values.extend(v for k, v in scores.items()
                       if k.startswith(key) and re.fullmatch(r"\d+gb", k[len(key):]))
+    if not values and key.endswith("gb"):
+        base = re.sub(r"\d+gb$", "", key)
+        # Only fall back to a known exact chip when its model prefix is unique.
+        matches = [k for k in scores if key.startswith(k) and re.fullmatch(r"\d+gb", key[len(k):])]
+        if len(matches) == 1 and key.startswith(("gtx","rtx","rx","arc","radeon")):
+            values = [scores[matches[0]]]
     return values
 
 

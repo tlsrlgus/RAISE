@@ -1,4 +1,4 @@
-"""Download openly licensed FPSHQ rankings and paginated catalog; write compact offline RAG table."""
+"""Import actual CC0 Blender Open Data measurements, never synthetic scores."""
 import argparse
 import csv
 import datetime
@@ -6,129 +6,140 @@ import io
 import json
 import math
 import re
-import time
+import statistics
+import tempfile
+import zipfile
+import shutil
+from collections import defaultdict, Counter
 from pathlib import Path
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "https://fpshq.com"
-LICENSE = "CC BY 4.0"
-FIELDS = ("kind","model","score","memory_gb","segment","snapshot","source_url","license")
+AGG = "https://cpugpumatch.com/benchmarks/cpugpumatch-blender-aggregates.csv"
+ARCHIVE = "https://opendata.blender.org/snapshots/opendata-latest.zip"
+VERSION = "4.5.0"
+FIELDS = ("kind","model","score","memory_gb","segment","snapshot","source_url","license","version","backend","sample_count","raw_model")
 
+def request(url):
+    return urlopen(Request(url, headers={"User-Agent":"PC-RESCUE academic CC0 benchmark importer/1.0"}), timeout=90)
 
-def get(url):
-    if urlsplit(url).hostname != "fpshq.com":
-        raise ValueError("Unexpected source")
-    req = Request(url, headers={"User-Agent": "PC-RESCUE academic open-data importer/1.0",
-                                "Accept": "application/json,text/csv,*/*"})
-    for attempt in range(3):
-        try:
-            with urlopen(req, timeout=30) as response:
-                return response.read(8_000_001).decode("utf-8-sig")
-        except (HTTPError, OSError) as exc:
-            if attempt == 2:
-                raise
-            time.sleep(4 * (attempt + 1))
+def clean(name,kind):
+    s = re.sub(r"\((?:R|TM)\)|[®™]","",name,flags=re.I)
+    s = re.sub(r"\s+CPU(?:\s+@.*)?$","",s,flags=re.I)
+    s = re.sub(r"\s+@.*$","",s)
+    s = re.sub(r"\s+\d+[- ]Core(?:\s+Processor)?$","",s,flags=re.I)
+    s = re.sub(r"\s+(?:Processor|Graphics Device)$","",s,flags=re.I)
+    return " ".join(s.split())
 
+def row(kind,name,score,backend,count,url,date):
+    score=float(score)
+    if kind not in ("cpu","gpu") or not name or not math.isfinite(score) or score<=0:
+        return None
+    return dict(kind=kind,model=clean(name,kind),score=round(score,3),memory_gb="",segment="",
+                snapshot=date,source_url=url,license="CC0-1.0",version=VERSION,backend=backend,sample_count=count,raw_model=name)
 
-def items(payload, kind):
-    if isinstance(payload, list):
-        return payload
-    if isinstance(payload, dict):
-        for key in (kind + "s", "items", "results", "data", "rows", "catalog"):
-            if key in payload:
-                try:
-                    return items(payload[key], kind)
-                except ValueError:
-                    pass
-    raise ValueError("No catalog rows in API response")
+def curated(date):
+    with request(AGG) as f:
+        rows=list(csv.DictReader(io.StringIO(f.read().decode("utf-8-sig"))))
+    out=[]
+    for r in rows:
+        if r["blender_version"]==VERSION:
+            item=row(r["device_type"].lower(),r["name"],r["median_samples_per_minute"],r["backend"],int(r["sample_size"]),AGG,date)
+            if item: out.append(item)
+    print("Curated source:",len(out),"backend/model records",flush=True)
+    return out
 
+def unwrap(o):
+    if not isinstance(o,dict): return None
+    if "data" in o and isinstance(o["data"],dict): return o["data"]
+    return o
 
-def parse_row(raw, kind, url, snapshot):
-    if not isinstance(raw, dict):
+def records(o):
+    if isinstance(o,list):
+        for i in o: yield from records(i)
         return
-    model = next((raw.get(k) for k in (kind, "name", "model", "title", "full_name") if isinstance(raw.get(k), str) and raw[k].strip()), None)
-    if not model:
-        return
-    score_key = "gaming_score" if kind == "cpu" else "bench_score"
-    score = raw.get(score_key)
-    try:
-        score = float(str(score).replace(" ", "").replace(",", ""))
-    except (ValueError, TypeError):
-        return
-    if not math.isfinite(score) or score <= 0:
-        return
-    memory = raw.get("memory_gb", raw.get("vram_gb", "")) if kind == "gpu" else ""
-    try:
-        memory = str(int(float(memory))) if float(memory).is_integer() and float(memory) > 0 else ""
-    except (ValueError, TypeError, OverflowError):
-        memory = ""
-    segment = str(raw.get("segment", raw.get("type", "")) or "")
-    if segment.lower() in ("laptop", "mobile", "notebook") and not re.search(r"laptop|mobile|notebook|[0-9]m\b", model, re.I) and kind == "gpu":
-        model += " Laptop GPU"
-    return dict(kind=kind, model=model.strip(), score=int(score) if score.is_integer() else score,
-                memory_gb=memory, segment=segment, snapshot=snapshot, source_url=url, license=LICENSE)
+    d=unwrap(o)
+    if not d: return
+    v=d.get("blender_version")
+    if isinstance(v,dict): v=v.get("version") or v.get("name")
+    if str(v)!=VERSION: return
+    info=d.get("device_info") or {}
+    backend=d.get("device_type") or info.get("device_type") or info.get("compute_device_type")
+    devices=info.get("compute_devices") or info.get("devices") or []
+    name=d.get("device_name") or info.get("device_name")
+    if not name and isinstance(devices,list):
+        if len(devices)!=1: return
+        dev=devices[0]
+        if isinstance(dev,dict): name=dev.get("name") or dev.get("device_name")
+    if not isinstance(name,str) or not isinstance(backend,str): return
+    kind="cpu" if backend.upper()=="CPU" else "gpu"
+    if backend.upper() not in ("CPU","CUDA","OPTIX","HIP","METAL","ONEAPI","OPENCL"): return
+    bench=d.get("benchmark") or d.get("benchmarks") or d.get("results") or d
+    if isinstance(bench,dict): bench=[bench]
+    if not isinstance(bench,list): return
+    for b in bench:
+        if not isinstance(b,dict): continue
+        scene=b.get("scene") or d.get("scene")
+        if isinstance(scene,dict): scene=scene.get("name")
+        stats=b.get("stats") or b.get("statistics") or b
+        if not isinstance(stats,dict): continue
+        score=stats.get("samples_per_minute")
+        if scene not in ("monster","junkshop","classroom"): continue
+        try: score=float(score)
+        except (TypeError,ValueError): continue
+        if math.isfinite(score) and score>0: yield kind,name,backend.upper(),scene,score
 
-
-def download(kind, snapshot):
-    rows = []
-    ranking_url = f"{BASE}/data/{kind}-rating.csv"
-    try:
-        csv_rows = list(csv.DictReader(io.StringIO(get(ranking_url))))
-        rows.extend(filter(None, (parse_row(r, kind, f"{BASE}/en/data/{kind}-rating/", snapshot) for r in csv_rows)))
-        print(kind, "ranking rows", len(rows), flush=True)
-    except Exception as exc:
-        print(kind, "ranking unavailable:", str(exc), flush=True)
-    seen_pages = set()
-    for page in range(1, 81):
-        url = f"{BASE}/api/v1/{kind}s?page={page}&per_page=100"
-        try:
-            raw = items(json.loads(get(url)), kind)
-        except Exception as exc:
-            print(kind, "API stopped at page", page, str(exc), flush=True)
-            break
-        signature = json.dumps(raw, sort_keys=True)
-        if not raw or signature in seen_pages:
-            break
-        seen_pages.add(signature)
-        count = len(rows)
-        rows.extend(filter(None, (parse_row(r, kind, url, snapshot) for r in raw)))
-        print(kind, "page", page, "scored", len(rows)-count, flush=True)
-        if len(raw) < 100:
-            break
-        time.sleep(2.2)
-    # Ranking and catalog can overlap. Prefer explicit named ranking rows, preserve distinct VRAM variants.
-    unique = {}
-    for row in rows:
-        key = (re.sub(r"[^a-z0-9+]", "", row["model"].lower()), row["memory_gb"])
-        unique.setdefault(key, row)
-    return list(unique.values())
-
+def full(date):
+    values=defaultdict(list); n=0
+    with tempfile.TemporaryDirectory() as td:
+        target=Path(td)/"data.zip"
+        with request(ARCHIVE) as src, target.open("wb") as dst:
+            shutil.copyfileobj(src,dst,1024*1024)
+        print("Archive bytes:",target.stat().st_size,flush=True)
+        with zipfile.ZipFile(target) as z:
+            for member in z.namelist():
+                if not member.endswith((".jsonl",".ndjson",".json")): continue
+                with z.open(member) as stream:
+                    for line in stream:
+                        try: obj=json.loads(line)
+                        except (ValueError,UnicodeError): continue
+                        if n==0: print("First snapshot keys:",list(obj)[:30] if isinstance(obj,dict) else type(obj).__name__,flush=True)
+                        n+=1
+                        for kind,name,backend,scene,score in records(obj):
+                            values[kind,name,backend,scene].append(score)
+    out=[]
+    groups={(k,m,b) for k,m,b,s in values}
+    for k,m,b in groups:
+        scenes=[values.get((k,m,b,s),[]) for s in ("monster","junkshop","classroom")]
+        if all(scenes):
+            item=row(k,m,sum(statistics.median(x) for x in scenes),b,min(map(len,scenes)),ARCHIVE,date)
+            if item: out.append(item)
+    print("Official raw rows:",n,"aggregates:",len(out),flush=True)
+    if len(out)<200: raise ValueError("Official snapshot parser produced insufficient rows")
+    return out
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "data/open_benchmarks.csv")
-    args = parser.parse_args()
-    date = datetime.date.today().isoformat()
-    rows = []
-    for kind, minimum in (("cpu", 350), ("gpu", 150)):
-        current = download(kind, date)
-        if len(current) < minimum:
-            raise SystemExit(f"{kind}: only {len(current)} scored rows, refusing incomplete snapshot")
-        rows += current
-    rows.sort(key=lambda row: (row["kind"], row["model"].casefold(), row["memory_gb"]))
-    path = args.output
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    with tmp.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
-    tmp.replace(path)
-    print(f"Saved {len(rows)} actual source index rows to {path}")
+    p=argparse.ArgumentParser()
+    p.add_argument("--full",action="store_true")
+    p.add_argument("--output",type=Path,default=ROOT/"data/open_benchmarks.csv")
+    args=p.parse_args()
+    date=datetime.date.today().isoformat()
+    rows=curated(date)
+    if args.full: rows+=full(date)
+    # One same-version representative per exact model; select fastest supported
+    # rendering backend, prefer more samples on a tie. Preserve raw backend.
+    best={}
+    for r in rows:
+        key=(r["kind"],re.sub(r"[^a-z0-9+]","",r["model"].casefold()))
+        old=best.get(key)
+        if not old or (r["score"],r["sample_count"])>(old["score"],old["sample_count"]): best[key]=r
+    rows=sorted(best.values(),key=lambda r:(r["kind"],r["model"].casefold()))
+    print("Model totals:",dict(Counter(r["kind"] for r in rows)),flush=True)
+    if len(rows)<130: raise ValueError("Insufficient validated real benchmark models")
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    temp=args.output.with_suffix(".tmp")
+    with temp.open("w",encoding="utf-8",newline="") as f:
+        w=csv.DictWriter(f,fieldnames=FIELDS); w.writeheader(); w.writerows(rows)
+    temp.replace(args.output)
 
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()

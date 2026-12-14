@@ -386,8 +386,8 @@ class ProfileChecks:
             return None
         for label, ref in self.cpu_reference_rows[pid]:
             if sample["score"] >= ref["score"]:
-                return (f"{sample['model']} 게임 성능 {sample['score']:,}점 / 기준 {label} "
-                        f"{ref['score']:,}점. Source: FPSHQ (CC BY 4.0).")
+                return (f"{sample['model']} 렌더링 성능 {sample['score']:,}점 / 기준 {label} "
+                        f"{ref['score']:,}점. Blender Open Data (CC0, 렌더링 지표).")
         return None
 
     def _gpu_comparison(self, pid, part):
@@ -405,7 +405,7 @@ class ProfileChecks:
         score = min(scores)
         for label, ref, required in self.references[pid]:
             if gb >= required and score >= ref:
-                return f"{row['gpu_chip']} 게임 성능 {score:,}점 / 기준 {label} {ref:,}점. Source: FPSHQ (CC BY 4.0)"
+                return f"{row['gpu_chip']} 렌더링 성능 {score:,}점 / 기준 {label} {ref:,}점. Blender Open Data (CC0, 렌더링 지표)"
         return None
 
     def gpu_label_comparison(self, pid, label):
