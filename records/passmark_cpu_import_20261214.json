@@ -1,0 +1,27 @@
+{
+  "raw_rows": 6821,
+  "runtime_records": 5671,
+  "previous": 35,
+  "multi_socket_excluded": 748,
+  "missing_score_excluded": 214,
+  "invalid_key_excluded": 1,
+  "ambiguous_keys": 47,
+  "catalog_unique": 167,
+  "catalog_covered": 156,
+  "uncovered": [
+    "athlon64x24200+",
+    "athlon64x26000+",
+    "phenomx49500",
+    "phenomx49950",
+    "fx4300",
+    "fx8320",
+    "fx8350",
+    "fx9590",
+    "a67400k",
+    "a87600",
+    "a107850k"
+  ],
+  "source_commit": "1615b15115a9c6f1af779451b355d7d40e20e0c3",
+  "source_snapshot": "2026-11-25",
+  "source_blob": "b5d7db13a5e9264ba51ddef175f61781bb55f7de"
+}

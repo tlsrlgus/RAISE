@@ -26,16 +26,21 @@ def lookup_label(library, kind, label, keys_for, profile_id=None):
         bands = library.gpu_bands
         # A full variant must match its own sample. A bare chip may cover several
         # capacities: report the observed range, never select a physical variant.
-        samples = [bands[key]] if key in bands else []
+        sample_keys = [key] if key in bands else []
         if not key.endswith("gb"):
-            samples.extend(band for name, band in bands.items()
-                           if name.startswith(key) and name.endswith("gb")
-                           and name[len(key):-2].isdigit())
+            sample_keys.extend(name for name in bands
+                               if name.startswith(key) and name.endswith("gb")
+                               and name[len(key):-2].isdigit())
+        samples = [bands[name] for name in sample_keys]
         if not samples:
             return None
         low, high = min(samples), max(samples)
         text = (f"{label}의 PassMark G3D Mark는 등록된 모델 자료 기준 "
                 f"{low * 1000:,}~{(high + 1) * 1000 - 1:,}점 구간이에요.")
+        history = getattr(library, "gpu_history", {})
+        dates = sorted({history[name]["snapshot"] for name in sample_keys if name in history})
+        if dates:
+            text += " 일부 또는 전체 점수는 " + ", ".join(dates) + " 보관 자료예요."
         if low != high:
             text += " 용량 등 변형별 점수가 달라 범위로 표시했어요."
         if profile:

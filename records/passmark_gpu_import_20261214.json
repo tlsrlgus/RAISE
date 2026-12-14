@@ -1,0 +1,11 @@
+{
+  "raw_rows": 2702,
+  "runtime_models": 2640,
+  "previous": 142,
+  "invalid": 0,
+  "ambiguous": 33,
+  "historical_added": 2498,
+  "source_snapshot": "2025-06-13",
+  "source_commit": "a3202ba86751cb1dfeb21bfb7a70e90a37f58a27",
+  "source_blob": "a42a2040672ecac6ecc7cd1e5220085af35a03c5"
+}
