@@ -96,65 +96,8 @@ class GameLibrary:
         self.games = {}
         self.profiles = {}
         self.aliases = defaultdict(set)
-        performance_path = root / "data/gpu_performance.json"
-        self.gpu_source = json.loads(performance_path.read_text(encoding="utf-8")) if performance_path.exists() else {}
-        if self.gpu_source and (not self.gpu_source.get("checked_date") or not self.gpu_source.get("location")
-                                or urlsplit(self.gpu_source.get("url", "")).hostname != "www.videocardbenchmark.net"):
-            raise ValueError("Invalid GPU performance evidence")
-        self.gpu_history = self.gpu_source.pop("historical_models", {})
-        self.gpu_bands = {}
-        for band, names in self.gpu_source.pop("bands", {}).items():
-            if not band.isdecimal() or not isinstance(names, list):
-                raise ValueError("Invalid GPU benchmark band")
-            for name in names:
-                key, = anchor_keys(name, "gpu")
-                if not key or key in self.gpu_bands:
-                    raise ValueError("Invalid or duplicate GPU benchmark model")
-                self.gpu_bands[key] = int(band)
-        cpu_path = root / "data/cpu_performance.json"
-        local_cpu_path = root / "data/cpu_performance.local.json"
-        self.cpu_source = json.loads(cpu_path.read_text(encoding="utf-8")) if cpu_path.exists() else {}
-        if self.cpu_source and (not self.cpu_source.get("checked_date") or not self.cpu_source.get("location")
-                                or urlsplit(self.cpu_source.get("url", "")).hostname != "www.cpubenchmark.net"):
-            raise ValueError("Invalid CPU performance evidence")
-        self.cpu_scores = {}
-        for row in self.cpu_source.pop("records", []):
-            key, = anchor_keys(row["model"], "cpu")
-            if (not key or key in self.cpu_scores or not row.get("snapshot")
-                    or urlsplit(row.get("url", "")).hostname != "www.cpubenchmark.net"
-                    or any(type(row.get(k)) is not int or row[k] <= 0 for k in ("single", "multi"))):
-                raise ValueError("Invalid CPU benchmark sample")
-            self.cpu_scores[key] = row
-        if local_cpu_path.exists():
-            local = json.loads(local_cpu_path.read_text(encoding="utf-8"))
-            for row in local.get("records", []):
-                key, = anchor_keys(row["model"], "cpu")
-                if (not key or not row.get("snapshot")
-                        or urlsplit(row.get("url", "")).hostname != "www.cpubenchmark.net"
-                        or any(type(row.get(k)) is not int or row[k] <= 0 for k in ("single", "multi"))):
-                    raise ValueError("Invalid local CPU benchmark sample")
-                if key not in self.cpu_scores or row["snapshot"] >= self.cpu_scores[key]["snapshot"]:
-                    self.cpu_scores[key] = row
-        # Unique aliases for old AMD naming; never replace an explicit raw name.
-        raw_keys = set()
-        raw_path = root / "data/passmark_cpu_snapshot.csv"
-        if raw_path.exists():
-            with raw_path.open(encoding="utf-8", newline="") as handle:
-                for row in csv.DictReader(handle):
-                    raw_keys.update(anchor_keys(row["model"], "cpu"))
-        aliases = defaultdict(list)
-        for row in self.cpu_scores.values():
-            name = row["model"]
-            short = re.sub(r"^(AMD FX-\d+[A-Z]?) (?:Quad|Six|Eight)-Core$", r"\1", name, flags=re.I)
-            short = re.sub(r"^(AMD A(?:6|8|10)-\d+[A-Z]?) APU$", r"\1", short, flags=re.I)
-            short = re.sub(r"^AMD Phenom (\d{4}) Quad-Core$", r"AMD Phenom X4 \1", short, flags=re.I)
-            short = re.sub(r"^AMD Athlon 64 X2 Dual Core (\d+\+)$", r"AMD Athlon 64 X2 \1", short, flags=re.I)
-            if short != name:
-                key, = anchor_keys(short, "cpu")
-                aliases[key].append(row)
-        for key, rows in aliases.items():
-            if key and len(rows) == 1 and key not in self.cpu_scores and key not in raw_keys:
-                self.cpu_scores[key] = rows[0]
+        from rescue_performance_index import load_index
+        self.cpu_source, self.cpu_scores, self.gpu_source, self.gpu_bands, self.gpu_history = load_index(root, anchor_keys)
         advice_path = root / "data/component_performance_context.json"
         self.performance_advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else []
         if any(row.get("kind") not in ("ram", "storage")
@@ -404,10 +347,10 @@ class GameLibrary:
             if refs := self.gpu_references(p):
                 # Retrieve the publisher and comparison rule together, preserving separate attribution.
                 ids.append(self.comparison_rule(rid))
-                summary += ". GPU 성능 비교 " + ", ".join(f"{name} 구간 {band}" for name, band, _ in refs)
+                summary += ". GPU 성능 비교 " + ", ".join(f"{name} {band:,}점" for name, band, _ in refs)
             if cpu_refs := self.cpu_references(p):
                 ids.append(self.cpu_comparison_rule(rid))
-                summary += ". CPU 성능 비교 " + ", ".join(f"{label} 싱글 {row['single']:,} / CPU Mark {row['multi']:,}" for label, row in cpu_refs)
+                summary += ". CPU 성능 비교 " + ", ".join(f"{label} 싱글 {row['single']:,} / 멀티코어 지수 {row['multi']:,}" for label, row in cpu_refs)
             yield srcid, source, rid, rule, (title, summary, ids, tokens(title + " " + summary))
             if p.get("additional_source"):
                 related = dict(source, url=p["additional_source"], title=game["name"] + " · 보충 공식 자료")
@@ -446,8 +389,8 @@ class ProfileChecks:
             return None
         for label, ref in self.cpu_reference_rows[pid]:
             if all(sample[k] * 10 >= ref[k] * 11 for k in ("single", "multi")):
-                return (f"{sample['model']} 싱글 {sample['single']:,} / CPU Mark {sample['multi']:,} "
-                        f"({sample['snapshot']}) vs {label} 싱글 {ref['single']:,} / CPU Mark {ref['multi']:,} "
+                return (f"{sample['model']} 싱글 {sample['single']:,} / 멀티코어 지수 {sample['multi']:,} "
+                        f"({sample['snapshot']}) vs {label} 싱글 {ref['single']:,} / 멀티코어 지수 {ref['multi']:,} "
                         f"({ref['snapshot']}). 원문: {sample['url']} ; {ref['url']}")
         return None
 
@@ -465,11 +408,11 @@ class ProfileChecks:
         if band is None:
             return None
         for label, ref, required in self.references[pid]:
-            if gb >= required and band * 10 >= (ref + 1) * 11:
+            if gb >= required and band >= ref:
                 history = getattr(self.library, "gpu_history", {})
                 dated = history.get(selected_key, {}).get("snapshot")
                 detail = f" ({dated} 보관 자료)" if dated else ""
-                return f"{row['gpu_chip']} 구간 {band}{detail} / 기준 {label} 구간 {ref}"
+                return f"{row['gpu_chip']} {band:,}점 / 기준 {label} {ref:,}점"
         return None
 
     def gpu_label_comparison(self, pid, label):

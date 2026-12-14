@@ -309,14 +309,14 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
         if rows and (offer := options["gpu"].get(rows[0]["plan"]["gpu"])):
             gpu = offer["product"]
             if comparison := market.profile_checks.gpu_comparison(profile["id"], gpu):
-                notes.append(market.games.label(profile["id"]) + " · PassMark G3D Mark 추정 비교(천 점 단위) · "
+                notes.append(market.games.label(profile["id"]) + " · GPU 상대 성능 비교 · "
                              + comparison + ". 실제 게임 성능은 다를 수 있습니다.")
         if rows:
             plan = rows[0]["plan"]
             cpu_id = options["cpu"][plan["cpu"]]["product"] if "cpu" in plan else market.bundles.get(
                 options["bundle"][plan["bundle"]]["product"], {}).get("cpu_id")
             if comparison := market.profile_checks.cpu_comparison(profile["id"], cpu_id):
-                notes.append(market.games.label(profile["id"]) + " · PassMark CPU 추정 비교 · "
+                notes.append(market.games.label(profile["id"]) + " · CPU 상대 성능 비교 · "
                              + comparison + ". 실제 게임 성능은 다를 수 있습니다.")
         details = [*profile.get("os_names", []), *sorted(RUNTIME_CHECKS.intersection(profile.get("remaining_checks", [])))]
         if details:

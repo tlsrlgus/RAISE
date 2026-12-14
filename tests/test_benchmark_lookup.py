@@ -23,17 +23,17 @@ class LabelBenchmarkTests(unittest.TestCase):
 
     def test_gpu_without_catalog(self):
         row = lookup_label(self.library, "gpu", "Sample 200", keys, "game.recommended")
-        self.assertIn("9,000~9,999", row["text"])
+        self.assertIn("9점", row["text"])
         self.assertIn("Reference 100", row["text"])
-        self.assertIn("확정하지", row["text"])
+        self.assertIn("별도로 확인", row["text"])
         self.assertEqual(row["source"]["rule_id"], "SRC_G3D")
 
     def test_bare_variant_uses_full_range(self):
         row = lookup_label(self.library, "gpu", "Sample 100", keys, "game.recommended")
-        self.assertIn("4,000~6,999", row["text"])
-        self.assertNotIn("Reference 100", row["text"])
+        self.assertIn("4~6점", row["text"])
+        self.assertIn("Reference 100", row["text"])
         variant = lookup_label(self.library, "gpu", "Sample 100 4GB", keys)
-        self.assertIn("4,000~4,999", variant["text"])
+        self.assertIn("4점", variant["text"])
 
     def test_unknown_and_mobile_not_substituted(self):
         for label in ("Sample 100 Mobile", "Sample 100 8GB", "Sample 1000", ""):

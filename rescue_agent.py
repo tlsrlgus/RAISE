@@ -1170,7 +1170,7 @@ class AssemblyRun(Run):
                     if matched == "PASS":
                         lines.append(f"{name}은 공식 {part} 예시에 포함돼요.")
                     elif kind == "gpu" and (comparison := self.market.profile_checks.gpu_label_comparison(p["id"], name)):
-                        lines.append(f"PassMark 종합 성능은 기준보다 높아요({comparison}, 천 점 단위). 장착 가능 여부는 별도 확인이 필요해요.")
+                        lines.append(f"GPU 상대 성능은 기준 이상이에요({comparison}). 장착 가능 여부는 별도 확인이 필요해요.")
                     else:
                         comparison_rule = (library.comparison_rule if kind == "gpu" else library.cpu_comparison_rule)
                         comparison_id = comparison_rule(library.rule_id(p["id"]))
