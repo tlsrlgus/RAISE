@@ -680,7 +680,7 @@ def render_reply(result, index, latest, enabled):
                 st.text(ref["value"])
                 st.caption(ref["rule_id"])
     if result.get("diagnosis_evidence"):
-        with st.expander("게임 회사가 안내한 사양 보기"):
+        with st.expander("게임 사양 및 성능 비교 출처 보기"):
             for ref in result["diagnosis_evidence"]:
                 st.markdown(f"[{ref['title']}]({ref['url']}) · {ref['location']} · {ref['rule_id']}")
     if result.get("narration") and status != "ERROR":

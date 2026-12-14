@@ -441,6 +441,11 @@ class ProfileChecks:
         options = {self.gpu_comparison(pid, part) for part in matches}
         return options.pop() if len(options) == 1 else None
 
+    def label_benchmark(self, kind, label, pid=None):
+        """Read-only model lookup, independent of listings and physical catalog IDs."""
+        from rescue_benchmark_lookup import lookup_label
+        return lookup_label(self.library, kind, label, anchor_keys, pid)
+
     def _compare_part(self, pid, kind, part):
         if (self.accepted[pid][kind] & self.names[kind].get(part, set())) - {""}:
             return "PASS"
