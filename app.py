@@ -1098,8 +1098,8 @@ def main():
                 prompt = st.chat_input(CHAT_HINTS.get(need, hint), key="chat_message",
                                        max_chars=1000, disabled=not enabled)
                 composer_hint()
-    st.html('<p class="app-footnote">AI 답변은 틀릴 수 있어요. 매물·판매자·가격 및 일부 사양은 시연용 예시입니다. '
-            '실제 사양과 장착 여부를 확인해 주세요. 배송비·조립비·Windows 비용은 별도입니다.</p>')
+    st.html('<p class="app-footnote">AI 답변은 틀릴 수 있어요. 매물·판매자·가격·상대 성능 지표 및 일부 사양은 시연용 예시입니다. '
+            '개인정보와 비공개 자료를 입력하지 마세요. 실제 사양과 장착 여부를 확인해 주세요. 배송비·조립비·Windows 비용은 별도입니다.</p>')
     message = st.session_state.pop("pending", "") or prompt
     goal_change = st.session_state.pop("goal_change", None)
     if not message or not message.strip() or not enabled:

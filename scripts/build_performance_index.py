@@ -33,6 +33,8 @@ def anchors():
             result[next(iter(anchor_keys(prefix+label,"gpu")))]=int(score)
     return result
 GPU_ANCHORS=anchors()
+GPU_ANCHORS.update({"rtx5090d":1080,"rtx5090dv2":1050,"rx9060":310,"rx9070gre":490,"rx9070gre16gb":490,"rtx5070super":535,"rtx5070tisuper":680,"rtx5080super":790})
+CPU_CALIBRATION = {"ultra5225":[177,1240],"ultra5225f":[177,1240],"ultra5225t":[163,1020],"ultra5235":[181,1510],"ultra5235t":[169,1180],"ultra5245":[189,1540],"ultra5245t":[176,1220],"ultra5245k":[196,1640],"ultra5245kf":[196,1640],"ultra5250kplus":[205,2090],"ultra5250kfplus":[205,2090],"ultra7265":[200,2300],"ultra7265f":[200,2300],"ultra7265t":[185,1740],"ultra7265k":[208,2450],"ultra7265kf":[208,2450],"ultra7270kplus":[216,2890],"ultra9285":[214,2840],"ultra9285t":[194,2150],"ultra9285k":[221,2990],"ultra9285kf":[221,2990],"ryzen99950x3d2":[252,4230],"ryzen99950x3d2dualedition":[252,4230],"ultra5318h":[178,855],"ultra5322":[170,760],"ultra5325":[176,840],"ultra5332":[177,920],"ultra5335":[181,1020],"ultra5336h":[185,1080],"ultra5338h":[190,1140],"ultra7355":[193,1290],"ultra7356h":[195,1390],"ultra7358h":[201,1480],"ultra7358hx":[209,1870],"ultra7365":[196,1390],"ultra7366h":[199,1510],"ultra9386h":[208,1640],"ultra9388h":[212,1740]}
 
 def num(v,default=0):
     try:
@@ -55,6 +57,9 @@ def cpuscore(d,name,y):
     # Annual trend used only if architectural data are absent. Core throughput and clock
     # are independently weighted; desktop and mobile suffixes are not interchangeable.
     k=next(iter(anchor_keys(name,"cpu")))
+    if k in CPU_CALIBRATION:
+        single,multi=CPU_CALIBRATION[k]
+        return single,multi,"calibration"
     s=1.0; cores=num(d.get("cores")); threads=num(d.get("threads"))
     boost=num(d.get("boost_clock_ghz"),num(d.get("base_clock_ghz")))
     arch=str(d.get("architecture") or "").casefold()

@@ -5,3 +5,5 @@
 Data from [TechAPI](https://github.com/GetTechAPI/TechAPI/tree/c731536329f65a802d88aec8ed17219684484f97/data), [data license](https://github.com/GetTechAPI/TechAPI/blob/c731536329f65a802d88aec8ed17219684484f97/data/LICENSE.md), CC BY-SA 4.0. 파생 표 `performance_index.csv`는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 배포한다. 변경 사항: 모델명 정규화, 중복 제거, 사양 필드 선택, 자체 점수 산출 및 모델별 대표값 추가. 외부 벤치마크 점수 필드는 가져오지 않는다. 원본 카탈로그의 모든 사양 정확성을 독립 검증한 것은 아니다.
 
 재현: `python -m scripts.build_performance_index` (고정된 공개 카탈로그 커밋에서 재생성). `method`는 산출 근거 유형을 구분한다. `calibration`은 직접 정한 대표값, `spec-estimate`는 사양 기반, `family-estimate`는 모델군 기반 근사값이다. CPU와 GPU의 점수 단위는 별개다.
+
+최종 보정: 최신 Core Ultra 및 Ryzen 일부 CPU의 기본 클럭·코어 누락으로 발생한 역전과 일부 GPU 제품군의 비정상 순위를 자체 보정했다. 제품명 목록에는 카탈로그의 미출시/추정 모델이 있을 수 있으며, 등록 자체가 실제 출시나 매물 존재를 뜻하지 않는다. 전체 제품의 실제 성능 순위는 검증하지 않았다.

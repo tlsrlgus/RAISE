@@ -192,7 +192,7 @@ python -X utf8 -m scripts.check_agent gemini --extended
 
 요청 해석과 도구 선택의 기본 추론은 high, 최대 생성은 2048토큰입니다. 안내 문구 생성은 minimal로 유지합니다. 실제 측정은 첫 스트림 이벤트, 첫 JSON 텍스트, 전체 시간, 입력·출력·추론 토큰과 성공 여부를 기록합니다. 환경 변수 또는 Streamlit Secrets의 GEMINI_THINKING_LEVEL로 변경할 수 있습니다. 검증 오류나 동일 요청 재시도에서 생성 한도를 제한적으로 올립니다.
 
-공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 전체 저장소에는 학교 PDF가 있어 배포용 파일만 별도로 준비합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
+공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 학교 내부 과제안내서는 공개용 현재 파일 목록에서 제외했습니다. 이전 Git 커밋 이력의 자료는 일반 커밋으로 제거되지 않으므로 공개 제출 전 별도 확인이 필요합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
 
 공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 
@@ -294,4 +294,4 @@ AI가 생성한 결과에는 오류가 있을 수 있으며, 실제 구매 전 �
 
 ## CPU/GPU 성능 지표
 
-[데이터 설명 및 라이선스](data/PERFORMANCE_INDEX.md)를 참고한다. 자체 산출한 가상 상대 성능 지표를 RAG에서 검색하고 게임 공식 기준 모델과 비교한다. 실제 측정값으로 표시하지 않는다. 재현 스크립트는 `python -m scripts.build_performance_index`이다.
+[데이터 설명 및 라이선스](data/PERFORMANCE_INDEX.md)를 참고한다. 자체 산출한 가상 상대 성능 지표를 RAG에서 검색하고 게임 공식 기준 모델과 비교한다. 실제 측정값으로 표시하지 않는다. 모델 목록의 출처는 [TechAPI (CC BY-SA 4.0)](https://github.com/GetTechAPI/TechAPI/blob/c731536329f65a802d88aec8ed17219684484f97/data/LICENSE.md)이며 점수는 프로젝트 자체 산출값이다. 재현 스크립트는 `python -m scripts.build_performance_index`이다.

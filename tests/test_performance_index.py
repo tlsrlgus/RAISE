@@ -16,10 +16,10 @@ class PerformanceIndexTests(unittest.TestCase):
                 missing=[r[col] for r in csv.DictReader(f) if next(iter(anchor_keys(r[col],kind))) not in data]
             self.assertFalse(missing,missing)
     def test_gpu_order(self):
-        for low,high in (("GTX 1050","GTX 1060"),("GTX 1060","RTX 3060"),("RTX 3060","RTX 4060"),("RTX 4060","RTX 4090"),("RX 580","RX 6600"),("RX 6600","RX 7800 XT"),("GTX 1060 3GB","GTX 1060 6GB")):
+        for low,high in (("GTX 1050","GTX 1060"),("GTX 1060","RTX 3060"),("RTX 3060","RTX 4060"),("RTX 4060","RTX 4090"),("RX 580","RX 6600"),("RX 6600","RX 7800 XT"),("GTX 1060 3GB","GTX 1060 6GB"),("RX 9060","RX 9060 XT"),("RX 9070 GRE","RX 9070"),("RTX 5090 D","RTX 5090")):
             self.assertLess(self.lib.gpu_bands[next(iter(anchor_keys(low,"gpu")))],self.lib.gpu_bands[next(iter(anchor_keys(high,"gpu")))])
     def test_cpu_order(self):
-        for low,high in (("Intel Core i5-2400","Intel Core i7-8700"),("Intel Core i7-8700","Intel Core i5-12400F"),("AMD Ryzen 3 1200","AMD Ryzen 5 5600")):
+        for low,high in (("Intel Core i5-2400","Intel Core i7-8700"),("Intel Core i7-8700","Intel Core i5-12400F"),("AMD Ryzen 3 1200","AMD Ryzen 5 5600"),("Intel Core i5-12400F","Intel Core Ultra 7 270K Plus"),("Intel Core Ultra 7 265K","Intel Core Ultra 7 270K Plus"),("Intel Core Ultra 7 270K Plus","Intel Core Ultra 9 285K")):
             a=self.lib.cpu_scores[next(iter(anchor_keys(low,"cpu")))]
             b=self.lib.cpu_scores[next(iter(anchor_keys(high,"cpu")))]
             self.assertLess(a["single"],b["single"])

@@ -1926,8 +1926,8 @@ cpu,AMD Ryzen 9 9900X3D,243,3041,,spec-estimate,2026-12-14
 cpu,AMD Ryzen 9 9950HX,211,3520,,spec-estimate,2026-12-14
 cpu,AMD Ryzen 9 9950X,223,3721,,spec-estimate,2026-12-14
 cpu,AMD Ryzen 9 9950X3D,252,4205,,spec-estimate,2026-12-14
-cpu,AMD Ryzen 9 9950X3D2,248,3103,,family-estimate,2026-12-14
-cpu,AMD Ryzen 9 9950X3D2 Dual Edition,248,4138,,spec-estimate,2026-12-14
+cpu,AMD Ryzen 9 9950X3D2,252,4230,,calibration,2026-12-14
+cpu,AMD Ryzen 9 9950X3D2 Dual Edition,252,4230,,calibration,2026-12-14
 cpu,AMD Ryzen 9 9955HX,211,3520,,spec-estimate,2026-12-14
 cpu,AMD Ryzen 9 9955HX3D,239,3988,,spec-estimate,2026-12-14
 cpu,AMD Ryzen 9 9970X3D,252,4205,,spec-estimate,2026-12-14
@@ -4078,35 +4078,35 @@ cpu,Intel Core Ultra 5 135H,140,1690,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 135HL,151,1899,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 135U,134,687,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 135UL,144,2111,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 225,173,1104,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 225F,173,1104,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 5 225,177,1240,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 225F,177,1240,,calibration,2026-12-14
 cpu,Intel Core Ultra 5 225H,173,1217,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 225T,173,547,,family-estimate,2026-12-14
+cpu,Intel Core Ultra 5 225T,163,1020,,calibration,2026-12-14
 cpu,Intel Core Ultra 5 225U,169,1688,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 226V,69,331,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 5 228V,154,740,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 235,164,1316,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 5 235,181,1510,,calibration,2026-12-14
 cpu,Intel Core Ultra 5 235H,176,1947,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 235HX,145,1164,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 5 235K,187,1501,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 235T,176,1413,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 5 235T,169,1180,,calibration,2026-12-14
 cpu,Intel Core Ultra 5 235U,173,1728,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 5 236V,69,331,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 5 238V,69,331,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 245,180,1445,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 5 245,189,1540,,calibration,2026-12-14
 cpu,Intel Core Ultra 5 245HX,180,1445,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 245K,171,1373,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 245KF,171,1373,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 245T,180,1445,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 250K Plus,201,635,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 250KF Plus,201,635,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 318H,178,855,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 5 322,167,528,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 325,171,540,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 332,167,528,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 335,174,550,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 336H,174,550,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 5 338H,190,913,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 5 245K,196,1640,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 245KF,196,1640,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 245T,176,1220,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 250K Plus,205,2090,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 250KF Plus,205,2090,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 318H,178,855,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 322,170,760,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 325,176,840,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 332,177,920,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 335,181,1020,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 336H,185,1080,,calibration,2026-12-14
+cpu,Intel Core Ultra 5 338H,190,1140,,calibration,2026-12-14
 cpu,Intel Core Ultra 7,159,1025,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 7 155H,158,1420,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 155HL,158,2317,,spec-estimate,2026-12-14
@@ -4124,37 +4124,37 @@ cpu,Intel Core Ultra 7 255U,183,1827,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 256V,72,346,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 7 258V,158,759,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 260K,159,1789,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 265,85,956,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 7 265F,174,1957,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 7 265,200,2300,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 265F,200,2300,,calibration,2026-12-14
 cpu,Intel Core Ultra 7 265H,187,2364,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 265HX,145,1631,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 265K,181,2036,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 7 265KF,181,2036,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 7 265T,53,596,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 7 265K,208,2450,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 265KF,208,2450,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 265T,185,1740,,calibration,2026-12-14
 cpu,Intel Core Ultra 7 265U,187,1867,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 266V,72,346,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 7 268V,164,788,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 7 270HX Plus,201,635,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 270K Plus,209,660,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 355,178,562,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 356H,178,562,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 358H,201,1296,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 7 358HX,209,1347,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 7 365,182,575,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 7 366H,182,575,,family-estimate,2026-12-14
+cpu,Intel Core Ultra 7 270K Plus,216,2890,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 355,193,1290,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 356H,195,1390,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 358H,201,1480,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 358HX,209,1870,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 365,196,1390,,calibration,2026-12-14
+cpu,Intel Core Ultra 7 366H,199,1510,,calibration,2026-12-14
 cpu,Intel Core Ultra 9,159,1025,,family-estimate,2026-12-14
 cpu,Intel Core Ultra 9 185H,167,1501,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 9 275HX,191,2463,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 9 285,184,2372,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 9 285,214,2840,,calibration,2026-12-14
 cpu,Intel Core Ultra 9 285H,191,2414,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 9 285HX,194,2501,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 9 285K,187,2411,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 9 285KF,187,2411,,spec-estimate,2026-12-14
-cpu,Intel Core Ultra 9 285T,49,632,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 9 285K,221,2990,,calibration,2026-12-14
+cpu,Intel Core Ultra 9 285KF,221,2990,,calibration,2026-12-14
+cpu,Intel Core Ultra 9 285T,194,2150,,calibration,2026-12-14
 cpu,Intel Core Ultra 9 288V,167,802,,spec-estimate,2026-12-14
 cpu,Intel Core Ultra 9 290HX Plus,209,660,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 9 386H,186,588,,family-estimate,2026-12-14
-cpu,Intel Core Ultra 9 388H,212,1367,,spec-estimate,2026-12-14
+cpu,Intel Core Ultra 9 386H,208,1640,,calibration,2026-12-14
+cpu,Intel Core Ultra 9 388H,212,1740,,calibration,2026-12-14
 cpu,Intel Core Ultra X7,159,1025,,family-estimate,2026-12-14
 cpu,Intel Core Ultra X7 358H,159,1025,,family-estimate,2026-12-14
 cpu,Intel Core Ultra X7 368H,190,600,,family-estimate,2026-12-14
@@ -7399,16 +7399,16 @@ gpu,GeForce RTX 5060 Ti 16 GB,,,389,family-estimate,2026-12-14
 gpu,GeForce RTX 5060 Ti 8GB,,,389,family-estimate,2026-12-14
 gpu,GeForce RTX 5070,,,491,calibration,2026-12-14
 gpu,GeForce RTX 5070 Laptop GPU,,,354,family-estimate,2026-12-14
-gpu,GeForce RTX 5070 SUPER,,,640,spec-estimate,2026-12-14
+gpu,GeForce RTX 5070 SUPER,,,535,calibration,2026-12-14
 gpu,GeForce RTX 5070 Ti,,,654,calibration,2026-12-14
 gpu,GeForce RTX 5070 Ti Laptop GPU,,,471,family-estimate,2026-12-14
-gpu,GeForce RTX 5070 Ti SUPER,,,827,spec-estimate,2026-12-14
+gpu,GeForce RTX 5070 Ti SUPER,,,680,calibration,2026-12-14
 gpu,GeForce RTX 5080,,,755,calibration,2026-12-14
 gpu,GeForce RTX 5080 Laptop GPU,,,544,family-estimate,2026-12-14
-gpu,GeForce RTX 5080 SUPER,,,848,spec-estimate,2026-12-14
+gpu,GeForce RTX 5080 SUPER,,,790,calibration,2026-12-14
 gpu,GeForce RTX 5090,,,1100,calibration,2026-12-14
-gpu,GeForce RTX 5090 D,,,1368,spec-estimate,2026-12-14
-gpu,GeForce RTX 5090 D V2,,,1368,spec-estimate,2026-12-14
+gpu,GeForce RTX 5090 D,,,1080,calibration,2026-12-14
+gpu,GeForce RTX 5090 D V2,,,1050,calibration,2026-12-14
 gpu,GeForce RTX 5090 Laptop GPU,,,792,family-estimate,2026-12-14
 gpu,GeForce RTX Titan,,,351,calibration,2026-12-14
 gpu,GeForce2 Go,,,4,family-estimate,2026-12-14
@@ -8830,13 +8830,13 @@ gpu,Radeon RX 7900 XT,,,590,calibration,2026-12-14
 gpu,Radeon RX 7900 XTX,,,686,calibration,2026-12-14
 gpu,Radeon RX 7900M,,,667,spec-estimate,2026-12-14
 gpu,Radeon RX 9050,,,147,spec-estimate,2026-12-14
-gpu,Radeon RX 9060,,,458,spec-estimate,2026-12-14
+gpu,Radeon RX 9060,,,310,calibration,2026-12-14
 gpu,Radeon RX 9060 XT,,,363,calibration,2026-12-14
 gpu,Radeon RX 9060 XT 16 GB,,,363,family-estimate,2026-12-14
 gpu,Radeon RX 9060 XT 8GB,,,363,family-estimate,2026-12-14
 gpu,Radeon RX 9070,,,575,calibration,2026-12-14
-gpu,Radeon RX 9070 GRE,,,681,spec-estimate,2026-12-14
-gpu,Radeon RX 9070 GRE 16 GB,,,705,spec-estimate,2026-12-14
+gpu,Radeon RX 9070 GRE,,,490,calibration,2026-12-14
+gpu,Radeon RX 9070 GRE 16 GB,,,490,calibration,2026-12-14
 gpu,Radeon RX 9070 XT,,,675,calibration,2026-12-14
 gpu,Radeon RX Vega 11,,,39,calibration,2026-12-14
 gpu,Radeon RX Vega 56,,,153,calibration,2026-12-14

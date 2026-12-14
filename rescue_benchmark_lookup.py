@@ -40,13 +40,13 @@ def lookup_label(library, kind, label, keys_for, profile_id=None):
         history = getattr(library, "gpu_history", {})
         dates = sorted({history[name]["snapshot"] for name in sample_keys if name in history})
         if dates:
-            text += " 일부 또는 전체 점수는 " + ", ".join(dates) + " 보관 자료예요."
+            text += " 지표 산출일: " + ", ".join(dates) + "."
         if low != high:
             text += " 용량 등 변형별 점수가 달라 범위로 표시했어요."
         if profile:
             for reference, band, _ in library.gpu_references(profile):
                 if low >= band:
-                    text += f" 등록된 점수 구간은 공식 비교 모델 {reference}보다 높아요."
+                    text += f" 상대 성능 지수는 공식 비교 모델 {reference} 이상이에요."
                     break
         source = dict(rule_id="SRC_G3D", title=library.gpu_source["title"],
                       url=library.gpu_source["url"], location=library.gpu_source["location"])

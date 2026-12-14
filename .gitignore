@@ -6,3 +6,6 @@ __pycache__/
 .streamlit/secrets.toml
 /data/cpu_performance.local.json
 /data/cpu_performance.local.tmp
+
+# Internal course materials and local secrets
+*기말프로젝트_안내*.pdf
