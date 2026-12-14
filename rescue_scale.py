@@ -286,9 +286,22 @@ def assembly_optimize(market, options, goal, rules, deadline, slots, labels, rel
             if comparison := market.profile_checks.gpu_comparison(profile["id"], gpu):
                 notes.append(market.games.label(profile["id"]) + " · PassMark G3D Mark 추정 비교(천 점 단위) · "
                              + comparison + ". 실제 게임 성능은 다를 수 있습니다.")
+        if rows:
+            plan = rows[0]["plan"]
+            cpu_id = options["cpu"][plan["cpu"]]["product"] if "cpu" in plan else market.bundles.get(
+                options["bundle"][plan["bundle"]]["product"], {}).get("cpu_id")
+            if comparison := market.profile_checks.cpu_comparison(profile["id"], cpu_id):
+                notes.append(market.games.label(profile["id"]) + " · PassMark CPU 추정 비교 · "
+                             + comparison + ". 실제 게임 성능은 다를 수 있습니다.")
         details = [*profile.get("os_names", []), *sorted(RUNTIME_CHECKS.intersection(profile.get("remaining_checks", [])))]
         if details:
             notes.append(market.games.label(profile["id"]) + " 실행 조건 · " + ", ".join(details))
+    if rows and goal.get("game_targets"):
+        for advisory in market.games.performance_advice:
+            kind = advisory["kind"]
+            part = options[kind].get(rows[0]["plan"].get(kind), {})
+            if part.get("product") in market.catalog[kind]:
+                notes.append("실측 참고 (" + advisory["title"] + "): " + advisory["finding"] + " " + advisory["guidance"])
     budget_comparison = None
     if result["comparison"] is not None:
         comparison = market.build_report(result["comparison"], unbounded, rules)

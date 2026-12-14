@@ -1,0 +1,156 @@
+{
+  "title": "PassMark 데스크톱 CPU 비교 · 확인된 표본",
+  "url": "https://www.cpubenchmark.net/compare/",
+  "location": "CPU Mark Rating / CPU Single Thread Rating (모델별 원문과 스냅샷은 data/cpu_performance.json)",
+  "checked_date": "2026-12-14",
+  "source_kind": "independent_benchmark",
+  "records": [
+    {
+      "model": "Intel Core i3-12100F",
+      "single": 3437,
+      "multi": 13971,
+      "snapshot": "2026-05-07",
+      "url": "https://www.cpubenchmark.net/compare/4670vs4681vs3481vs4811/Intel-i3-12100F-vs-Intel-i5-12400F-vs-AMD-Ryzen-5-3600-vs-AMD-Ryzen-5-5600"
+    },
+    {
+      "model": "AMD Ryzen 5 3600",
+      "single": 2559,
+      "multi": 17670,
+      "snapshot": "2026-05-07",
+      "url": "https://www.cpubenchmark.net/compare/4670vs4681vs3481vs4811/Intel-i3-12100F-vs-Intel-i5-12400F-vs-AMD-Ryzen-5-3600-vs-AMD-Ryzen-5-5600"
+    },
+    {
+      "model": "Intel Core i7-8700",
+      "single": 2624,
+      "multi": 12734,
+      "snapshot": "2026-10-07",
+      "url": "https://www.cpubenchmark.net/compare/3099vs4811vs4681/Intel-i7-8700-vs-AMD-Ryzen-5-5600-vs-Intel-i5-12400F"
+    },
+    {
+      "model": "AMD Ryzen 5 5600",
+      "single": 3253,
+      "multi": 21487,
+      "snapshot": "2026-10-07",
+      "url": "https://www.cpubenchmark.net/compare/3099vs4811vs4681/Intel-i7-8700-vs-AMD-Ryzen-5-5600-vs-Intel-i5-12400F"
+    },
+    {
+      "model": "Intel Core i5-12400F",
+      "single": 3485,
+      "multi": 19538,
+      "snapshot": "2026-10-07",
+      "url": "https://www.cpubenchmark.net/compare/3099vs4811vs4681/Intel-i7-8700-vs-AMD-Ryzen-5-5600-vs-Intel-i5-12400F"
+    },
+    {
+      "model": "AMD Ryzen 3 1200",
+      "single": 1925,
+      "multi": 6268,
+      "snapshot": "2026-09-04",
+      "url": "https://www.cpubenchmark.net/compare/3029vs804/AMD-Ryzen-3-1200-vs-Intel-i5-2500K"
+    },
+    {
+      "model": "Intel Core i5-2500K",
+      "single": 1698,
+      "multi": 4146,
+      "snapshot": "2026-09-04",
+      "url": "https://www.cpubenchmark.net/compare/3029vs804/AMD-Ryzen-3-1200-vs-Intel-i5-2500K"
+    },
+    {
+      "model": "AMD Ryzen 5 1600",
+      "single": 2065,
+      "multi": 12251,
+      "snapshot": "2026-07-15",
+      "url": "https://www.cpubenchmark.net/compare/2984vs3243vs3097/AMD-Ryzen-5-1600-vs-AMD-Ryzen-5-2600-vs-Intel-i5-8400"
+    },
+    {
+      "model": "AMD Ryzen 5 2600",
+      "single": 2235,
+      "multi": 13130,
+      "snapshot": "2026-07-15",
+      "url": "https://www.cpubenchmark.net/compare/2984vs3243vs3097/AMD-Ryzen-5-1600-vs-AMD-Ryzen-5-2600-vs-Intel-i5-8400"
+    },
+    {
+      "model": "Intel Core i5-8400",
+      "single": 2365,
+      "multi": 9232,
+      "snapshot": "2026-07-15",
+      "url": "https://www.cpubenchmark.net/compare/2984vs3243vs3097/AMD-Ryzen-5-1600-vs-AMD-Ryzen-5-2600-vs-Intel-i5-8400"
+    },
+    {
+      "model": "Intel Core i5-6600K",
+      "single": 2312,
+      "multi": 6297,
+      "snapshot": "2026-01-31",
+      "url": "https://www.cpubenchmark.net/compare/Intel-i5-6600K-vs-Intel-i5-6500-vs-AMD-Ryzen-5-1600/2570vs2599vs2984"
+    },
+    {
+      "model": "Intel Core i5-6500",
+      "single": 2090,
+      "multi": 5602,
+      "snapshot": "2026-01-31",
+      "url": "https://www.cpubenchmark.net/compare/Intel-i5-6600K-vs-Intel-i5-6500-vs-AMD-Ryzen-5-1600/2570vs2599vs2984"
+    },
+    {
+      "model": "Intel Core i5-14400F",
+      "single": 3700,
+      "multi": 25373,
+      "snapshot": "2026-12-06",
+      "url": "https://www.cpubenchmark.net/compare/4625vs5172vs5837vs5166/Intel-i5-12600KF-vs-AMD-Ryzen-5-7600-vs-Intel-i5-14400F-vs-Intel-i5-13400F"
+    },
+    {
+      "model": "Intel Core i5-13400F",
+      "single": 3628,
+      "multi": 24871,
+      "snapshot": "2026-12-06",
+      "url": "https://www.cpubenchmark.net/compare/4625vs5172vs5837vs5166/Intel-i5-12600KF-vs-AMD-Ryzen-5-7600-vs-Intel-i5-14400F-vs-Intel-i5-13400F"
+    },
+    {
+      "model": "AMD Ryzen 7 7800X3D",
+      "single": 3760,
+      "multi": 34283,
+      "snapshot": "2026-12-12",
+      "url": "https://www.cpubenchmark.net/compare/5299vs5172/AMD-Ryzen-7-7800X3D-vs-AMD-Ryzen-5-7600"
+    },
+    {
+      "model": "AMD Ryzen 5 7600",
+      "single": 3907,
+      "multi": 26961,
+      "snapshot": "2026-12-12",
+      "url": "https://www.cpubenchmark.net/compare/5299vs5172/AMD-Ryzen-7-7800X3D-vs-AMD-Ryzen-5-7600"
+    },
+    {
+      "model": "AMD Ryzen 5 5500",
+      "single": 3061,
+      "multi": 19286,
+      "snapshot": "2026-03-04",
+      "url": "https://www.cpubenchmark.net/compare/AMD-Ryzen-5-5500-vs-Intel-i5-12400F-vs-AMD-Ryzen-5-5600-vs-AMD-Ryzen-5-3600/4807vs4681vs4811vs3481"
+    },
+    {
+      "model": "Intel Core i3-530",
+      "single": 1166,
+      "multi": 1527,
+      "snapshot": "2026-12-03",
+      "url": "https://www.cpubenchmark.net/cpu.php?id=737"
+    },
+    {
+      "model": "AMD FX-4100",
+      "single": 1285,
+      "multi": 2634,
+      "snapshot": "2026-12-09",
+      "url": "https://www.cpubenchmark.net/cpu.php?id=255"
+    },
+    {
+      "model": "Intel Core i5-4430",
+      "single": 1797,
+      "multi": 4653,
+      "snapshot": "2025-11-21",
+      "url": "https://www.cpubenchmark.net/cpu.php?id=1924"
+    },
+    {
+      "model": "AMD FX-6300",
+      "single": 1487,
+      "multi": 4236,
+      "snapshot": "2026-12-11",
+      "url": "https://www.cpubenchmark.net/cpu.php?id=1781"
+    }
+  ]
+}

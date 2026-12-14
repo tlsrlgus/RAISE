@@ -39,6 +39,8 @@
 
 게임사가 적은 그래픽카드와 다른 모델도 [PassMark G3D Mark](https://www.videocardbenchmark.net/gpu_list.php)의 데스크톱 성능 구간을 비교해 대안으로 찾습니다. 이 비교는 일반 사양의 성능 추정이며 게임별 FPS를 보증하지 않습니다. 수치가 비슷하거나 근거가 없으면 판단을 보류합니다. 적용 조건은 [SPEC](SPEC.md)에 정리했습니다.
 
+일반 최소·권장 프로필에서는 [PassMark CPU Mark 및 Single Thread Rating](https://www.cpubenchmark.net/compare/)의 검토된 모델 표본도 비교합니다. 메모리와 저장장치는 TechSpot 실제 게임 실험을 참고하되 다른 제품의 실측값으로 전용하거나 견적을 차단하지 않습니다. 측정 시점·원문 링크는 `data/cpu_performance.json`, `data/component_performance_context.json`에 있습니다.
+
 견적은 부품의 표시 용량과 하드웨어 호환성을 확인합니다. 설치할 Windows 버전과 빌드, 보안 기능 설정, 실제 남은 공간 등은 별도로 확인해야 합니다. 견적이 나와도 게임 실행이나 최저가가 보장되지는 않습니다. [실측과 검증 범위](records/structural_validation_20261214.md)를 참고하세요.
 
 <a id="example"></a>

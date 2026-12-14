@@ -66,6 +66,16 @@ class ComponentCatalog:
                     location=source["location"], unit="G3D Mark",
                     value="1,000점 단위 구간으로 비교. 후보 하한이 기준 상한보다 10% 이상 높을 때만 성능 대안으로 사용. 게임별 FPS 보장 제외.")
 
+            if (cpu_comparison := self.games.cpu_comparison_rule(rid)) in chunk[2]:
+                source = self.games.cpu_source
+                self.sources["SRC_CPU_MARK"] = source
+                self.rules[cpu_comparison] = dict(rule, rule_id=cpu_comparison, source_id="SRC_CPU_MARK",
+                    location=source["location"], unit="CPU Mark / Single Thread",
+                    value="동일 공식 CPU 대안의 싱글·멀티스레드 점수를 모두 10% 이상 넘길 때만 일반 성능 대안으로 인정. FPS·실측 프로필 대체 금지.")
+        for row in self.games.performance_advice:
+            self.sources[row["source_id"]] = {key: row[key] for key in
+                ("title", "url", "location", "source_kind", "checked_date")}
+
     def build_index(self, root):
         game_doc = (root / "docs/game_requirements.md").read_text(encoding="utf-8")
         hw_doc = (root / "docs/hardware_compatibility.md").read_text(encoding="utf-8")
@@ -96,7 +106,7 @@ class ComponentCatalog:
             # applicable until the user accepts a specific comparison target.
             rules = {rid: rule for rid, rule in self.rules.items()
                      if rule.get("review_status") == "source_checked"
-                     and rule["source_id"] != "SRC_G3D"
+                     and rule["source_id"] not in ("SRC_G3D", "SRC_CPU_MARK")
                      and self.games.profiles.get(rule["applicability"].get("profile_id"), {}).get("game_id")
                      == request["game_id"]}
             return list(rules), rules
@@ -117,6 +127,8 @@ class ComponentCatalog:
                     scoped[base_rule] = self.rules[base_rule]
                 if (comparison := self.games.comparison_rule(rid)) in self.rules:
                     scoped[comparison] = self.rules[comparison]
+                if (cpu_comparison := self.games.cpu_comparison_rule(rid)) in self.rules:
+                    scoped[cpu_comparison] = self.rules[cpu_comparison]
                 if rid + "_ADDITIONAL" in self.rules:
                     scoped[rid + "_ADDITIONAL"] = self.rules[rid + "_ADDITIONAL"]
             applicable.update(scoped)
@@ -153,9 +165,10 @@ class ComponentCatalog:
         pending = goal.get("_pending_rules")
         for title, body, ids, indexed in self.chunks:
             # A measured-FPS study cites its publisher baseline, never a synthetic substitution.
-            if len(ids) == 2 and ids[1] == self.games.comparison_rule(ids[0]) and ids[0] in applicable and ids[1] not in applicable:
-                ids = ids[:1]
-                body = applicable[ids[0]]["value"]
+            if (ids and ids[0] in applicable and any(rid in (self.games.comparison_rule(ids[0]),
+                    self.games.cpu_comparison_rule(ids[0])) and rid not in applicable for rid in ids[1:])):
+                ids = [rid for rid in ids if rid in applicable]
+                body = " ".join(str(applicable[rid]["value"]) for rid in ids)
                 indexed = words(title + " " + body)
             if pending is not None and not pending.intersection(ids):
                 continue
@@ -239,8 +252,10 @@ class ComponentCatalog:
             else:
                 rid = self.games.rule_id(p["id"])
                 comparison = self.games.comparison_rule(rid)
-                if (rules.get(rid) != self.rules[rid] or
-                        (comparison in self.rules and rules.get(comparison) != self.rules[comparison])):
+                cpu_comparison = self.games.cpu_comparison_rule(rid)
+                if (rules.get(rid) != self.rules[rid] or any(
+                        key in self.rules and rules.get(key) != self.rules[key]
+                        for key in (comparison, cpu_comparison))):
                     raise ValueError("MISSING_EVIDENCE")
                 scoped = self.profile_checks.check(p["id"], ids, pc, target=target, hardware_only=hardware_only)
                 if p.get("storage_gb"):

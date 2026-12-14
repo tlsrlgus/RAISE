@@ -109,6 +109,27 @@ class GameLibrary:
                 if not key or key in self.gpu_bands:
                     raise ValueError("Invalid or duplicate GPU benchmark model")
                 self.gpu_bands[key] = int(band)
+        cpu_path = root / "data/cpu_performance.json"
+        self.cpu_source = json.loads(cpu_path.read_text(encoding="utf-8")) if cpu_path.exists() else {}
+        if self.cpu_source and (not self.cpu_source.get("checked_date") or not self.cpu_source.get("location")
+                                or urlsplit(self.cpu_source.get("url", "")).hostname != "www.cpubenchmark.net"):
+            raise ValueError("Invalid CPU performance evidence")
+        self.cpu_scores = {}
+        for row in self.cpu_source.pop("records", []):
+            key, = anchor_keys(row["model"], "cpu")
+            if (not key or key in self.cpu_scores or not row.get("snapshot")
+                    or urlsplit(row.get("url", "")).hostname != "www.cpubenchmark.net"
+                    or any(type(row.get(k)) is not int or row[k] <= 0 for k in ("single", "multi"))):
+                raise ValueError("Invalid CPU benchmark sample")
+            self.cpu_scores[key] = row
+        advice_path = root / "data/component_performance_context.json"
+        self.performance_advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else []
+        if any(row.get("kind") not in ("ram", "storage")
+               or urlsplit(row.get("url", "")).hostname != "www.techspot.com"
+               or row.get("source_kind") != "independent_benchmark"
+               or not all(row.get(k) for k in ("source_id", "title", "location", "checked_date", "finding", "guidance"))
+               for row in self.performance_advice):
+            raise ValueError("Invalid component performance context")
         comparison_path = root / "data/hardware_comparisons.json"
         self.comparisons = json.loads(comparison_path.read_text(encoding="utf-8")) if comparison_path.exists() else []
         for path in sorted((root / "data/games").glob("*.json")):
@@ -265,6 +286,18 @@ class GameLibrary:
     def comparison_rule(rid):
         return "RULE_G3D_" + rid.removeprefix("RULE_PROFILE_")
 
+    @staticmethod
+    def cpu_comparison_rule(rid):
+        return "RULE_CPU_MARK_" + rid.removeprefix("RULE_PROFILE_")
+
+    def cpu_references(self, profile):
+        if (profile["level"] not in ("minimum", "recommended") or profile.get("benchmark")
+                or any(profile.get(k) for k in ("fps", "frame_generation", "upscaling_mode", "ray_tracing"))
+                or self.games[profile["game_id"]].get("legacy")):
+            return []
+        return [(label, self.cpu_scores[key]) for label in profile.get("cpu", [])
+                for key in sorted(requirement_keys(label, "cpu")) if key in self.cpu_scores]
+
     def gpu_references(self, profile):
         # Synthetic throughput cannot substitute for a tested FPS, preset or RT result.
         if (profile["level"] not in ("minimum", "recommended") or profile.get("benchmark")
@@ -339,6 +372,9 @@ class GameLibrary:
                 # Retrieve the publisher and comparison rule together, preserving separate attribution.
                 ids.append(self.comparison_rule(rid))
                 summary += ". GPU 성능 비교 " + ", ".join(f"{name} 구간 {band}" for name, band, _ in refs)
+            if cpu_refs := self.cpu_references(p):
+                ids.append(self.cpu_comparison_rule(rid))
+                summary += ". CPU 성능 비교 " + ", ".join(f"{label} 싱글 {row['single']:,} / CPU Mark {row['multi']:,}" for label, row in cpu_refs)
             yield srcid, source, rid, rule, (title, summary, ids, tokens(title + " " + summary))
             if p.get("additional_source"):
                 related = dict(source, url=p["additional_source"], title=game["name"] + " · 보충 공식 자료")
@@ -363,8 +399,24 @@ class ProfileChecks:
         self.names = {kind: {pid: hardware_names(kind, row) for pid, row in catalog[kind].items()}
                       for kind in ("cpu", "gpu")}
         self.references = {pid: library.gpu_references(p) for pid, p in library.profiles.items()}
+        self.cpu_reference_rows = {pid: library.cpu_references(p) for pid, p in library.profiles.items()}
+        self.cpu_comparison = lru_cache(maxsize=16384)(self._cpu_comparison)
         self.gpu_comparison = lru_cache(maxsize=16384)(self._gpu_comparison)
         self.compare_part = lru_cache(maxsize=16384)(self._compare_part)
+
+    def _cpu_comparison(self, pid, part):
+        if not self.cpu_reference_rows[pid] or self.accepted[pid]["cpu"] & self.names["cpu"].get(part, set()):
+            return None
+        keys = self.names["cpu"].get(part, set())
+        sample = next((self.library.cpu_scores[key] for key in sorted(keys) if key in self.library.cpu_scores), None)
+        if sample is None:
+            return None
+        for label, ref in self.cpu_reference_rows[pid]:
+            if all(sample[k] * 10 >= ref[k] * 11 for k in ("single", "multi")):
+                return (f"{sample['model']} 싱글 {sample['single']:,} / CPU Mark {sample['multi']:,} "
+                        f"({sample['snapshot']}) vs {label} 싱글 {ref['single']:,} / CPU Mark {ref['multi']:,} "
+                        f"({ref['snapshot']}). 원문: {sample['url']} ; {ref['url']}")
+        return None
 
     def _gpu_comparison(self, pid, part):
         row = self.catalog["gpu"].get(part, {})
@@ -392,7 +444,8 @@ class ProfileChecks:
     def _compare_part(self, pid, kind, part):
         if (self.accepted[pid][kind] & self.names[kind].get(part, set())) - {""}:
             return "PASS"
-        return "PASS" if kind == "gpu" and self.gpu_comparison(pid, part) else "UNKNOWN"
+        comparison = self.cpu_comparison if kind == "cpu" else self.gpu_comparison
+        return "PASS" if comparison(pid, part) else "UNKNOWN"
 
     def compare_label(self, pid, kind, text):
         return "PASS" if (self.anchors[pid][kind] & anchor_keys(text, kind)) - {""} else "UNKNOWN"

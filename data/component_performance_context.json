@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "ram",
+    "source_id": "SRC_RAM_BENCH_CONTEXT",
+    "title": "TechSpot · DDR5 vs DDR4 Gaming Performance Revisited",
+    "url": "https://www.techspot.com/review/3059-ddr5-vs-ddr4-gaming/",
+    "location": "12 Game Average / 2025-12-05",
+    "source_kind": "independent_benchmark",
+    "checked_date": "2026-12-14",
+    "finding": "Core i5-12400F 비교에서 DDR5 구성은 시험한 12개 게임 평균에서 DDR4보다 약 20% 높은 성능을 기록했다. 게임과 CPU·메모리 설정에 따라 차이가 달라지므로 다른 구성에 해당 수치를 적용하거나 FPS를 추정하지 않는다.",
+    "guidance": "RAM은 게임 요구 용량과 메인보드 규격을 우선 확인한다. 속도·채널에 따른 효과는 플랫폼과 게임에 따라 달라지며 실제 FPS는 보장하지 않는다."
+  },
+  {
+    "kind": "storage",
+    "source_id": "SRC_SSD_BENCH_CONTEXT",
+    "title": "TechSpot · SSD Gaming Comparison Load Times",
+    "url": "https://www.techspot.com/article/3023-ssd-gaming-comparison-load-times/",
+    "location": "F1 25 / Ratchet & Clank: Rift Apart / When Faster Drives Matter / 2025-08-12",
+    "source_kind": "independent_benchmark",
+    "checked_date": "2026-12-14",
+    "finding": "9800X3D·RTX 5090·DDR5-6000 32GB 실험에서 F1 25의 PCIe SSD 로딩 시간 차이는 없었고 SATA SSD는 약 8% 느렸다. Ratchet & Clank에서는 SATA 로딩이 PCIe보다 크게 느렸다. PCIe 세대나 표시 속도만으로 게임별 로딩·FPS를 예측하지 않는다.",
+    "guidance": "SSD는 게임 요구 용량·인터페이스와 장착 호환성을 우선 확인한다. 호환되는 NVMe는 로딩 대안이지만 더 높은 PCIe 세대가 반드시 유리한 것은 아니다."
+  }
+]

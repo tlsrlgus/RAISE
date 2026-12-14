@@ -428,12 +428,19 @@ class AssemblyMarket(ComponentCatalog):
             source_ids.add("SRC_EXP_GAME")
         costs = {kind: row["price"] for kind, row in selection.items()}
         total = None if partial or None in costs.values() else int(np.sum(list(costs.values()), dtype=np.int64))
+        if goal.get("game_targets") and not partial:
+            source_ids.update(row["source_id"] for row in self.games.performance_advice
+                              if refs.get(row["kind"]) in self.catalog[row["kind"]])
         evidence = self.evidence(rules)
         for item in evidence:
             if item["rule_id"].startswith("RULE_G3D_"):
                 profile = rules[item["rule_id"]]["applicability"]["profile_id"]
                 comparison = self.profile_checks.gpu_comparison(profile, refs.get("gpu"))
                 if comparison:
+                    item["value"] = comparison + ". " + item["value"]
+            elif item["rule_id"].startswith("RULE_CPU_MARK_"):
+                profile = rules[item["rule_id"]]["applicability"]["profile_id"]
+                if comparison := self.profile_checks.cpu_comparison(profile, refs.get("cpu")):
                     item["value"] = comparison + ". " + item["value"]
         return dict(pc_id=" · ".join(plan.values()), total=total, base=0, plan=plan, costs=costs, parts=parts,
                     status=verdict(checks) if checks else "UNKNOWN", checks=checks or {"검사 대상 부품 정보":"UNKNOWN"},
