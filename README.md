@@ -1,5 +1,5 @@
 <div align="center">
-https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/
+
 # PC RESCUE
 
 ### 예산과 게임에 맞는 PC 조립
@@ -15,12 +15,9 @@ https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/
 
 [프로젝트 소개](#overview) · [사용 예시](#example) · [아키텍처](#architecture) · [기술 설계](#engineering) · [실행 방법](#getting-started) · [검증](#validation)
 
-`2026 University Team Project` &nbsp; | &nbsp; `In Development`
+`2026 인공지능 개론 기말 프로젝트` &nbsp; | &nbsp; `7조`
 
-<!-- 배포 및 실제 검증 완료 후 아래 주석을 실제 링크와 이미지로 교체한다.
-[Live Demo](실제-배포-URL) · [Demo Video](실제-시연-영상-URL)
-<img src="docs/assets/demo.webp" alt="PC RESCUE 실제 실행 화면" width="880" />
--->
+**[PC RESCUE 웹앱 실행 (Streamlit)](https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/)** · [GitHub 저장소](https://github.com/tlsrlgus/RAISE)
 
 </div>
 
@@ -36,10 +33,6 @@ https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/
 배그와 사이버펑크를 최소 사양으로, 50만 원 안에서 맞춰 달라고 입력하면 각 게임의 조건을 같은 조립 구성에 적용합니다. 마크처럼 에디션마다 요구 사양이 다른 이름은 어떤 버전인지 확인합니다.
 
 공식 최소·권장 사양, 그래픽 설정별 공식 프로필, 미확인 하드웨어 조건은 게임별로 확인할 수 있습니다. 게임별 FPS 수치는 공식 문서의 목표를 표시합니다. [게임 데이터](data/games)
-
-
-
-
 
 견적은 부품의 표시 용량과 하드웨어 호환성을 확인합니다. 설치할 Windows 버전과 빌드, 보안 기능 설정, 실제 남은 공간 등은 별도로 확인해야 합니다. 견적이 나와도 게임 실행이나 최저가가 보장되지는 않습니다. [실측과 검증 범위](records/structural_validation_20261214.md)를 참고하세요.
 
@@ -155,7 +148,7 @@ Document → Chunking → Indexing → Retrieval → Evidence rules → Validati
 | Testing | unittest, Playwright, 독립 전수 비교 및 원문 대조 |
 | Deployment | GitHub, Streamlit Community Cloud |
 
-모델은 무료 API 접근 가능 여부와 구조화 응답 안정성을 확인한 뒤 확정하며 환경 설정으로 교체할 수 있게 설계합니다. LangChain 등의 에이전트 프레임워크 없이 도구 선택과 실행·권한 제어를 직접 구현하는 것이 기술적 목표입니다.
+기본 모델은 Gemini 3.5 Flash-Lite이며 환경 설정으로 교체할 수 있게 설계했습니다. LangChain 등의 에이전트 프레임워크 없이 도구 선택과 실행·권한 제어를 직접 구현하는 것이 기술적 목표입니다.
 
 <a id="getting-started"></a>
 ## 07. Getting Started
@@ -192,7 +185,7 @@ python -X utf8 -m scripts.check_agent gemini --extended
 
 요청 해석과 도구 선택의 기본 추론은 high, 최대 생성은 2048토큰입니다. 안내 문구 생성은 minimal로 유지합니다. 실제 측정은 첫 스트림 이벤트, 첫 JSON 텍스트, 전체 시간, 입력·출력·추론 토큰과 성공 여부를 기록합니다. 환경 변수 또는 Streamlit Secrets의 GEMINI_THINKING_LEVEL로 변경할 수 있습니다. 검증 오류나 동일 요청 재시도에서 생성 한도를 제한적으로 올립니다.
 
-공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 학교 내부 과제안내서는 공개용 현재 파일 목록에서 제외했습니다. 이전 Git 커밋 이력의 자료는 일반 커밋으로 제거되지 않으므로 공개 제출 전 별도 확인이 필요합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 URL 및 실배포 검증은 미완료입니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
+공개 시연 역시 Gemini만 사용합니다. 무료 등급, 성인 대상, 허용 지역과 용도 등 이용 조건을 확인한 뒤 제출합니다. 학교 내부 과제안내서는 공개용 현재 파일 목록에서 제외했습니다. 이전 Git 커밋 이력의 자료는 일반 커밋으로 제거되지 않으므로 공개 제출 전 별도 확인이 필요합니다. 앱 파일은 app.py, app.css, rescue_*.py, requirements*.txt, .streamlit/config.toml, scripts/__init__.py, scripts/validate_dataset.py, data, docs, knowledge, demo/gpu-hero.webp입니다. 공개 앱 주소는 [Streamlit 배포 페이지](https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/)입니다. 배포 환경의 실행 검증은 로컬 검증과 구분합니다. [Gemini 약관](https://ai.google.dev/gemini-api/terms)
 
 공개 배포의 키는 Streamlit Secrets에 등록합니다. 로컬 `.streamlit/secrets.toml`은 Git에서 제외됩니다.
 
@@ -256,7 +249,7 @@ python -m unittest discover -s tests -v
 - [x] 비용 최적화 및 부품 고정 후 재탐색
 - [x] LLM 도구 선택 루프, 하네스, Streamlit 채팅과 차트
 - [x] 로컬 독립 계산·RAG 대조·안전성 테스트
-- [ ] 공개 배포 및 시연 자료 준비
+- [x] 공개 배포 주소 등록 및 시연 자료 준비
 
 ## 10. Project Context & Contributions
 
@@ -265,16 +258,8 @@ python -m unittest discover -s tests -v
 - **Project:** PC RESCUE
 - **Course:** 인공지능 개론 (2026)
 - **Type:** Team project
-- **Group:** 확정 정보 기재 예정
-- **Live demo:** 배포 후 추가 예정
-
-<!-- 포트폴리오 공개 전 실제 역할에 따라 작성한다.
-### My Contributions
-- 본인이 직접 설계한 기능 및 판단 근거
-- 본인이 구현하거나 검증한 파일과 함수
-- 해결한 기술적 난점, 개선 전후의 실제 결과 및 커밋 링크
-팀 전체 작업을 개인 성과로 기재하지 않는다.
--->
+- **Group:** 7조
+- **Live demo:** [PC RESCUE 웹앱](https://zlvgbmvkjjqt7szlvcf82a.streamlit.app/)
 
 ### Limitations
 
